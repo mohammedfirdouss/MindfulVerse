@@ -140,6 +140,7 @@ export function VerseBlock({
   bottom,
   arSize = 68,
   enSize = 42,
+  arAt = 0,
   children,
 }: {
   t: number;
@@ -149,6 +150,8 @@ export function VerseBlock({
   bottom: number;
   arSize?: number;
   enSize?: number;
+  /** When the Arabic rises in. */
+  arAt?: number;
   children: ReactNode;
 }) {
   return (
@@ -176,7 +179,7 @@ export function VerseBlock({
       >
         {reference}
       </div>
-      <Arabic t={t} size={arSize}>
+      <Arabic t={t} at={arAt} size={arSize}>
         {arabic}
       </Arabic>
       <p
