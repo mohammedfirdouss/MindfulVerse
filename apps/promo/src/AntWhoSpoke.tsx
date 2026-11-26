@@ -1,4 +1,4 @@
-// "The ant who spoke": a 9:16, 66-second piece on An-Naml 27:17-19, episode
+// "The ant who spoke": a 9:16, 95-second piece on An-Naml 27:17-19, episode
 // 3 of the verse-detail series after The weakest house. A valley of ants at
 // dusk, seen from the ground: they carry seeds through grass like a forest;
 // an army gathers on the horizon as distant ranks, dust and banners of
@@ -6,24 +6,24 @@
 // they hurry into their nests; the army halts and the valley falls still.
 // Ten scenes:
 //   1-2  the grass, and the ants with their seeds
-//   3-6  27:17, 27:18, the hurry in, 27:19
+//   3-6  27:17, 27:18, the hurry in (under the end of 27:18), 27:19
 //   7    Ibn Kathir on the prayer of 27:19
 //   8-10 the smallest voice, her door, and the close
 // Sulayman, upon him be peace, is never shown in any form: the army has no
 // one at its head. The ant who spoke has no face and says nothing of her
 // own; she is marked only by a soft light, and her words are the verse's.
 // Verse text comes from apps/web/public/data/quran/27.json and the
-// commentary from apps/web/public/data/tafsir/27.json, both verbatim. No
-// recitation: the only sound is the night crickets, near silent under the
-// verses.
+// commentary from apps/web/public/data/tafsir/27.json, both verbatim. Sheikh
+// Ahmad bin Talib bin Humaid recites 27:17-19 in full, back to back, each
+// verse under its card; the night crickets fall silent under him.
 import type { ReactNode } from "react";
-import { AbsoluteFill, Audio, useCurrentFrame } from "remotion";
+import { AbsoluteFill, Audio, Sequence, useCurrentFrame } from "remotion";
 
 import surah27 from "../../web/public/data/quran/27.json";
 import tafsir27 from "../../web/public/data/tafsir/27.json";
 import { Flock } from "./ants/Army";
 import { Valley } from "./ants/Valley";
-import { ANT_DURATION, ANT_LENGTHS, AT } from "./ants/world";
+import { ANT_DURATION, ANT_LENGTHS, AT, CLIPS_27, CLIP_AT } from "./ants/world";
 import { C } from "./brand";
 import { Fonts, ease, prog } from "./kit";
 import {
@@ -33,10 +33,14 @@ import {
   Credit,
   EndCard,
   English,
+  RECITATION_CREDIT,
+  RECITE_LEAD,
+  RECITE_VOLUME,
   TRANSLATION_CREDIT,
   VerseBlock,
   levelCurve,
   quoteFrom,
+  recitation,
   sentencesOf,
   useArabicFont,
   verseOf,
@@ -157,11 +161,14 @@ function S3Army({ t }: SceneProps) {
   );
 }
 
+/** 27:18's card holds through the hurry (scenes 4 and 5) while he recites. */
+const CARD_18 = ANT_LENGTHS[3] + ANT_LENGTHS[4];
+
 function S4Speaks({ t }: SceneProps) {
   return (
     <Verse
       t={t}
-      len={ANT_LENGTHS[3]}
+      len={CARD_18}
       ayah={18}
       verse={V18}
       top={50}
@@ -241,12 +248,13 @@ function S10End({ t }: SceneProps) {
   return <EndCard t={t} />;
 }
 
+/** The text over the valley, scene by scene; scenes 4 and 5 share one
+ *  card, so the valley's scene 5 has no text scene of its own. */
 const SCENES: Scene[] = [
   nothing,
   S2Ants,
   S3Army,
   S4Speaks,
-  nothing,
   S6Halt,
   S7Commentary,
   S8Smallest,
@@ -256,8 +264,9 @@ const SCENES: Scene[] = [
 
 // ---- Credits, held steady across the scenes they cover ----
 
-/** The translation shows from 27:17 to the end of 27:19 (the hurry in
- *  between is part of the same passage); then the commentary. */
+/** The translation, with the reciter over it, shows from 27:17 to the end
+ *  of 27:19 (the hurry in between is part of the same passage); then the
+ *  commentary. */
 function Credits({ f }: { f: number }) {
   const verses =
     prog(f, AT[2] + 4, AT[2] + 20) * (1 - prog(f, AT[6] - 14, AT[6] - 2));
@@ -267,7 +276,7 @@ function Credits({ f }: { f: number }) {
     <>
       {verses > 0 ? (
         <AbsoluteFill style={{ opacity: verses }}>
-          <Credit>{TRANSLATION_CREDIT}</Credit>
+          <Credit above={RECITATION_CREDIT}>{TRANSLATION_CREDIT}</Credit>
         </AbsoluteFill>
       ) : null}
       {commentary > 0 ? (
@@ -279,23 +288,33 @@ function Credits({ f }: { f: number }) {
   );
 }
 
-// ---- Sound: night crickets only (public/audio/CREDITS.md) ----
+// ---- Sound: the recitation, and night crickets (public/audio/CREDITS.md) ----
 
 const SECOND = ANTS_FPS;
+/** He begins half a second into scene 3; each clip starts at its exact
+ *  (sub-frame) place in the whole. */
+const RECITE_AT = AT[2] + RECITE_LEAD;
+const RECITE_END = RECITE_AT + CLIP_AT[3] * SECOND;
 const SOFT = 0.3;
-const UNDER_VERSE = 0.03;
-/** Frame and level pairs: soft, near silence under the verses (scenes 3 to
- *  6), soft again, then out at the end. */
+/** Frame and level pairs: soft, silent by his first word and until his last
+ *  (scenes 3 to 6), soft again, then out at the end. */
 export const antsVolume = levelCurve([
   [0, 0],
   [SECOND, SOFT],
-  [AT[2] - SECOND / 2, SOFT],
-  [AT[2] + SECOND / 2, UNDER_VERSE],
-  [AT[6] - SECOND / 2, UNDER_VERSE],
-  [AT[6] + SECOND / 2, SOFT],
+  [RECITE_AT - SECOND, SOFT],
+  [RECITE_AT, 0],
+  [RECITE_END, 0],
+  [RECITE_END + SECOND, SOFT],
   [ANT_DURATION - SECOND * 1.5, SOFT],
   [ANT_DURATION, 0],
 ]);
+
+/** The valley's scene lengths with scenes 4 and 5 as one, for the text. */
+const TEXT_LENGTHS = [
+  ...ANT_LENGTHS.slice(0, 3),
+  CARD_18,
+  ...ANT_LENGTHS.slice(5),
+];
 
 export function AntWhoSpoke() {
   const f = useCurrentFrame();
@@ -304,9 +323,18 @@ export function AntWhoSpoke() {
     <AbsoluteFill style={{ background: C.night }}>
       <Fonts />
       <Audio src={CRICKETS} volume={antsVolume} />
+      {CLIPS_27.map((clip, i) => (
+        <Sequence
+          key={clip.ayah}
+          from={RECITE_AT + CLIP_AT[i] * SECOND}
+          name={`27:${clip.ayah}`}
+        >
+          <Audio src={recitation(27, clip.ayah)} volume={RECITE_VOLUME} />
+        </Sequence>
+      ))}
       {f < AT[9] + 20 ? <Valley f={f} /> : null}
       <Credits f={f} />
-      <SceneStack scenes={SCENES} lengths={ANT_LENGTHS} credit={false} />
+      <SceneStack scenes={SCENES} lengths={TEXT_LENGTHS} credit={false} />
     </AbsoluteFill>
   );
 }
