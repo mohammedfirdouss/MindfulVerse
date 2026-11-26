@@ -3,39 +3,43 @@
 // valley is drawn from the global frame, so the scenes above it only carry
 // text and every cut lands on the same picture.
 
-import { RECITE_LEAD, RECITE_TAIL } from "../series/cards";
+import surah27 from "../../../web/public/data/quran/27.json";
+import {
+  RECITE_LEAD,
+  backToBack,
+  recited,
+  startOf,
+  verseOf,
+} from "../series/cards";
 
-const FPS = 30;
-
-/** The three recordings of 27:17-19 (public/audio/recitation), in seconds;
- *  cut back to back from one recording, so each starts the moment the one
- *  before ends. */
-export const CLIPS_27 = [
-  { ayah: 17, seconds: 6.36 },
-  { ayah: 18, seconds: 25.39 },
-  { ayah: 19, seconds: 31.13 },
-] as const;
-/** Seconds into the recitation where each clip starts, and where all end. */
-export const CLIP_AT = [0, 1, 2, 3].map((i) =>
-  CLIPS_27.slice(0, i).reduce((sum, c) => sum + c.seconds, 0)
+/** His word timings for 27:17-19 (series/alafasy-segments.json), each
+ *  checked word for word against the app's Arabic. */
+export const RECITED_27 = [17, 18, 19].map((ayah) =>
+  recited(27, ayah, verseOf(surah27, ayah, "27").arabic)
 );
-const frameOf = (seconds: number) => Math.round(seconds * FPS);
+const [R17, R18, R19] = RECITED_27;
+/** Frames from his first recording's start to each recording's start: back
+ *  to back, each after the card before has held to just after its last
+ *  word. */
+export const CLIP_AT = backToBack(RECITED_27);
 /** The hurry (scene 5) runs under the last four seconds of 27:18's card, so
  *  27:19 follows 27:18 with no gap. */
 const HURRY_LENGTH = 120;
-const CARD_18 = frameOf(CLIP_AT[2]) - frameOf(CLIP_AT[1]);
+/** Frames into 27:18's card (and recording) where he recites «قَالَتۡ»
+ *  (she said): the ant who spoke has turned to the others by then. */
+export const SHE_SAYS = startOf(R18, "قَالَتۡ");
 
-/** Scene lengths in frames, scenes 1 to 10 (2,855 frames, 95 s). Scenes 3
- *  to 6 follow the recitation: 27:17 with a lead-in before his first word,
- *  27:18 (its card spans scenes 4 and 5), 27:19 with a pause after his
- *  last. */
+/** Scene lengths in frames, scenes 1 to 10. Scenes 3 to 6 follow the
+ *  recitation: 27:17 with a lead-in before his recording, 27:18 (its card
+ *  spans scenes 4 and 5), 27:19; each card holds to just after his last
+ *  word. */
 export const ANT_LENGTHS = [
   120,
   150,
-  RECITE_LEAD + frameOf(CLIP_AT[1]),
-  CARD_18 - HURRY_LENGTH,
+  RECITE_LEAD + R17.hold,
+  R18.hold - HURRY_LENGTH,
   HURRY_LENGTH,
-  frameOf(CLIP_AT[3]) - frameOf(CLIP_AT[2]) + RECITE_TAIL,
+  R19.hold,
   240,
   150,
   150,

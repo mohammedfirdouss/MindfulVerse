@@ -16,6 +16,7 @@ import {
 import { C, F } from "../brand";
 import { Mark, ease, rise } from "../kit";
 import { Narration, Note } from "../SitWith";
+import alafasySegments from "./alafasy-segments.json";
 
 export const SITE = "mindfulverse.app";
 export const TRANSLATION_CREDIT =
@@ -23,22 +24,89 @@ export const TRANSLATION_CREDIT =
 export const COMMENTARY_CREDIT =
   "Commentary: Tafsir Ibn Kathir (Abridged), Darussalam";
 export const CRICKETS = staticFile("audio/night-crickets-mixkit-1783.mp3");
-export const RECITATION_CREDIT =
-  "Recitation: Sheikh Ahmad bin Talib bin Humaid";
+export const RECITATION_CREDIT = "Recitation: Mishary Rashid Alafasy";
 
 // ---- Recitation (public/audio/recitation, see CREDITS.md) ----
 
-/** How loud he recites, and how long a verse card shows before his first
- *  word and after his last (frames at 30 fps). */
+/** How loud he recites, how long the first verse card shows before his
+ *  recording starts, and how long each card holds after his last word
+ *  (frames at 30 fps). */
 export const RECITE_VOLUME = 0.9;
 export const RECITE_LEAD = 15;
 export const RECITE_TAIL = 24;
+const FPS = 30;
 
 /** One verse's recording, played whole and unaltered. */
 export const recitation = (surah: number, ayah: number) =>
   staticFile(
-    `audio/recitation/humaid-${String(surah).padStart(3, "0")}${String(ayah).padStart(3, "0")}.mp3`
+    `audio/recitation/alafasy-${String(surah).padStart(3, "0")}${String(ayah).padStart(3, "0")}.mp3`
   );
+
+/** A frame count from milliseconds into a recording. */
+export const frameAt = (ms: number) => Math.round((ms * FPS) / 1000);
+
+/** One recited verse: its words (the app's Arabic, split on whitespace),
+ *  the frame each word starts on and the frame its last word ends on, from
+ *  quran.com's word timings for these exact files. */
+export interface Recited {
+  key: string;
+  words: string[];
+  starts: number[];
+  end: number;
+  /** Frames the verse's card holds: until his last word ends, plus a
+   *  pause; the next verse's recording starts right after. */
+  hold: number;
+}
+
+const SEGMENTS: Readonly<Record<string, readonly (readonly number[])[]>> =
+  alafasySegments;
+
+/** A verse's word timings, failing loudly unless they cover its Arabic word
+ *  for word. */
+export function recited(surah: number, ayah: number, arabic: string): Recited {
+  const key = `${surah}:${ayah}`;
+  const words = arabic.split(/\s+/u);
+  const segments = SEGMENTS[key];
+  if (segments === undefined) {
+    throw new Error(`No word timings for ${key}`);
+  }
+  if (segments.length !== words.length) {
+    throw new Error(
+      `${key} has ${words.length} words but ${segments.length} timings`
+    );
+  }
+  for (const [i, s] of segments.entries()) {
+    if (s[0] !== i || s[1] >= s[2]) {
+      throw new Error(`${key}: timing ${i} is out of order`);
+    }
+  }
+  const end = frameAt(segments.at(-1)?.[2] ?? 0);
+  return {
+    end,
+    hold: end + RECITE_TAIL,
+    key,
+    starts: segments.map((s) => frameAt(s[1])),
+    words,
+  };
+}
+
+/** The index of the one word of a verse that is exactly `word`. */
+export function wordIndex(verse: Recited, word: string): number {
+  const i = verse.words.indexOf(word);
+  if (i === -1 || verse.words.lastIndexOf(word) !== i) {
+    throw new Error(`${verse.key} has no single word ${word}`);
+  }
+  return i;
+}
+
+/** The frame (into its recording) where `word` of a verse starts. */
+export const startOf = (verse: Recited, word: string) =>
+  verse.starts[wordIndex(verse, word)];
+
+/** Where each of several verses recited back to back starts, in frames
+ *  from the first one's start, and where the last one's card ends. */
+export const backToBack = (verses: readonly Recited[]) =>
+  verses.map((_, i) => verses.slice(0, i).reduce((sum, v) => sum + v.hold, 0));
 
 // ---- Data, verbatim ----
 
@@ -103,15 +171,85 @@ export function useArabicFont(sample: string) {
 
 // ---- The verse card ----
 
+/** The gold of the series (the commentary card's border): the word he is
+ *  reciting. Words still to come sit dimmed. */
+export const RECITING_GOLD = "#c9a66b";
+const TO_COME = 0.55;
+
+/** What drives the word highlight on a card: the verse, the index of the
+ *  card's first word in it, and the card frame its recording starts on. */
+export interface Recite {
+  verse: Recited;
+  first?: number;
+  at: number;
+}
+
+/** The word of the verse being recited at card frame `t`: the last one
+ *  started, held lit until the next one starts (and the last until the
+ *  card leaves); -1 before his first word. */
+export function recitingAt(recite: Recite, t: number): number {
+  const into = t - recite.at;
+  let now = -1;
+  for (const [i, s] of recite.verse.starts.entries()) {
+    if (s <= into) {
+      now = i;
+    }
+  }
+  return now;
+}
+
+/** A card's Arabic as whole-word spans between the original spaces (so the
+ *  letters join and the lines wrap exactly as in one string), coloured by
+ *  where he is in the verse. */
+function RecitedWords({
+  t,
+  recite,
+  children,
+}: {
+  t: number;
+  recite: Recite;
+  children: string;
+}) {
+  const words = children.split(" ");
+  const first = recite.first ?? 0;
+  const own = recite.verse.words.slice(first, first + words.length);
+  if (own.join(" ") !== children) {
+    throw new Error(`${recite.verse.key}: the card's Arabic is not its words`);
+  }
+  const now = Math.min(recitingAt(recite, t), first + words.length - 1);
+  return (
+    <>
+      {words.map((word, j) => {
+        const i = first + j;
+        const style =
+          i === now
+            ? { color: RECITING_GOLD }
+            : i > now
+              ? { opacity: TO_COME }
+              : undefined;
+        return (
+          <span key={`${recite.verse.key}-${i}`}>
+            {j === 0 ? null : " "}
+            <span style={style}>{word}</span>
+          </span>
+        );
+      })}
+    </>
+  );
+}
+
 export function Arabic({
   t,
   at = 0,
   size = 46,
+  recite,
   children,
 }: {
   t: number;
   at?: number;
   size?: number;
+  /** While he recites: highlight the word he is on, and no rise. */
+  recite?: Recite;
   children: string;
 }) {
   return (
@@ -119,7 +257,7 @@ export function Arabic({
       lang="ar"
       dir="rtl"
       style={{
-        ...rise(t, at, 20, 16),
+        ...(recite === undefined ? rise(t, at, 20, 16) : {}),
         color: "#efe3c4",
         fontFamily: F.arabic,
         fontSize: size,
@@ -129,22 +267,33 @@ export function Arabic({
         textWrap: "balance",
       }}
     >
-      {children}
+      {recite === undefined ? (
+        children
+      ) : (
+        <RecitedWords t={t} recite={recite}>
+          {children}
+        </RecitedWords>
+      )}
     </p>
   );
 }
 
-/** One sentence of a verse's English, rising in at `at`. */
+/** A verse's English: on a recited card it shows whole from the start, so
+ *  nothing lags behind him; elsewhere a sentence may rise in at `at`. */
 export function English({
   t,
   at,
   children,
 }: {
   t: number;
-  at: number;
+  at?: number;
   children: string;
 }) {
-  return <span style={rise(t, at, 18, 14)}>{children} </span>;
+  return (
+    <span style={at === undefined ? undefined : rise(t, at, 18, 14)}>
+      {children}{" "}
+    </span>
+  );
 }
 
 /** The verse block: reference, then the Arabic (the main text) and its
@@ -158,6 +307,7 @@ export function VerseBlock({
   arSize = 68,
   enSize = 42,
   arAt = 0,
+  recite,
   children,
 }: {
   t: number;
@@ -167,8 +317,10 @@ export function VerseBlock({
   bottom: number;
   arSize?: number;
   enSize?: number;
-  /** When the Arabic rises in. */
+  /** When the Arabic rises in (cards without recitation). */
   arAt?: number;
+  /** The recitation under the card, for the word highlight. */
+  recite?: Recite;
   children: ReactNode;
 }) {
   return (
@@ -196,7 +348,7 @@ export function VerseBlock({
       >
         {reference}
       </div>
-      <Arabic t={t} at={arAt} size={arSize}>
+      <Arabic t={t} at={arAt} size={arSize} recite={recite}>
         {arabic}
       </Arabic>
       <p
