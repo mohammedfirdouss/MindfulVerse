@@ -12,13 +12,16 @@
 // Verse text and Arabic come from apps/web/public/data/quran/39.json, the
 // commentary from apps/web/public/data/tafsir/39.json; both verbatim. App
 // screens are real captures with test data (scripts/capture-groups.mjs).
-// No recitation audio, and no sound yet.
+// No recitation audio: the only sound is night crickets, near silent under
+// the verses.
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import {
   AbsoluteFill,
+  Audio,
   continueRender,
   delayRender,
+  interpolate,
   staticFile,
 } from "remotion";
 
@@ -47,7 +50,7 @@ import {
 } from "./sitwith/Gates";
 import { MasjidInside, MasjidOutside } from "./sitwith/Masjid";
 import { Room } from "./sitwith/Room";
-import { SceneStack, TypedField, totalOf } from "./threeKit";
+import { SceneStack, TypedField, startsOf, totalOf } from "./threeKit";
 import type { Scene, SceneProps } from "./threeKit";
 
 export const GROUPS_FPS = 30;
@@ -247,11 +250,14 @@ function ClosePhone({
   t,
   y,
   scroll,
+  fromY,
   children,
 }: {
   t: number;
   y: number;
   scroll: number;
+  /** Glide in from this y (another phone's place) instead of from below. */
+  fromY?: number;
   children: ReactNode;
 }) {
   const p = prog(t, 0, 24, ease.drawer);
@@ -262,7 +268,7 @@ function ClosePhone({
       y={y}
       width={980}
       style={{
-        transform: `translateY(${(1 - p) * 520}px) scale(${push})`,
+        transform: `translateY(${(1 - p) * (fromY === undefined ? 520 : fromY - y)}px) scale(${push})`,
         transformOrigin: "50% 0",
       }}
     >
@@ -641,7 +647,7 @@ function S10About({ t }: SceneProps) {
       <Narration t={t} top={150} size={70}>
         The surah is named after these verses. Az-Zumar means “The Groups”.
       </Narration>
-      <ClosePhone t={t} y={520} scroll={L.about.y - 12}>
+      <ClosePhone t={t} y={520} fromY={380} scroll={L.about.y - 12}>
         <Screen src={shot("g-about")} />
         <Ring t={t} at={40} rect={L.aboutName} />
       </ClosePhone>
@@ -803,11 +809,52 @@ const SCENES: Scene[] = [
   S15End,
 ];
 
+// ---- Sound: night crickets only (public/audio/CREDITS.md) ----
+
+const CRICKETS = staticFile("audio/night-crickets-mixkit-1783.mp3");
+const SECOND = GROUPS_FPS;
+const STARTS = startsOf(GROUPS_LENGTHS);
+const OUTSIDE = 0.35;
+const HALL = 0.15;
+const VERSES = 0.03;
+const HOME = 0.3;
+const CLOSE = 0.35;
+/** Frame and level pairs: outside, the hall, near silence under the verses
+ *  (scenes 3-6), home (7-14), the close; eased between each pair. */
+const LEVELS: [number, number][] = [
+  [0, 0],
+  [SECOND, OUTSIDE],
+  [STARTS[1] - SECOND / 2, OUTSIDE],
+  [STARTS[1] + SECOND / 2, HALL],
+  [STARTS[2], HALL],
+  [STARTS[2] + SECOND, VERSES],
+  [STARTS[6], VERSES],
+  [STARTS[6] + SECOND, HOME],
+  [STARTS[14] - SECOND / 2, HOME],
+  [STARTS[14] + SECOND / 2, CLOSE],
+  [GROUPS_DURATION - SECOND * 1.5, CLOSE],
+  [GROUPS_DURATION, 0],
+];
+
+export function cricketsVolume(f: number) {
+  return interpolate(
+    f,
+    LEVELS.map(([at]) => at),
+    LEVELS.map(([, v]) => v),
+    {
+      easing: ease.inOut,
+      extrapolateLeft: "clamp",
+      extrapolateRight: "clamp",
+    }
+  );
+}
+
 export function InGroups() {
   useArabicFont();
   return (
     <AbsoluteFill style={{ background: C.night }}>
       <Fonts />
+      <Audio src={CRICKETS} volume={cricketsVolume} />
       <SceneStack scenes={SCENES} lengths={GROUPS_LENGTHS} credit={false} />
     </AbsoluteFill>
   );
