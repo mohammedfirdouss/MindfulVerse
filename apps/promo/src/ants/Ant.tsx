@@ -3,7 +3,7 @@
 // stop to listen while she speaks (scene 4) and then hurry into the nests
 // (scene 5); she sees them in, then waits by her own door.
 import { ease, prog } from "../kit";
-import { AT, AT_DOOR, NESTS, PEBBLE, TRAIL, rand } from "./world";
+import { AT, AT_DOOR, NESTS, PEBBLE, SHE_SAYS, TRAIL, rand } from "./world";
 
 export interface AntPose {
   /** Feet, in world coordinates. */
@@ -162,8 +162,8 @@ const WALKERS: Walker[] = Array.from({ length: 22 }, (_, i) => {
 });
 
 /** They slow to a stop to listen (scene 4) and hurry in at scene 5. */
-const LISTEN_FROM = AT[3] + 44;
-const LISTEN_TO = AT[3] + 100;
+const LISTEN_FROM = AT[3] + SHE_SAYS + 12;
+const LISTEN_TO = AT[3] + SHE_SAYS + 68;
 const HURRY = AT[4] + 2;
 
 /** Walking time: the frame, until they slow and stand still to listen. */
@@ -237,7 +237,7 @@ export function colonyAt(f: number) {
  *  speak (scene 4), then sees them in and waits by her door (scene 5 on). */
 const CLIMB_AT = AT[2] + 160;
 const CLIMB = 26;
-const TURN_AT = AT[3] + 14;
+const TURN_AT = AT[3] + SHE_SAYS - 18;
 const DOWN_AT = AT[4] + 22;
 const DOOR_BY = AT[4] + 96;
 const LOOK_OUT = AT[4] + 104;

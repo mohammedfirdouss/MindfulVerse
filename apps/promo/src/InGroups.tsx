@@ -1,11 +1,11 @@
-// "In groups": a 9:16, 3-minute story on Az-Zumar 39:71-73. A man hears the
+// "In groups": a 9:16, 166-second story on Az-Zumar 39:71-73. A man hears the
 // imam recite at Isha; the verses play out as abstract gates (shadow, then
 // gold light) with far-off groups walking towards them; later that night one
 // word, zumaran, stays with him, and MindfulVerse shows him what it means.
 // Sixteen scenes:
 //   1-2   the masjid at night, Isha behind a faceless imam
 //   3-7   39:71 (three cards), 39:72 and 39:73 in Arabic and English, over
-//         the two gates, recited in full by Sheikh Ahmad bin Talib bin Humaid
+//         the two gates, recited in full by Mishary Rashid Alafasy
 //   8-9   the evening room, and the word زُمَرًا
 //   10-11 MindfulVerse on 39:71, and About this surah
 //   12-14 Ibn Kathir on the gates, and the eight gates
@@ -13,8 +13,9 @@
 // Verse text and Arabic come from apps/web/public/data/quran/39.json, the
 // commentary from apps/web/public/data/tafsir/39.json; both verbatim. App
 // screens are real captures with test data (scripts/capture-groups.mjs).
-// Sound: the three verses recited back to back from one recording, and night
-// crickets that fall silent under him.
+// Sound: the three verses recited back to back, each card held from its
+// recording's start to just after his last word, and night crickets that
+// fall silent under him.
 import type { ReactNode } from "react";
 import { AbsoluteFill, Audio, Sequence, staticFile } from "remotion";
 
@@ -32,16 +33,18 @@ import {
   English,
   RECITATION_CREDIT,
   RECITE_LEAD,
-  RECITE_TAIL,
   RECITE_VOLUME,
   TRANSLATION_CREDIT,
   VerseBlock as SeriesVerseBlock,
+  backToBack,
   levelCurve,
   recitation,
-  sentencesOf,
+  recited,
+  startOf,
   useArabicFont,
   verseOf,
 } from "./series/cards";
+import type { Recite } from "./series/cards";
 import { Narration, Stage } from "./SitWith";
 import { Character, LOOKS } from "./sitwith/Character";
 import {
@@ -57,57 +60,6 @@ import { SceneStack, TypedField, startsOf, totalOf } from "./threeKit";
 import type { Scene, SceneProps } from "./threeKit";
 
 export const GROUPS_FPS = 30;
-
-// ---- The recitation (public/audio/recitation, see CREDITS.md) ----
-
-/** The three recordings, in seconds; they are cut back to back from one
- *  recording, so each starts the moment the one before ends. */
-const CLIPS = [
-  { ayah: 71, seconds: 58.39 },
-  { ayah: 72, seconds: 14.19 },
-  { ayah: 73, seconds: 48.48 },
-] as const;
-/** His two pauses inside 39:71, in seconds into its recording, found on the
- *  loudness curve (50 ms RMS): after زُمَرًاۖ and after هَٰذَاۚ. The cards
- *  of 39:71 change in them. */
-const PAUSES_71 = [12.9, 42.85] as const;
-
-/** Seconds into the recitation where each clip starts, and where it ends. */
-const CLIP_AT = CLIPS.map((_, i) =>
-  CLIPS.slice(0, i).reduce((sum, c) => sum + c.seconds, 0)
-);
-const RECITED = CLIP_AT[2] + CLIPS[2].seconds;
-/** Seconds into the recitation where each verse card begins: 71 A, B, C,
- *  72, 73; then where the last one's recitation ends. */
-const CARD_AT = [0, ...PAUSES_71, CLIP_AT[1], CLIP_AT[2], RECITED];
-const cardFrame = (seconds: number) => Math.round(seconds * GROUPS_FPS);
-/** Scenes 3-7: each card's length, the first with a lead-in before his
- *  first word and the last with a pause after his last. */
-const CARD_LENGTHS = CARD_AT.slice(1).map((at, i) => {
-  const length = cardFrame(at) - cardFrame(CARD_AT[i]);
-  if (i === 0) {
-    return RECITE_LEAD + length;
-  }
-  return i === CARD_AT.length - 2 ? length + RECITE_TAIL : length;
-});
-
-/** Scene lengths in frames, scenes 1 to 16 (about 3 min 9 s); scenes 3-7
- *  follow the recitation. */
-export const GROUPS_LENGTHS = [
-  120,
-  180,
-  ...CARD_LENGTHS,
-  150,
-  180,
-  150,
-  210,
-  210,
-  270,
-  210,
-  180,
-  150,
-];
-export const GROUPS_DURATION = totalOf(GROUPS_LENGTHS);
 
 const shot = (name: string) => staticFile(`screens/groups/${name}.png`);
 
@@ -146,14 +98,62 @@ const [EN_71A, EN_71B, EN_71C] = cutAt(V71.translation, [
   "Until, when",
   "They will say,",
 ]);
-/** Card B's English rises in two parts: the gates, then the keepers. */
-const [EN_71B1, EN_71B2] = cutAt(EN_71B, ["“Did not"]);
 const AR_72 = V72.arabic;
 const EN_72 = V72.translation;
 const AR_73 = V73.arabic;
-const [EN_73A, EN_73B] = sentencesOf(V73.translation);
+const EN_73 = V73.translation;
 /** The word itself, as it stands in 39:71 and 39:73 (without the pause mark). */
 const ZUMARAN = "زُمَرًا";
+
+// ---- The recitation (public/audio/recitation, see CREDITS.md) ----
+
+/** The three verses' word timings (series/alafasy-segments.json), checked
+ *  word for word against the app's Arabic. Frames are into each recording. */
+const R71 = recited(39, 71, V71.arabic);
+const R72 = recited(39, 72, V72.arabic);
+const R73 = recited(39, 73, V73.arabic);
+const RECITED = [R71, R72, R73] as const;
+/** Frames from his first recording's start to each recording's start: back
+ *  to back, each after the one before has held its card. */
+const CLIP_AT = backToBack(RECITED);
+/** Where 39:71's cards B and C begin, in its recording: on the first word
+ *  of each, as the timings give it. */
+const FIRST_B = AR_71A.split(" ").length;
+const FIRST_C = FIRST_B + AR_71B.split(" ").length;
+const SWITCH_71 = [R71.starts[FIRST_B], R71.starts[FIRST_C]] as const;
+/** Scenes 3-7: 39:71 A (with a lead-in before his recording), B and C,
+ *  then 39:72 and 39:73, each card held to just after his last word. */
+const CARD_LENGTHS = [
+  RECITE_LEAD + SWITCH_71[0],
+  SWITCH_71[1] - SWITCH_71[0],
+  R71.hold - SWITCH_71[1],
+  R72.hold,
+  R73.hold,
+];
+/** The word highlight on each card: card frame t is recording frame t - at. */
+const RECITE_71A: Recite = { at: RECITE_LEAD, verse: R71 };
+const RECITE_71B: Recite = { at: -SWITCH_71[0], first: FIRST_B, verse: R71 };
+const RECITE_71C: Recite = { at: -SWITCH_71[1], first: FIRST_C, verse: R71 };
+const RECITE_72: Recite = { at: 0, verse: R72 };
+const RECITE_73: Recite = { at: 0, verse: R73 };
+
+/** Scene lengths in frames, scenes 1 to 16 (4,988 frames, 166 s); scenes 3-7
+ *  follow the recitation. */
+export const GROUPS_LENGTHS = [
+  120,
+  180,
+  ...CARD_LENGTHS,
+  150,
+  180,
+  150,
+  210,
+  210,
+  270,
+  210,
+  180,
+  150,
+];
+export const GROUPS_DURATION = totalOf(GROUPS_LENGTHS);
 
 // ---- Commentary, from apps/web/public/data/tafsir/39.json ----
 
@@ -172,16 +172,19 @@ const NOTE = "Which gate will call me?";
 const VERSE_TOP = 60;
 const VERSE_BOTTOM = 1120;
 
-/** The verse block of scenes 3-6, centred in the space above the gate. */
+/** The verse block of scenes 3-7, centred in the space above the gate,
+ *  the word he is reciting lit. */
 function VerseBlock({
   t,
   verseKey,
   arabic,
+  recite,
   children,
 }: {
   t: number;
   verseKey: string;
   arabic: string;
+  recite: Recite;
   children: ReactNode;
 }) {
   return (
@@ -191,6 +194,7 @@ function VerseBlock({
       arabic={arabic}
       top={VERSE_TOP}
       bottom={VERSE_BOTTOM}
+      recite={recite}
     >
       {children}
     </SeriesVerseBlock>
@@ -320,9 +324,6 @@ const SHADOW = "#3b3446";
 const GLOW_DOTS = "#ead7a4";
 /** Where each verse card starts in its scene list (scenes 3-7). */
 const CARD_STARTS = startsOf(CARD_LENGTHS);
-/** Frames of English reading time per word, for a second part's rise. */
-const PER_WORD = 8;
-const words = (text: string) => text.split(" ").length;
 
 /** The credits under every verse card: the reciter over the translation. */
 function VerseCredits() {
@@ -336,19 +337,24 @@ function S3Driven({ t }: SceneProps) {
       <GateWorld tone="ember" warmth={0.3} horizon={HORIZON} />
       <DarkGate x={GATE_X} y={GATE_Y} scale={0.58} open={0} heat={0.35} />
       <Procession t={t} x={GATE_X} y={GATE_Y} color={SHADOW} />
-      <VerseBlock t={t} verseKey="39:71" arabic={AR_71A}>
-        <English t={t} at={14}>
-          {EN_71A}
-        </English>
+      <VerseBlock t={t} verseKey="39:71" arabic={AR_71A} recite={RECITE_71A}>
+        <English t={t}>{EN_71A}</English>
       </VerseBlock>
       <VerseCredits />
     </AbsoluteFill>
   );
 }
 
+/** The dark gate opens as he recites «فُتِحَتۡ أَبۡوَٰبُهَا» (its gates are
+ *  opened) in 39:71, in card B's frames. */
+const DARK_OPENS = [
+  startOf(R71, "فُتِحَتۡ") - SWITCH_71[0],
+  startOf(R71, "وَقَالَ") - SWITCH_71[0],
+] as const;
+
 /** 39:71, card B: the gate opens as he reaches it, and the keepers ask. */
 function S4Keepers({ t }: SceneProps) {
-  const open = prog(t, 120, 240, ease.inOut);
+  const open = prog(t, DARK_OPENS[0], DARK_OPENS[1], ease.inOut);
   const length = CARD_LENGTHS[1];
   return (
     <AbsoluteFill>
@@ -365,13 +371,8 @@ function S4Keepers({ t }: SceneProps) {
         heat={0.35 + open * (0.5 + Math.sin(t / 11) * 0.05)}
       />
       <Procession t={t + CARD_STARTS[1]} x={GATE_X} y={GATE_Y} color={SHADOW} />
-      <VerseBlock t={t} verseKey="39:71" arabic={AR_71B}>
-        <English t={t} at={14}>
-          {EN_71B1}
-        </English>
-        <English t={t} at={14 + words(EN_71B1) * PER_WORD}>
-          {EN_71B2}
-        </English>
+      <VerseBlock t={t} verseKey="39:71" arabic={AR_71B} recite={RECITE_71B}>
+        <English t={t}>{EN_71B}</English>
       </VerseBlock>
       <VerseCredits />
     </AbsoluteFill>
@@ -396,10 +397,8 @@ function S5Verdict({ t }: SceneProps) {
         heat={0.85 + Math.sin(t / 11) * 0.05}
       />
       <Procession t={t + CARD_STARTS[2]} x={GATE_X} y={GATE_Y} color={SHADOW} />
-      <VerseBlock t={t} verseKey="39:71" arabic={AR_71C}>
-        <English t={t} at={14}>
-          {EN_71C}
-        </English>
+      <VerseBlock t={t} verseKey="39:71" arabic={AR_71C} recite={RECITE_71C}>
+        <English t={t}>{EN_71C}</English>
       </VerseBlock>
       <VerseCredits />
     </AbsoluteFill>
@@ -426,19 +425,17 @@ function S6Wretched({ t }: SceneProps) {
           color={SHADOW}
         />
       </AbsoluteFill>
-      <VerseBlock t={t} verseKey="39:72" arabic={AR_72}>
-        <English t={t} at={14}>
-          {EN_72}
-        </English>
+      <VerseBlock t={t} verseKey="39:72" arabic={AR_72} recite={RECITE_72}>
+        <English t={t}>{EN_72}</English>
       </VerseBlock>
       <VerseCredits />
     </AbsoluteFill>
   );
 }
 
-/** When the gold gate opens in 39:73: as he recites "and its gates are
- *  opened", between his pauses at about 11 s and 21 s into the verse. */
-const GOLD_OPENS = [cardFrame(15), cardFrame(20)] as const;
+/** The gold gate opens as he recites «وَفُتِحَتۡ أَبۡوَٰبُهَا» (and its
+ *  gates are opened) in 39:73; its card starts with the recording. */
+const GOLD_OPENS = [startOf(R73, "وَفُتِحَتۡ"), startOf(R73, "وَقَالَ")] as const;
 
 function S7Paradise({ t }: SceneProps) {
   const open = prog(t, GOLD_OPENS[0], GOLD_OPENS[1], ease.inOut);
@@ -461,13 +458,8 @@ function S7Paradise({ t }: SceneProps) {
         groups={7}
         per={9}
       />
-      <VerseBlock t={t} verseKey="39:73" arabic={AR_73}>
-        <English t={t} at={14}>
-          {EN_73A}
-        </English>
-        <English t={t} at={100}>
-          {EN_73B}
-        </English>
+      <VerseBlock t={t} verseKey="39:73" arabic={AR_73} recite={RECITE_73}>
+        <English t={t}>{EN_73}</English>
       </VerseBlock>
       <VerseCredits />
     </AbsoluteFill>
@@ -743,10 +735,11 @@ const SCENES: Scene[] = [
 
 const SECOND = GROUPS_FPS;
 const STARTS = startsOf(GROUPS_LENGTHS);
-/** He begins half a second into scene 3 and recites the three verses back
- *  to back; each clip starts at its exact (sub-frame) place in the whole. */
+/** His first recording starts half a second into scene 3; each recording
+ *  starts on the frame its card does. */
 const RECITE_AT = STARTS[2] + RECITE_LEAD;
-const RECITE_END = RECITE_AT + RECITED * SECOND;
+/** His last word ends. */
+const RECITE_END = RECITE_AT + CLIP_AT[2] + R73.end;
 const OUTSIDE = 0.35;
 const HALL = 0.15;
 const HOME = 0.3;
@@ -777,13 +770,14 @@ export function InGroups() {
     <AbsoluteFill style={{ background: C.night }}>
       <Fonts />
       <Audio src={CRICKETS} volume={cricketsVolume} />
-      {CLIPS.map((clip, i) => (
+      {RECITED.map((verse, i) => (
         <Sequence
-          key={clip.ayah}
-          from={RECITE_AT + CLIP_AT[i] * SECOND}
-          name={`39:${clip.ayah}`}
+          key={verse.key}
+          from={RECITE_AT + CLIP_AT[i]}
+          durationInFrames={verse.hold}
+          name={verse.key}
         >
-          <Audio src={recitation(39, clip.ayah)} volume={RECITE_VOLUME} />
+          <Audio src={recitation(39, 71 + i)} volume={RECITE_VOLUME} />
         </Sequence>
       ))}
       <SceneStack scenes={SCENES} lengths={GROUPS_LENGTHS} credit={false} />

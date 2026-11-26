@@ -1,4 +1,4 @@
-// "The weakest house": a 9:16, 59-second piece on Al-Ankabut 29:41, episode 2
+// "The weakest house": a 9:16, 64-second piece on Al-Ankabut 29:41, episode 2
 // of the verse-detail series after In groups. A spider drops in the dark and
 // weaves a web across the things on a shelf we lean on (money, status,
 // approval); the verse sits over the web; a breeze snaps it; Ibn Kathir
@@ -9,9 +9,9 @@
 //   5-6  the breeze, and Ibn Kathir
 //   7-8  the window at dawn, and the close
 // Verse text comes from apps/web/public/data/quran/29.json and the
-// commentary from apps/web/public/data/tafsir/29.json, both verbatim. Sheikh
-// Ahmad bin Talib bin Humaid recites 29:41 in full over its card; the night
-// crickets fall silent under him and come back after.
+// commentary from apps/web/public/data/tafsir/29.json, both verbatim. Mishary
+// Rashid Alafasy recites 29:41 in full over its card, each word lit as he
+// reaches it; the night crickets fall silent under him and come back after.
 import { AbsoluteFill, Audio, Easing, Sequence } from "remotion";
 
 import surah29 from "../../web/public/data/quran/29.json";
@@ -37,14 +37,13 @@ import {
   English,
   RECITATION_CREDIT,
   RECITE_LEAD,
-  RECITE_TAIL,
   RECITE_VOLUME,
   TRANSLATION_CREDIT,
   VerseBlock,
   levelCurve,
   quoteFrom,
   recitation,
-  sentencesOf,
+  recited,
   useArabicFont,
   verseOf,
 } from "./series/cards";
@@ -54,18 +53,21 @@ import type { Scene, SceneProps } from "./threeKit";
 
 export const HOUSE_FPS = 30;
 
-/** The recording of 29:41 (public/audio/recitation), in seconds. */
-const CLIP_41 = 19.28;
-/** Frames of recitation in scene 4. */
-const RECITED = Math.round(CLIP_41 * HOUSE_FPS);
+// ---- Text, verbatim from the app's data ----
 
-/** Scene lengths in frames, scenes 1 to 8 (1,757 frames, 58.6 s); scene 4
+const VERSE = verseOf(surah29, 41, "29");
+/** His word timings for 29:41 (series/alafasy-segments.json), checked word
+ *  for word against the app's Arabic; the card holds to just after his last
+ *  word. */
+const RECITED_41 = recited(29, 41, VERSE.arabic);
+
+/** Scene lengths in frames, scenes 1 to 8 (1,923 frames, 64.1 s); scene 4
  *  holds the verse card for his whole recitation. */
 export const HOUSE_LENGTHS = [
   120,
   180,
   150,
-  RECITE_LEAD + RECITED + RECITE_TAIL,
+  RECITE_LEAD + RECITED_41.hold,
   180,
   240,
   150,
@@ -73,15 +75,6 @@ export const HOUSE_LENGTHS = [
 ];
 export const HOUSE_DURATION = totalOf(HOUSE_LENGTHS);
 
-// ---- Text, verbatim from the app's data ----
-
-const VERSE = verseOf(surah29, 41, "29");
-const VERSE_EN = sentencesOf(VERSE.translation);
-/** When each English sentence of 29:41 rises in scene 4. */
-const VERSE_EN_AT = [20, 100, 135, 200];
-if (VERSE_EN.length !== VERSE_EN_AT.length) {
-  throw new Error(`29:41 now has ${VERSE_EN.length} sentences; retime scene 4`);
-}
 const IK_WEB = quoteFrom(
   tafsir29,
   "41",
@@ -342,12 +335,9 @@ function S4Verse({ t }: SceneProps) {
         arabic={VERSE.arabic}
         top={VERSE_TOP}
         bottom={VERSE_BOTTOM}
+        recite={{ at: RECITE_LEAD, verse: RECITED_41 }}
       >
-        {VERSE_EN.map((s, i) => (
-          <English key={s} t={t} at={VERSE_EN_AT[i]}>
-            {s}
-          </English>
-        ))}
+        <English t={t}>{VERSE.translation}</English>
       </VerseBlock>
       <Credit above={RECITATION_CREDIT}>{TRANSLATION_CREDIT}</Credit>
     </House>
@@ -453,9 +443,9 @@ const SCENES: Scene[] = [
 
 const SECOND = HOUSE_FPS;
 const STARTS = startsOf(HOUSE_LENGTHS);
-/** He begins half a second into scene 4. */
+/** His recording starts half a second into scene 4; his last word ends. */
 const RECITE_AT = STARTS[3] + RECITE_LEAD;
-const RECITE_END = RECITE_AT + CLIP_41 * SECOND;
+const RECITE_END = RECITE_AT + RECITED_41.end;
 const SOFT = 0.3;
 /** Frame and level pairs: soft, silent by his first word, back after his
  *  last, then out at the end. */
@@ -476,7 +466,11 @@ export function WeakestHouse() {
     <AbsoluteFill style={{ background: C.night }}>
       <Fonts />
       <Audio src={CRICKETS} volume={houseVolume} />
-      <Sequence from={RECITE_AT} name="29:41">
+      <Sequence
+        from={RECITE_AT}
+        durationInFrames={RECITED_41.hold}
+        name="29:41"
+      >
         <Audio src={recitation(29, 41)} volume={RECITE_VOLUME} />
       </Sequence>
       <SceneStack scenes={SCENES} lengths={HOUSE_LENGTHS} credit={false} />
