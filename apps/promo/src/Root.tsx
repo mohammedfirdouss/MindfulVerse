@@ -1,5 +1,6 @@
 import { Composition } from "remotion";
 
+import { ANTS_DURATION, ANTS_FPS, AntWhoSpoke } from "./AntWhoSpoke";
 import { DAY_DURATION, DAY_FPS, DayInTheLife } from "./DayInTheLife";
 import { DEEPER_DURATION, DEEPER_FPS, DeeperLook } from "./DeeperLook";
 import { EXPLAINER_DURATION, EXPLAINER_FPS, Explainer } from "./Explainer";
@@ -207,6 +208,15 @@ export function Root() {
         component={WeakestHouse}
         durationInFrames={HOUSE_DURATION}
         fps={HOUSE_FPS}
+        width={1080}
+        height={1920}
+      />
+      {/* The ant who spoke: An-Naml 27:17-19, episode 3 of the verse series. */}
+      <Composition
+        id="AntWhoSpoke"
+        component={AntWhoSpoke}
+        durationInFrames={ANTS_DURATION}
+        fps={ANTS_FPS}
         width={1080}
         height={1920}
       />
