@@ -14,33 +14,27 @@
 // screens are real captures with test data (scripts/capture-groups.mjs).
 // No recitation audio: the only sound is night crickets, near silent under
 // the verses.
-import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import {
-  AbsoluteFill,
-  Audio,
-  continueRender,
-  delayRender,
-  interpolate,
-  staticFile,
-} from "remotion";
+import { AbsoluteFill, Audio, staticFile } from "remotion";
 
 import surah39 from "../../web/public/data/quran/39.json";
 import layout from "../public/screens/groups/layout.json";
 import { C, F } from "./brand";
-import {
-  Fonts,
-  Mark,
-  Phone,
-  STATUS,
-  Screen,
-  Touch,
-  ease,
-  prog,
-  rise,
-} from "./kit";
+import { Fonts, Phone, STATUS, Screen, Touch, ease, prog, rise } from "./kit";
 import type { Rect } from "./kit";
-import { Narration, Note, Stage } from "./SitWith";
+import {
+  COMMENTARY_CREDIT,
+  CRICKETS,
+  CommentaryCard,
+  Credit,
+  EndCard,
+  English,
+  TRANSLATION_CREDIT,
+  VerseBlock as SeriesVerseBlock,
+  levelCurve,
+  useArabicFont,
+} from "./series/cards";
+import { Narration, Stage } from "./SitWith";
 import { Character, LOOKS } from "./sitwith/Character";
 import {
   DarkGate,
@@ -63,12 +57,6 @@ export const GROUPS_LENGTHS = [
 export const GROUPS_DURATION = totalOf(GROUPS_LENGTHS);
 
 const shot = (name: string) => staticFile(`screens/groups/${name}.png`);
-
-const SITE = "mindfulverse.app";
-const TRANSLATION_CREDIT =
-  "Translation: ClearQuran, Talal Itani (CC BY-NC-ND 4.0)";
-const COMMENTARY_CREDIT =
-  "Commentary: Tafsir Ibn Kathir (Abridged), Darussalam";
 
 // ---- Verse text, exactly as in apps/web/public/data/quran/39.json ----
 
@@ -123,149 +111,32 @@ const IK_PRAYER =
 
 const NOTE = "Which gate will call me?";
 
-/** Hold the render until the Uthmanic face is ready, so no still or frame
- *  ever shows Arabic in a fallback font. */
-function useArabicFont() {
-  const [handle] = useState(() => delayRender("UthmanicHafs"));
-  useEffect(() => {
-    document.fonts
-      .load(`48px ${F.arabic}`, ZUMARAN)
-      .then(() => continueRender(handle))
-      .catch(() => continueRender(handle));
-  }, [handle]);
-}
-
-// ---- Shared pieces ----
-
-function Arabic({
-  t,
-  at = 0,
-  size = 46,
-  children,
-}: {
-  t: number;
-  at?: number;
-  size?: number;
-  children: string;
-}) {
-  return (
-    <p
-      lang="ar"
-      dir="rtl"
-      style={{
-        ...rise(t, at, 20, 16),
-        color: "#efe3c4",
-        fontFamily: F.arabic,
-        fontSize: size,
-        lineHeight: 1.65,
-        margin: 0,
-        textAlign: "center",
-        textWrap: "balance",
-      }}
-    >
-      {children}
-    </p>
-  );
-}
-
-/** One sentence of a verse's English, rising in at `at`. */
-function English({
-  t,
-  at,
-  children,
-}: {
-  t: number;
-  at: number;
-  children: string;
-}) {
-  return <span style={rise(t, at, 18, 14)}>{children} </span>;
-}
-
 /** Where verse text may sit in scenes 3-6: above the gate's apex. */
 const VERSE_TOP = 60;
 const VERSE_BOTTOM = 1120;
 
-/** The verse block of scenes 3-6: reference, then the Arabic (the main text)
- *  and its English as one block, centred in the space above the gate. */
+/** The verse block of scenes 3-6, centred in the space above the gate. */
 function VerseBlock({
   t,
   verseKey,
   arabic,
-  arSize = 68,
-  enSize = 42,
   children,
 }: {
   t: number;
   verseKey: string;
   arabic: string;
-  arSize?: number;
-  enSize?: number;
   children: ReactNode;
 }) {
   return (
-    <div
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        height: VERSE_BOTTOM - VERSE_TOP,
-        justifyContent: "center",
-        left: 70,
-        position: "absolute",
-        right: 70,
-        top: VERSE_TOP,
-      }}
+    <SeriesVerseBlock
+      t={t}
+      reference={<>Az-Zumar {verseKey}</>}
+      arabic={arabic}
+      top={VERSE_TOP}
+      bottom={VERSE_BOTTOM}
     >
-      <div
-        style={{
-          color: C.nightSoft,
-          fontFamily: F.ui,
-          fontSize: 32,
-          fontWeight: 600,
-          marginBottom: 18,
-          textAlign: "center",
-        }}
-      >
-        Az-Zumar {verseKey}
-      </div>
-      <Arabic t={t} size={arSize}>
-        {arabic}
-      </Arabic>
-      <p
-        style={{
-          color: "rgba(232,234,242,0.8)",
-          fontFamily: F.text,
-          fontSize: enSize,
-          lineHeight: 1.36,
-          margin: "32px 0 0",
-          textAlign: "center",
-          textShadow: "0 3px 24px rgba(5,6,11,0.9)",
-          textWrap: "pretty",
-        }}
-      >
-        {children}
-      </p>
-    </div>
-  );
-}
-
-function Credit({ children }: { children: ReactNode }) {
-  return (
-    <>
-      <div
-        style={{
-          background:
-            "linear-gradient(180deg, rgba(5,6,11,0) 0%, rgba(5,6,11,0.85) 100%)",
-          bottom: 0,
-          height: 160,
-          left: 0,
-          position: "absolute",
-          right: 0,
-        }}
-      />
-      <Note top={1846}>
-        <span style={{ fontSize: 30 }}>{children}</span>
-      </Note>
-    </>
+      {children}
+    </SeriesVerseBlock>
   );
 }
 
@@ -330,33 +201,6 @@ function Ring({ t, at, rect }: { t: number; at: number; rect: Rect }) {
         width: rect.w + pad * 2,
       }}
     />
-  );
-}
-
-/** A card of Ibn Kathir's words over a gate. */
-function CommentaryCard({ t, children }: { t: number; children: ReactNode }) {
-  return (
-    <div
-      style={{
-        ...rise(t, 10, 20, 30),
-        background: "rgba(25,28,40,0.88)",
-        border: "2px solid rgba(201,166,107,0.45)",
-        borderRadius: 36,
-        boxShadow: "0 30px 80px rgba(0,0,0,0.5)",
-        color: C.nightInk,
-        fontFamily: F.text,
-        fontSize: 64,
-        left: 80,
-        lineHeight: 1.3,
-        padding: "64px 60px",
-        position: "absolute",
-        right: 80,
-        textWrap: "pretty",
-        top: 520,
-      }}
-    >
-      {children}
-    </div>
   );
 }
 
@@ -775,45 +619,7 @@ function S14Reflect({ t }: SceneProps) {
 }
 
 function S15End({ t }: SceneProps) {
-  return (
-    <AbsoluteFill
-      style={{
-        background: `radial-gradient(circle at 50% 40%, #24306f 0%, ${C.night} 70%)`,
-      }}
-    >
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "center",
-          left: 0,
-          position: "absolute",
-          right: 0,
-          top: 480,
-        }}
-      >
-        <Mark frame={t} size={250} />
-      </div>
-      <Narration t={t} at={16} top={810} size={96}>
-        Don’t just hear it. Sit with it.
-      </Narration>
-      <div
-        style={{
-          ...rise(t, 40, 16),
-          color: C.nightIndigo,
-          fontFamily: F.ui,
-          fontSize: 64,
-          fontWeight: 600,
-          left: 0,
-          position: "absolute",
-          right: 0,
-          textAlign: "center",
-          top: 1080,
-        }}
-      >
-        {SITE}
-      </div>
-    </AbsoluteFill>
-  );
+  return <EndCard t={t} />;
 }
 
 const SCENES: Scene[] = [
@@ -836,7 +642,6 @@ const SCENES: Scene[] = [
 
 // ---- Sound: night crickets only (public/audio/CREDITS.md) ----
 
-const CRICKETS = staticFile("audio/night-crickets-mixkit-1783.mp3");
 const SECOND = GROUPS_FPS;
 const STARTS = startsOf(GROUPS_LENGTHS);
 const OUTSIDE = 0.35;
@@ -861,21 +666,10 @@ const LEVELS: [number, number][] = [
   [GROUPS_DURATION, 0],
 ];
 
-export function cricketsVolume(f: number) {
-  return interpolate(
-    f,
-    LEVELS.map(([at]) => at),
-    LEVELS.map(([, v]) => v),
-    {
-      easing: ease.inOut,
-      extrapolateLeft: "clamp",
-      extrapolateRight: "clamp",
-    }
-  );
-}
+export const cricketsVolume = levelCurve(LEVELS);
 
 export function InGroups() {
-  useArabicFont();
+  useArabicFont(ZUMARAN);
   return (
     <AbsoluteFill style={{ background: C.night }}>
       <Fonts />
