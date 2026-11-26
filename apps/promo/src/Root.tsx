@@ -19,6 +19,7 @@ import {
   START_CIRCLE_FPS,
   StartACircle,
 } from "./StartACircle";
+import { HOUSE_DURATION, HOUSE_FPS, WeakestHouse } from "./WeakestHouse";
 import { WHATS_NEW_DURATION, WHATS_NEW_FPS, WhatsNew } from "./WhatsNew";
 
 export function Root() {
@@ -197,6 +198,15 @@ export function Root() {
         component={InGroups}
         durationInFrames={GROUPS_DURATION}
         fps={GROUPS_FPS}
+        width={1080}
+        height={1920}
+      />
+      {/* The weakest house: Al-Ankabut 29:41, episode 2 of the verse series. */}
+      <Composition
+        id="WeakestHouse"
+        component={WeakestHouse}
+        durationInFrames={HOUSE_DURATION}
+        fps={HOUSE_FPS}
         width={1080}
         height={1920}
       />
