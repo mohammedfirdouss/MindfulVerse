@@ -25,6 +25,7 @@ import {
   staticFile,
 } from "remotion";
 
+import surah39 from "../../web/public/data/quran/39.json";
 import layout from "../public/screens/groups/layout.json";
 import { C, F } from "./brand";
 import {
@@ -71,11 +72,27 @@ const COMMENTARY_CREDIT =
 
 // ---- Verse text, exactly as in apps/web/public/data/quran/39.json ----
 
-const AR_71 =
-  "وَسِيقَ ٱلَّذِينَ كَفَرُوٓاْ إِلَىٰ جَهَنَّمَ زُمَرًاۖ حَتَّىٰٓ إِذَا جَآءُوهَا فُتِحَتۡ أَبۡوَٰبُهَا وَقَالَ لَهُمۡ خَزَنَتُهَآ أَلَمۡ يَأۡتِكُمۡ رُسُلٞ مِّنكُمۡ يَتۡلُونَ عَلَيۡكُمۡ ءَايَٰتِ رَبِّكُمۡ وَيُنذِرُونَكُمۡ لِقَآءَ يَوۡمِكُمۡ هَٰذَاۚ قَالُواْ بَلَىٰ وَلَٰكِنۡ حَقَّتۡ كَلِمَةُ ٱلۡعَذَابِ عَلَى ٱلۡكَٰفِرِينَ";
-const AR_72 = "قِيلَ ٱدۡخُلُوٓاْ أَبۡوَٰبَ جَهَنَّمَ خَٰلِدِينَ فِيهَاۖ فَبِئۡسَ مَثۡوَى ٱلۡمُتَكَبِّرِينَ";
-const AR_73 =
-  "وَسِيقَ ٱلَّذِينَ ٱتَّقَوۡاْ رَبَّهُمۡ إِلَى ٱلۡجَنَّةِ زُمَرًاۖ حَتَّىٰٓ إِذَا جَآءُوهَا وَفُتِحَتۡ أَبۡوَٰبُهَا وَقَالَ لَهُمۡ خَزَنَتُهَا سَلَٰمٌ عَلَيۡكُمۡ طِبۡتُمۡ فَٱدۡخُلُوهَا خَٰلِدِينَ";
+/** The Arabic of a verse of Az-Zumar, straight from the app's data. */
+function arabicOf(ayah: number): string {
+  const verse = surah39.find((v) => v.ayah === ayah);
+  if (!verse) {
+    throw new Error(`39:${ayah} is missing from the data`);
+  }
+  return verse.arabic;
+}
+
+/** 39:71 split where its English is split (scene 3 ends at "its keepers
+ *  will say to them,"; scene 4 begins with the keepers' question). */
+const SPLIT_71 = "أَلَمۡ";
+const AR_71 = arabicOf(71);
+const AT_71 = AR_71.indexOf(SPLIT_71);
+if (AT_71 === -1) {
+  throw new Error("39:71 no longer contains the split word");
+}
+const AR_71A = AR_71.slice(0, AT_71).trim();
+const AR_71B = AR_71.slice(AT_71);
+const AR_72 = arabicOf(72);
+const AR_73 = arabicOf(73);
 /** The word itself, as it stands in 39:71 and 39:73 (without the pause mark). */
 const ZUMARAN = "زُمَرًا";
 
@@ -140,9 +157,10 @@ function Arabic({
         color: "#efe3c4",
         fontFamily: F.arabic,
         fontSize: size,
-        lineHeight: 1.95,
+        lineHeight: 1.65,
         margin: 0,
         textAlign: "center",
+        textWrap: "balance",
       }}
     >
       {children}
@@ -163,13 +181,18 @@ function English({
   return <span style={rise(t, at, 18, 14)}>{children} </span>;
 }
 
-/** The verse block at the top of scenes 3-6: reference, Arabic, English. */
+/** Where verse text may sit in scenes 3-6: above the gate's apex. */
+const VERSE_TOP = 60;
+const VERSE_BOTTOM = 1120;
+
+/** The verse block of scenes 3-6: reference, then the Arabic (the main text)
+ *  and its English as one block, centred in the space above the gate. */
 function VerseBlock({
   t,
   verseKey,
   arabic,
-  arSize = 48,
-  enSize = 52,
+  arSize = 68,
+  enSize = 42,
   children,
 }: {
   t: number;
@@ -184,11 +207,12 @@ function VerseBlock({
       style={{
         display: "flex",
         flexDirection: "column",
-        gap: 26,
+        height: VERSE_BOTTOM - VERSE_TOP,
+        justifyContent: "center",
         left: 70,
         position: "absolute",
         right: 70,
-        top: 96,
+        top: VERSE_TOP,
       }}
     >
       <div
@@ -197,6 +221,7 @@ function VerseBlock({
           fontFamily: F.ui,
           fontSize: 32,
           fontWeight: 600,
+          marginBottom: 18,
           textAlign: "center",
         }}
       >
@@ -207,11 +232,11 @@ function VerseBlock({
       </Arabic>
       <p
         style={{
-          color: C.nightInk,
+          color: "rgba(232,234,242,0.8)",
           fontFamily: F.text,
           fontSize: enSize,
-          lineHeight: 1.32,
-          margin: 0,
+          lineHeight: 1.36,
+          margin: "32px 0 0",
           textAlign: "center",
           textShadow: "0 3px 24px rgba(5,6,11,0.9)",
           textWrap: "pretty",
@@ -406,7 +431,7 @@ function S3Driven({ t }: SceneProps) {
         heat={0.35 + 0.5 * open}
       />
       <Procession t={t} x={GATE_X} y={GATE_Y} color={SHADOW} />
-      <VerseBlock t={t} verseKey="39:71" arabic={AR_71}>
+      <VerseBlock t={t} verseKey="39:71" arabic={AR_71A}>
         <English t={t} at={14}>
           {EN_71A}
         </English>
@@ -435,7 +460,7 @@ function S4Keepers({ t }: SceneProps) {
         heat={0.85 + Math.sin(t / 11) * 0.05}
       />
       <Procession t={t + 270} x={GATE_X} y={GATE_Y} color={SHADOW} />
-      <VerseBlock t={t + 300} verseKey="39:71" arabic={AR_71}>
+      <VerseBlock t={t} verseKey="39:71" arabic={AR_71B}>
         <English t={t} at={8}>
           {EN_71C}
         </English>
@@ -463,7 +488,7 @@ function S5Wretched({ t }: SceneProps) {
       <AbsoluteFill style={{ opacity: fade }}>
         <Procession t={t + 570} x={GATE_X} y={GATE_Y} color={SHADOW} />
       </AbsoluteFill>
-      <VerseBlock t={t} verseKey="39:72" arabic={AR_72} arSize={52} enSize={52}>
+      <VerseBlock t={t} verseKey="39:72" arabic={AR_72}>
         <English t={t} at={14}>
           {EN_72}
         </English>
