@@ -4,6 +4,7 @@ import { DAY_DURATION, DAY_FPS, DayInTheLife } from "./DayInTheLife";
 import { DEEPER_DURATION, DEEPER_FPS, DeeperLook } from "./DeeperLook";
 import { EXPLAINER_DURATION, EXPLAINER_FPS, Explainer } from "./Explainer";
 import { DURATION, FPS, HeartPromo } from "./HeartPromo";
+import { GROUPS_DURATION, GROUPS_FPS, InGroups } from "./InGroups";
 import {
   ONE_SURAH_DURATION,
   ONE_SURAH_FPS,
@@ -189,6 +190,15 @@ export function Root() {
         width={1080}
         height={1920}
         defaultProps={{ withNasheed: false }}
+      />
+      {/* In groups: Az-Zumar 39:71-73, captures from scripts/capture-groups.mjs. */}
+      <Composition
+        id="InGroups"
+        component={InGroups}
+        durationInFrames={GROUPS_DURATION}
+        fps={GROUPS_FPS}
+        width={1080}
+        height={1920}
       />
       {/* Passage by passage: the titled passage map in the reader. */}
       <Composition
