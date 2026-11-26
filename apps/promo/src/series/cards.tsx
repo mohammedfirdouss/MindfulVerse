@@ -1,6 +1,7 @@
 // Shared pieces of the verse-detail series (In groups, The weakest house, and
 // the episodes after): the verse block, the Ibn Kathir card, the credits, the
-// end card, the Arabic font gate, and the cricket level curve. Verse text and
+// end card, the Arabic font gate, the recitation files, and the cricket level
+// curve. Verse text and
 // commentary are always read from the app's data, never retyped.
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
@@ -22,6 +23,22 @@ export const TRANSLATION_CREDIT =
 export const COMMENTARY_CREDIT =
   "Commentary: Tafsir Ibn Kathir (Abridged), Darussalam";
 export const CRICKETS = staticFile("audio/night-crickets-mixkit-1783.mp3");
+export const RECITATION_CREDIT =
+  "Recitation: Sheikh Ahmad bin Talib bin Humaid";
+
+// ---- Recitation (public/audio/recitation, see CREDITS.md) ----
+
+/** How loud he recites, and how long a verse card shows before his first
+ *  word and after his last (frames at 30 fps). */
+export const RECITE_VOLUME = 0.9;
+export const RECITE_LEAD = 15;
+export const RECITE_TAIL = 24;
+
+/** One verse's recording, played whole and unaltered. */
+export const recitation = (surah: number, ayah: number) =>
+  staticFile(
+    `audio/recitation/humaid-${String(surah).padStart(3, "0")}${String(ayah).padStart(3, "0")}.mp3`
+  );
 
 // ---- Data, verbatim ----
 
@@ -200,22 +217,41 @@ export function VerseBlock({
   );
 }
 
-/** A source credit, small at the bottom over a dark fade. */
-export function Credit({ children }: { children: ReactNode }) {
+/** Where a credit's line sits, and how far up a second line stacks. */
+const CREDIT_TOP = 1846;
+const CREDIT_LINE = 44;
+
+/** A source credit, small at the bottom over a dark fade. `above` stacks a
+ *  second line over it (the reciter, while he recites), so the first line
+ *  never moves between scenes. */
+export function Credit({
+  children,
+  above,
+}: {
+  children: ReactNode;
+  above?: ReactNode;
+}) {
   return (
     <>
       <div
         style={{
           background:
-            "linear-gradient(180deg, rgba(5,6,11,0) 0%, rgba(5,6,11,0.85) 100%)",
+            above === undefined
+              ? "linear-gradient(180deg, rgba(5,6,11,0) 0%, rgba(5,6,11,0.85) 100%)"
+              : "linear-gradient(180deg, rgba(5,6,11,0) 0%, rgba(5,6,11,0.8) 45%, rgba(5,6,11,0.92) 100%)",
           bottom: 0,
-          height: 160,
+          height: above === undefined ? 160 : 160 + CREDIT_LINE * 2,
           left: 0,
           position: "absolute",
           right: 0,
         }}
       />
-      <Note top={1846}>
+      {above === undefined ? null : (
+        <Note top={CREDIT_TOP - CREDIT_LINE}>
+          <span style={{ fontSize: 30 }}>{above}</span>
+        </Note>
+      )}
+      <Note top={CREDIT_TOP}>
         <span style={{ fontSize: 30 }}>{children}</span>
       </Note>
     </>

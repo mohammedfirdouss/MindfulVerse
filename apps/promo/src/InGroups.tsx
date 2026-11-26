@@ -1,21 +1,22 @@
-// "In groups": a 9:16, 106-second story on Az-Zumar 39:71-73. A man hears the
+// "In groups": a 9:16, 3-minute story on Az-Zumar 39:71-73. A man hears the
 // imam recite at Isha; the verses play out as abstract gates (shadow, then
 // gold light) with far-off groups walking towards them; later that night one
 // word, zumaran, stays with him, and MindfulVerse shows him what it means.
-// Fifteen scenes:
+// Sixteen scenes:
 //   1-2   the masjid at night, Isha behind a faceless imam
-//   3-6   39:71-73 in Arabic and English, over the two gates
-//   7-8   the evening room, and the word زُمَرًا
-//   9-10  MindfulVerse on 39:71, and About this surah
-//   11-13 Ibn Kathir on the gates, and the eight gates
-//   14-15 his reflection, and the close
+//   3-7   39:71 (three cards), 39:72 and 39:73 in Arabic and English, over
+//         the two gates, recited in full by Sheikh Ahmad bin Talib bin Humaid
+//   8-9   the evening room, and the word زُمَرًا
+//   10-11 MindfulVerse on 39:71, and About this surah
+//   12-14 Ibn Kathir on the gates, and the eight gates
+//   15-16 his reflection, and the close
 // Verse text and Arabic come from apps/web/public/data/quran/39.json, the
 // commentary from apps/web/public/data/tafsir/39.json; both verbatim. App
 // screens are real captures with test data (scripts/capture-groups.mjs).
-// No recitation audio: the only sound is night crickets, near silent under
-// the verses.
+// Sound: the three verses recited back to back from one recording, and night
+// crickets that fall silent under him.
 import type { ReactNode } from "react";
-import { AbsoluteFill, Audio, staticFile } from "remotion";
+import { AbsoluteFill, Audio, Sequence, staticFile } from "remotion";
 
 import surah39 from "../../web/public/data/quran/39.json";
 import layout from "../public/screens/groups/layout.json";
@@ -29,10 +30,17 @@ import {
   Credit,
   EndCard,
   English,
+  RECITATION_CREDIT,
+  RECITE_LEAD,
+  RECITE_TAIL,
+  RECITE_VOLUME,
   TRANSLATION_CREDIT,
   VerseBlock as SeriesVerseBlock,
   levelCurve,
+  recitation,
+  sentencesOf,
   useArabicFont,
+  verseOf,
 } from "./series/cards";
 import { Narration, Stage } from "./SitWith";
 import { Character, LOOKS } from "./sitwith/Character";
@@ -50,53 +58,102 @@ import type { Scene, SceneProps } from "./threeKit";
 
 export const GROUPS_FPS = 30;
 
-/** Scene lengths in frames, scenes 1 to 15 (3,180 frames, 106 s). */
-export const GROUPS_LENGTHS = [
-  120, 180, 270, 300, 210, 390, 150, 180, 150, 210, 210, 270, 210, 180, 150,
+// ---- The recitation (public/audio/recitation, see CREDITS.md) ----
+
+/** The three recordings, in seconds; they are cut back to back from one
+ *  recording, so each starts the moment the one before ends. */
+const CLIPS = [
+  { ayah: 71, seconds: 58.39 },
+  { ayah: 72, seconds: 14.19 },
+  { ayah: 73, seconds: 48.48 },
 ] as const;
+/** His two pauses inside 39:71, in seconds into its recording, found on the
+ *  loudness curve (50 ms RMS): after زُمَرًاۖ and after هَٰذَاۚ. The cards
+ *  of 39:71 change in them. */
+const PAUSES_71 = [12.9, 42.85] as const;
+
+/** Seconds into the recitation where each clip starts, and where it ends. */
+const CLIP_AT = CLIPS.map((_, i) =>
+  CLIPS.slice(0, i).reduce((sum, c) => sum + c.seconds, 0)
+);
+const RECITED = CLIP_AT[2] + CLIPS[2].seconds;
+/** Seconds into the recitation where each verse card begins: 71 A, B, C,
+ *  72, 73; then where the last one's recitation ends. */
+const CARD_AT = [0, ...PAUSES_71, CLIP_AT[1], CLIP_AT[2], RECITED];
+const cardFrame = (seconds: number) => Math.round(seconds * GROUPS_FPS);
+/** Scenes 3-7: each card's length, the first with a lead-in before his
+ *  first word and the last with a pause after his last. */
+const CARD_LENGTHS = CARD_AT.slice(1).map((at, i) => {
+  const length = cardFrame(at) - cardFrame(CARD_AT[i]);
+  if (i === 0) {
+    return RECITE_LEAD + length;
+  }
+  return i === CARD_AT.length - 2 ? length + RECITE_TAIL : length;
+});
+
+/** Scene lengths in frames, scenes 1 to 16 (about 3 min 9 s); scenes 3-7
+ *  follow the recitation. */
+export const GROUPS_LENGTHS = [
+  120,
+  180,
+  ...CARD_LENGTHS,
+  150,
+  180,
+  150,
+  210,
+  210,
+  270,
+  210,
+  180,
+  150,
+];
 export const GROUPS_DURATION = totalOf(GROUPS_LENGTHS);
 
 const shot = (name: string) => staticFile(`screens/groups/${name}.png`);
 
 // ---- Verse text, exactly as in apps/web/public/data/quran/39.json ----
 
-/** The Arabic of a verse of Az-Zumar, straight from the app's data. */
-function arabicOf(ayah: number): string {
-  const verse = surah39.find((v) => v.ayah === ayah);
-  if (!verse) {
-    throw new Error(`39:${ayah} is missing from the data`);
+/** `text` cut where each marker begins (or, for a marker ending in its last
+ *  character, just after it), failing loudly if a marker is gone or the
+ *  pieces no longer join back into the whole. */
+function cutAt(text: string, starts: readonly string[]): string[] {
+  const at = starts.map((marker) => {
+    const i = text.indexOf(marker);
+    if (i === -1) {
+      throw new Error(`The verse no longer contains: ${marker}`);
+    }
+    return i;
+  });
+  const pieces = [0, ...at].map((from, i) =>
+    text.slice(from, at[i] ?? text.length).trim()
+  );
+  if (pieces.join(" ") !== text) {
+    throw new Error("Splitting the verse changed its text");
   }
-  return verse.arabic;
+  return pieces;
 }
 
-/** 39:71 split where its English is split (scene 3 ends at "its keepers
- *  will say to them,"; scene 4 begins with the keepers' question). */
-const SPLIT_71 = "أَلَمۡ";
-const AR_71 = arabicOf(71);
-const AT_71 = AR_71.indexOf(SPLIT_71);
-if (AT_71 === -1) {
-  throw new Error("39:71 no longer contains the split word");
+const V71 = verseOf(surah39, 71, "39");
+const V72 = verseOf(surah39, 72, "39");
+const V73 = verseOf(surah39, 73, "39");
+/** 39:71 in three cards, cut at its waqf marks (after زُمَرًاۖ and after
+ *  هَٰذَاۚ), the English at the matching points. */
+const [AR_71A, AR_71B, AR_71C] = cutAt(V71.arabic, ["حَتَّىٰٓ", "قَالُواْ"]);
+if (!AR_71A.endsWith("زُمَرًاۖ") || !AR_71B.endsWith("هَٰذَاۚ")) {
+  throw new Error("39:71 no longer splits at its waqf marks");
 }
-const AR_71A = AR_71.slice(0, AT_71).trim();
-const AR_71B = AR_71.slice(AT_71);
-const AR_72 = arabicOf(72);
-const AR_73 = arabicOf(73);
+const [EN_71A, EN_71B, EN_71C] = cutAt(V71.translation, [
+  "Until, when",
+  "They will say,",
+]);
+/** Card B's English rises in two parts: the gates, then the keepers. */
+const [EN_71B1, EN_71B2] = cutAt(EN_71B, ["“Did not"]);
+const AR_72 = V72.arabic;
+const EN_72 = V72.translation;
+const AR_73 = V73.arabic;
+const [EN_73A, EN_73B] = sentencesOf(V73.translation);
 /** The word itself, as it stands in 39:71 and 39:73 (without the pause mark). */
 const ZUMARAN = "زُمَرًا";
-
-const EN_71A = "Those who disbelieved will be driven to Hell in throngs.";
-const EN_71B =
-  "Until, when they have reached it, and its gates are opened, its keepers will say to them,";
-const EN_71C =
-  "“Did not messengers from among you come to you, reciting to you the revelations of your Lord, and warning you of the meeting of this Day of yours?”";
-const EN_71D =
-  "They will say, “Yes, but the verdict of punishment is justified against the disbelievers.”";
-const EN_72 =
-  "It will be said, “Enter the gates of Hell, to abide therein eternally.” How wretched is the destination of the arrogant";
-const EN_73A =
-  "And those who feared their Lord will be led to Paradise in throngs.";
-const EN_73B =
-  "Until, when they have reached it, and its gates are opened, its keepers will say to them, “Peace be upon you, you have been good, so enter it, to abide therein eternally.”";
 
 // ---- Commentary, from apps/web/public/data/tafsir/39.json ----
 
@@ -254,41 +311,76 @@ function S2Isha({ t }: SceneProps) {
   );
 }
 
-// ---- 3-6: the verses, over the gates ----
+// ---- 3-7: the verses, over the gates, as he recites ----
 
 const GATE_X = 540;
 const GATE_Y = 1580;
 const HORIZON = 1540;
 const SHADOW = "#3b3446";
 const GLOW_DOTS = "#ead7a4";
+/** Where each verse card starts in its scene list (scenes 3-7). */
+const CARD_STARTS = startsOf(CARD_LENGTHS);
+/** Frames of English reading time per word, for a second part's rise. */
+const PER_WORD = 8;
+const words = (text: string) => text.split(" ").length;
 
+/** The credits under every verse card: the reciter over the translation. */
+function VerseCredits() {
+  return <Credit above={RECITATION_CREDIT}>{TRANSLATION_CREDIT}</Credit>;
+}
+
+/** 39:71, card A: driven in throngs towards the closed gate. */
 function S3Driven({ t }: SceneProps) {
-  const open = prog(t, 150, 210, ease.inOut);
   return (
     <AbsoluteFill>
-      <GateWorld tone="ember" warmth={0.3 + 0.5 * open} horizon={HORIZON} />
-      <DarkGate
-        x={GATE_X}
-        y={GATE_Y}
-        scale={0.58}
-        open={open}
-        heat={0.35 + 0.5 * open}
-      />
+      <GateWorld tone="ember" warmth={0.3} horizon={HORIZON} />
+      <DarkGate x={GATE_X} y={GATE_Y} scale={0.58} open={0} heat={0.35} />
       <Procession t={t} x={GATE_X} y={GATE_Y} color={SHADOW} />
       <VerseBlock t={t} verseKey="39:71" arabic={AR_71A}>
         <English t={t} at={14}>
           {EN_71A}
         </English>
-        <English t={t} at={90}>
-          {EN_71B}
-        </English>
       </VerseBlock>
-      <Credit>{TRANSLATION_CREDIT}</Credit>
+      <VerseCredits />
     </AbsoluteFill>
   );
 }
 
+/** 39:71, card B: the gate opens as he reaches it, and the keepers ask. */
 function S4Keepers({ t }: SceneProps) {
+  const open = prog(t, 120, 240, ease.inOut);
+  const length = CARD_LENGTHS[1];
+  return (
+    <AbsoluteFill>
+      <GateWorld
+        tone="ember"
+        warmth={0.3 + open * (0.5 + Math.sin(t / 14) * 0.05)}
+        horizon={HORIZON}
+      />
+      <DarkGate
+        x={GATE_X}
+        y={GATE_Y}
+        scale={0.58 + prog(t, 0, length) * 0.03}
+        open={open}
+        heat={0.35 + open * (0.5 + Math.sin(t / 11) * 0.05)}
+      />
+      <Procession t={t + CARD_STARTS[1]} x={GATE_X} y={GATE_Y} color={SHADOW} />
+      <VerseBlock t={t} verseKey="39:71" arabic={AR_71B}>
+        <English t={t} at={14}>
+          {EN_71B1}
+        </English>
+        <English t={t} at={14 + words(EN_71B1) * PER_WORD}>
+          {EN_71B2}
+        </English>
+      </VerseBlock>
+      <VerseCredits />
+    </AbsoluteFill>
+  );
+}
+
+/** 39:71, card C: their answer, at the open gate. */
+function S5Verdict({ t }: SceneProps) {
+  const length = CARD_LENGTHS[2];
   return (
     <AbsoluteFill>
       <GateWorld
@@ -299,26 +391,23 @@ function S4Keepers({ t }: SceneProps) {
       <DarkGate
         x={GATE_X}
         y={GATE_Y}
-        scale={0.58 + prog(t, 0, 300) * 0.05}
+        scale={0.61 + prog(t, 0, length) * 0.02}
         open={1}
         heat={0.85 + Math.sin(t / 11) * 0.05}
       />
-      <Procession t={t + 270} x={GATE_X} y={GATE_Y} color={SHADOW} />
-      <VerseBlock t={t} verseKey="39:71" arabic={AR_71B}>
-        <English t={t} at={8}>
+      <Procession t={t + CARD_STARTS[2]} x={GATE_X} y={GATE_Y} color={SHADOW} />
+      <VerseBlock t={t} verseKey="39:71" arabic={AR_71C}>
+        <English t={t} at={14}>
           {EN_71C}
         </English>
-        <English t={t} at={110}>
-          {EN_71D}
-        </English>
       </VerseBlock>
-      <Credit>{TRANSLATION_CREDIT}</Credit>
+      <VerseCredits />
     </AbsoluteFill>
   );
 }
 
-function S5Wretched({ t }: SceneProps) {
-  const fade = 1 - prog(t, 30, 190, ease.inOut);
+function S6Wretched({ t }: SceneProps) {
+  const fade = 1 - prog(t, 40, CARD_LENGTHS[3] - 40, ease.inOut);
   return (
     <AbsoluteFill>
       <GateWorld tone="ember" warmth={0.8 * fade} horizon={HORIZON} />
@@ -330,27 +419,36 @@ function S5Wretched({ t }: SceneProps) {
         heat={0.05 + 0.85 * fade}
       />
       <AbsoluteFill style={{ opacity: fade }}>
-        <Procession t={t + 570} x={GATE_X} y={GATE_Y} color={SHADOW} />
+        <Procession
+          t={t + CARD_STARTS[3]}
+          x={GATE_X}
+          y={GATE_Y}
+          color={SHADOW}
+        />
       </AbsoluteFill>
       <VerseBlock t={t} verseKey="39:72" arabic={AR_72}>
         <English t={t} at={14}>
           {EN_72}
         </English>
       </VerseBlock>
-      <Credit>{TRANSLATION_CREDIT}</Credit>
+      <VerseCredits />
     </AbsoluteFill>
   );
 }
 
-function S6Paradise({ t }: SceneProps) {
-  const open = prog(t, 110, 190, ease.inOut);
+/** When the gold gate opens in 39:73: as he recites "and its gates are
+ *  opened", between his pauses at about 11 s and 21 s into the verse. */
+const GOLD_OPENS = [cardFrame(15), cardFrame(20)] as const;
+
+function S7Paradise({ t }: SceneProps) {
+  const open = prog(t, GOLD_OPENS[0], GOLD_OPENS[1], ease.inOut);
   return (
     <AbsoluteFill>
       <GateWorld tone="gold" warmth={0.45 + 0.55 * open} horizon={HORIZON} />
       <GoldGate
         x={GATE_X}
         y={GATE_Y}
-        scale={0.78 + prog(t, 0, 390) * 0.05}
+        scale={0.78 + prog(t, 0, CARD_LENGTHS[4]) * 0.05}
         open={open}
         light={0.45 + 0.55 * open}
       />
@@ -371,12 +469,12 @@ function S6Paradise({ t }: SceneProps) {
           {EN_73B}
         </English>
       </VerseBlock>
-      <Credit>{TRANSLATION_CREDIT}</Credit>
+      <VerseCredits />
     </AbsoluteFill>
   );
 }
 
-// ---- 7-8: one word stays ----
+// ---- 8-9: one word stays ----
 
 function S7Later({ t }: SceneProps) {
   const word = prog(t, 40, 90);
@@ -493,7 +591,7 @@ function S8Zumaran({ t }: SceneProps) {
   );
 }
 
-// ---- 9-10: MindfulVerse ----
+// ---- 10-11: MindfulVerse ----
 
 const L = layout;
 
@@ -524,7 +622,7 @@ function S10About({ t }: SceneProps) {
   );
 }
 
-// ---- 11-13: Ibn Kathir ----
+// ---- 12-14: Ibn Kathir ----
 
 function S11HellGates({ t }: SceneProps) {
   return (
@@ -590,7 +688,7 @@ function S13Eight({ t }: SceneProps) {
   );
 }
 
-// ---- 14-15: his reflection, and the close ----
+// ---- 15-16: his reflection, and the close ----
 
 function S14Reflect({ t }: SceneProps) {
   const TAP_AT = 28;
@@ -627,8 +725,9 @@ const SCENES: Scene[] = [
   S2Isha,
   S3Driven,
   S4Keepers,
-  S5Wretched,
-  S6Paradise,
+  S5Verdict,
+  S6Wretched,
+  S7Paradise,
   S7Later,
   S8Zumaran,
   S9Open,
@@ -640,28 +739,32 @@ const SCENES: Scene[] = [
   S15End,
 ];
 
-// ---- Sound: night crickets only (public/audio/CREDITS.md) ----
+// ---- Sound: the recitation, and night crickets (public/audio/CREDITS.md) ----
 
 const SECOND = GROUPS_FPS;
 const STARTS = startsOf(GROUPS_LENGTHS);
+/** He begins half a second into scene 3 and recites the three verses back
+ *  to back; each clip starts at its exact (sub-frame) place in the whole. */
+const RECITE_AT = STARTS[2] + RECITE_LEAD;
+const RECITE_END = RECITE_AT + RECITED * SECOND;
 const OUTSIDE = 0.35;
 const HALL = 0.15;
-const VERSES = 0.03;
 const HOME = 0.3;
 const CLOSE = 0.35;
-/** Frame and level pairs: outside, the hall, near silence under the verses
- *  (scenes 3-6), home (7-14), the close; eased between each pair. */
+/** Frame and level pairs: outside, the hall, silent by his first word and
+ *  until his last (scenes 3-7), home (8-15), the close; eased between each
+ *  pair. */
 const LEVELS: [number, number][] = [
   [0, 0],
   [SECOND, OUTSIDE],
   [STARTS[1] - SECOND / 2, OUTSIDE],
   [STARTS[1] + SECOND / 2, HALL],
-  [STARTS[2], HALL],
-  [STARTS[2] + SECOND, VERSES],
-  [STARTS[6], VERSES],
-  [STARTS[6] + SECOND, HOME],
-  [STARTS[14] - SECOND / 2, HOME],
-  [STARTS[14] + SECOND / 2, CLOSE],
+  [RECITE_AT - SECOND, HALL],
+  [RECITE_AT, 0],
+  [RECITE_END, 0],
+  [RECITE_END + SECOND, HOME],
+  [STARTS[15] - SECOND / 2, HOME],
+  [STARTS[15] + SECOND / 2, CLOSE],
   [GROUPS_DURATION - SECOND * 1.5, CLOSE],
   [GROUPS_DURATION, 0],
 ];
@@ -674,6 +777,15 @@ export function InGroups() {
     <AbsoluteFill style={{ background: C.night }}>
       <Fonts />
       <Audio src={CRICKETS} volume={cricketsVolume} />
+      {CLIPS.map((clip, i) => (
+        <Sequence
+          key={clip.ayah}
+          from={RECITE_AT + CLIP_AT[i] * SECOND}
+          name={`39:${clip.ayah}`}
+        >
+          <Audio src={recitation(39, clip.ayah)} volume={RECITE_VOLUME} />
+        </Sequence>
+      ))}
       <SceneStack scenes={SCENES} lengths={GROUPS_LENGTHS} credit={false} />
     </AbsoluteFill>
   );

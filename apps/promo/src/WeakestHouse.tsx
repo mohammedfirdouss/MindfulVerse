@@ -1,4 +1,4 @@
-// "The weakest house": a 9:16, 50-second piece on Al-Ankabut 29:41, episode 2
+// "The weakest house": a 9:16, 59-second piece on Al-Ankabut 29:41, episode 2
 // of the verse-detail series after In groups. A spider drops in the dark and
 // weaves a web across the things on a shelf we lean on (money, status,
 // approval); the verse sits over the web; a breeze snaps it; Ibn Kathir
@@ -9,10 +9,10 @@
 //   5-6  the breeze, and Ibn Kathir
 //   7-8  the window at dawn, and the close
 // Verse text comes from apps/web/public/data/quran/29.json and the
-// commentary from apps/web/public/data/tafsir/29.json, both verbatim. No
-// recitation: the only sound is the night crickets, near silent under the
-// verse.
-import { AbsoluteFill, Audio, Easing } from "remotion";
+// commentary from apps/web/public/data/tafsir/29.json, both verbatim. Sheikh
+// Ahmad bin Talib bin Humaid recites 29:41 in full over its card; the night
+// crickets fall silent under him and come back after.
+import { AbsoluteFill, Audio, Easing, Sequence } from "remotion";
 
 import surah29 from "../../web/public/data/quran/29.json";
 import tafsir29 from "../../web/public/data/tafsir/29.json";
@@ -35,10 +35,15 @@ import {
   Credit,
   EndCard,
   English,
+  RECITATION_CREDIT,
+  RECITE_LEAD,
+  RECITE_TAIL,
+  RECITE_VOLUME,
   TRANSLATION_CREDIT,
   VerseBlock,
   levelCurve,
   quoteFrom,
+  recitation,
   sentencesOf,
   useArabicFont,
   verseOf,
@@ -49,8 +54,23 @@ import type { Scene, SceneProps } from "./threeKit";
 
 export const HOUSE_FPS = 30;
 
-/** Scene lengths in frames, scenes 1 to 8 (1,500 frames, 50 s). */
-export const HOUSE_LENGTHS = [120, 180, 150, 360, 180, 240, 150, 120] as const;
+/** The recording of 29:41 (public/audio/recitation), in seconds. */
+const CLIP_41 = 19.28;
+/** Frames of recitation in scene 4. */
+const RECITED = Math.round(CLIP_41 * HOUSE_FPS);
+
+/** Scene lengths in frames, scenes 1 to 8 (1,757 frames, 58.6 s); scene 4
+ *  holds the verse card for his whole recitation. */
+export const HOUSE_LENGTHS = [
+  120,
+  180,
+  150,
+  RECITE_LEAD + RECITED + RECITE_TAIL,
+  180,
+  240,
+  150,
+  120,
+];
 export const HOUSE_DURATION = totalOf(HOUSE_LENGTHS);
 
 // ---- Text, verbatim from the app's data ----
@@ -329,7 +349,7 @@ function S4Verse({ t }: SceneProps) {
           </English>
         ))}
       </VerseBlock>
-      <Credit>{TRANSLATION_CREDIT}</Credit>
+      <Credit above={RECITATION_CREDIT}>{TRANSLATION_CREDIT}</Credit>
     </House>
   );
 }
@@ -429,21 +449,23 @@ const SCENES: Scene[] = [
   S8End,
 ];
 
-// ---- Sound: night crickets only (public/audio/CREDITS.md) ----
+// ---- Sound: the recitation, and night crickets (public/audio/CREDITS.md) ----
 
 const SECOND = HOUSE_FPS;
 const STARTS = startsOf(HOUSE_LENGTHS);
+/** He begins half a second into scene 4. */
+const RECITE_AT = STARTS[3] + RECITE_LEAD;
+const RECITE_END = RECITE_AT + CLIP_41 * SECOND;
 const SOFT = 0.3;
-const UNDER_VERSE = 0.03;
-/** Frame and level pairs: soft, near silence under the verse (scene 4),
- *  soft again, then out at the end. */
+/** Frame and level pairs: soft, silent by his first word, back after his
+ *  last, then out at the end. */
 export const houseVolume = levelCurve([
   [0, 0],
   [SECOND, SOFT],
-  [STARTS[3] - SECOND / 2, SOFT],
-  [STARTS[3] + SECOND / 2, UNDER_VERSE],
-  [STARTS[4] - SECOND / 2, UNDER_VERSE],
-  [STARTS[4] + SECOND / 2, SOFT],
+  [RECITE_AT - SECOND, SOFT],
+  [RECITE_AT, 0],
+  [RECITE_END, 0],
+  [RECITE_END + SECOND, SOFT],
   [HOUSE_DURATION - SECOND * 1.5, SOFT],
   [HOUSE_DURATION, 0],
 ]);
@@ -454,6 +476,9 @@ export function WeakestHouse() {
     <AbsoluteFill style={{ background: C.night }}>
       <Fonts />
       <Audio src={CRICKETS} volume={houseVolume} />
+      <Sequence from={RECITE_AT} name="29:41">
+        <Audio src={recitation(29, 41)} volume={RECITE_VOLUME} />
+      </Sequence>
       <SceneStack scenes={SCENES} lengths={HOUSE_LENGTHS} credit={false} />
     </AbsoluteFill>
   );
