@@ -75,6 +75,12 @@ interface Props {
   t?: number;
   /** Mirror him, to face the other way. */
   flip?: boolean;
+  /** 0 to 1: how far his right arm swings out and up, as in a proud
+   *  sweep over all he owns. */
+  reach?: number;
+  /** Degrees each arm turns in or out at the shoulder: swung back and
+   *  forth, his hands wring at his chest. */
+  wring?: number;
 }
 
 export function Character({
@@ -87,6 +93,8 @@ export function Character({
   tilt = 8,
   t = 0,
   flip = false,
+  reach = 0,
+  wring = 0,
 }: Props) {
   const id = useId().replaceAll(":", "");
   const breath = Math.sin(t / 28) * 3;
@@ -220,8 +228,12 @@ export function Character({
           const handY = sit ? -244 : top + 288;
           const sx = side * 118;
           const sy = top + 30 + breath;
+          const turn = side * wring - (side === 1 ? reach * 115 : 0);
           return (
-            <g key={side}>
+            <g
+              key={side}
+              transform={turn === 0 ? undefined : `rotate(${turn} ${sx} ${sy})`}
+            >
               <path
                 d={`M${sx} ${sy} C${side * 196} ${sy + 80} ${side * 200} ${handY - 40} ${side * 120} ${handY + 6} L${side * 52} ${handY + 22} C${side * 40} ${handY - 4} ${side * 70} ${handY - 26} ${side * 104} ${handY - 34} C${side * 138} ${handY - 70} ${side * 130} ${sy + 110} ${side * 70} ${sy + 40}Z`}
                 fill={look.robe}

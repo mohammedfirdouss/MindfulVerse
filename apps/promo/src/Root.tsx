@@ -20,6 +20,7 @@ import {
   START_CIRCLE_FPS,
   StartACircle,
 } from "./StartACircle";
+import { GARDENS_DURATION, GARDENS_FPS, TwoGardens } from "./TwoGardens";
 import { HOUSE_DURATION, HOUSE_FPS, WeakestHouse } from "./WeakestHouse";
 import { WHATS_NEW_DURATION, WHATS_NEW_FPS, WhatsNew } from "./WhatsNew";
 
@@ -217,6 +218,15 @@ export function Root() {
         component={AntWhoSpoke}
         durationInFrames={ANTS_DURATION}
         fps={ANTS_FPS}
+        width={1080}
+        height={1920}
+      />
+      {/* Two gardens: Al-Kahf 18:32-42, episode 5 of the verse series. */}
+      <Composition
+        id="TwoGardens"
+        component={TwoGardens}
+        durationInFrames={GARDENS_DURATION}
+        fps={GARDENS_FPS}
         width={1080}
         height={1920}
       />
