@@ -45,18 +45,25 @@ export const recitation = (surah: number, ayah: number) =>
 /** A frame count from milliseconds into a recording. */
 export const frameAt = (ms: number) => Math.round((ms * FPS) / 1000);
 
-/** One recited verse: its words (the app's Arabic, split on whitespace),
- *  the frame each word starts on and the frame its last word ends on, from
- *  quran.com's word timings for these exact files. */
+/** One recited verse: its tokens (the app's Arabic, split on whitespace),
+ *  which of them he recites, the frame each starts on and the frame his
+ *  last word ends on, from quran.com's word timings for these exact files.
+ *  A token with no Arabic letter (the rub al-hizb mark «۞» opening 18:32)
+ *  is not a word: it has no timing, takes the start of the word after it,
+ *  and is never lit. */
 export interface Recited {
   key: string;
   words: string[];
+  spoken: boolean[];
   starts: number[];
   end: number;
   /** Frames the verse's card holds: until his last word ends, plus a
    *  pause; the next verse's recording starts right after. */
   hold: number;
 }
+
+/** A letter of the Arabic script (not a mark such as «۞» or «ۚ»). */
+const ARABIC_LETTER = /(?=\p{Script=Arabic})\p{L}/u;
 
 const SEGMENTS: Readonly<Record<string, readonly (readonly number[])[]>> =
   alafasySegments;
@@ -66,28 +73,36 @@ const SEGMENTS: Readonly<Record<string, readonly (readonly number[])[]>> =
 export function recited(surah: number, ayah: number, arabic: string): Recited {
   const key = `${surah}:${ayah}`;
   const words = arabic.split(/\s+/u);
+  const spoken = words.map((w) => ARABIC_LETTER.test(w));
+  const count = spoken.filter(Boolean).length;
   const segments = SEGMENTS[key];
   if (segments === undefined) {
     throw new Error(`No word timings for ${key}`);
   }
-  if (segments.length !== words.length) {
-    throw new Error(
-      `${key} has ${words.length} words but ${segments.length} timings`
-    );
+  if (segments.length !== count) {
+    throw new Error(`${key} has ${count} words but ${segments.length} timings`);
   }
+  // A word may take no time of its own (18:42's «عَلَىٰ» runs into the next
+  // one), but none may start before the one ahead of it or end before it
+  // starts.
   for (const [i, s] of segments.entries()) {
-    if (s[0] !== i || s[1] >= s[2]) {
+    if (s[0] !== i || s[1] > s[2] || s[1] < (segments[i - 1]?.[2] ?? 0)) {
       throw new Error(`${key}: timing ${i} is out of order`);
     }
   }
   const end = frameAt(segments.at(-1)?.[2] ?? 0);
-  return {
-    end,
-    hold: end + RECITE_TAIL,
-    key,
-    starts: segments.map((s) => frameAt(s[1])),
-    words,
-  };
+  // Each token's start: a word's own, or for a mark, the next word's.
+  const starts: number[] = [];
+  let next = segments.length - 1;
+  for (let i = words.length - 1; i >= 0; i -= 1) {
+    if (spoken[i]) {
+      starts[i] = frameAt(segments[next][1]);
+      next -= 1;
+    } else {
+      starts[i] = starts[i + 1] ?? end;
+    }
+  }
+  return { end, hold: end + RECITE_TAIL, key, spoken, starts, words };
 }
 
 /** The index of the one word of a verse that is exactly `word`. */
@@ -191,7 +206,7 @@ export function recitingAt(recite: Recite, t: number): number {
   const into = t - recite.at;
   let now = -1;
   for (const [i, s] of recite.verse.starts.entries()) {
-    if (s <= into) {
+    if (recite.verse.spoken[i] && s <= into) {
       now = i;
     }
   }
@@ -201,6 +216,8 @@ export function recitingAt(recite: Recite, t: number): number {
 /** A card's Arabic as whole-word spans between the original spaces (so the
  *  letters join and the lines wrap exactly as in one string), coloured by
  *  where he is in the verse. */
+const WORD_GAP = /(\s+)/u;
+
 function RecitedWords({
   t,
   recite,
@@ -210,10 +227,13 @@ function RecitedWords({
   recite: Recite;
   children: string;
 }) {
-  const words = children.split(" ");
+  // Words at even places, the original spaces between them at odd ones
+  // (18:32 keeps «۞» to its first word with a no-break space).
+  const parts = children.split(WORD_GAP);
+  const words = parts.filter((_, k) => k % 2 === 0);
   const first = recite.first ?? 0;
   const own = recite.verse.words.slice(first, first + words.length);
-  if (own.join(" ") !== children) {
+  if (own.length !== words.length || own.some((w, j) => w !== words[j])) {
     throw new Error(`${recite.verse.key}: the card's Arabic is not its words`);
   }
   const now = Math.min(recitingAt(recite, t), first + words.length - 1);
@@ -221,15 +241,16 @@ function RecitedWords({
     <>
       {words.map((word, j) => {
         const i = first + j;
-        const style =
-          i === now
+        const style = recite.verse.spoken[i]
+          ? i === now
             ? { color: RECITING_GOLD }
             : i > now
               ? { opacity: TO_COME }
-              : undefined;
+              : undefined
+          : undefined;
         return (
           <span key={`${recite.verse.key}-${i}`}>
-            {j === 0 ? null : " "}
+            {j === 0 ? null : parts[2 * j - 1]}
             <span style={style}>{word}</span>
           </span>
         );
