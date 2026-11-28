@@ -1,4 +1,8 @@
-import { INTRO_CREDIT, introSections } from "@mindfulverse/core/surahIntro";
+import {
+  INTRO_CREDIT,
+  introSections,
+  isIntroHeading,
+} from "@mindfulverse/core/surahIntro";
 import { useMemo } from "react";
 
 /** The surah's introduction (Maududi) as fold-out sections, so a reader in a
@@ -20,9 +24,9 @@ export default function IntroSections({ text }: { text: string }) {
             <details key={i} className="fold">
               <summary>{s.heading}</summary>
               <div className="tafsir">
-                {s.paragraphs.map((p, j) => (
-                  <p key={j}>{p}</p>
-                ))}
+                {s.paragraphs.map((p, j) =>
+                  isIntroHeading(p) ? <h3 key={j}>{p}</h3> : <p key={j}>{p}</p>
+                )}
               </div>
             </details>
           )

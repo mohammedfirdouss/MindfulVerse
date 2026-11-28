@@ -40,6 +40,12 @@ describe("surah reflection", () => {
     });
   });
 
+  it("drops why when no passage is chosen", () => {
+    const d = { more: "", passage: "", why: "orphan" };
+    expect(hasSurahReflection(d)).toBeFalsy();
+    expect(surahReflectionBody(d, passages)).toBe("");
+  });
+
   it("names an untitled passage by its range only", () => {
     expect(passageLine(passages[1])).toBe("Verses 6 to 7");
   });

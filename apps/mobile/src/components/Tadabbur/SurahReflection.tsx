@@ -1,9 +1,3 @@
-// A reflection on the whole surah: which passage the reader connected to
-// most (the surah's own titled passages, as the source writes them), why,
-// and anything else. Saved as one journal entry filed under the surah, with
-// the same prompt, body and context as web. Shown after the last verse and
-// on the surah's page. If the passages can't load, only the open question
-// shows.
 import { track } from "@mindfulverse/core/analytics";
 import {
   coveredPassages,
@@ -27,8 +21,53 @@ import { Pressable, TextInput, View } from "react-native";
 import { tapSuccess, tickSelection } from "../../platform/haptics";
 import { fonts, radius, space, useTheme } from "../../theme";
 import { Button, Card, Text } from "../../ui";
+// A reflection on the whole surah: which passage the reader connected to
+// most (the surah's own titled passages, as the source writes them), why,
+// and anything else. Saved as one journal entry filed under the surah, with
+// the same prompt, body and context as web. Shown after the last verse and
+// on the surah's page. If the passages can't load, only the open question
+// shows.
+import { ChevronIcon } from "../../ui/icons";
 
 const NONE = "none";
+
+/** The folded passage chooser: shows the current choice, opens the list. */
+function ChooserToggle({
+  label,
+  open,
+  onPress,
+}: {
+  label: string;
+  open: boolean;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ expanded: open }}
+      accessibilityHint="Shows the surah's passages to choose from"
+      onPress={onPress}
+      style={({ pressed }) => ({
+        alignItems: "center",
+        backgroundColor: pressed ? colors.indigoWash : "transparent",
+        borderColor: colors.lineStrong,
+        borderRadius: radius.md,
+        borderWidth: 1,
+        flexDirection: "row",
+        gap: space.sm,
+        minHeight: 48,
+        paddingHorizontal: space.md,
+        paddingVertical: space.sm,
+      })}
+    >
+      <Text style={{ color: colors.ink, flex: 1 }}>{label}</Text>
+      <View style={{ transform: [{ rotate: open ? "-90deg" : "90deg" }] }}>
+        <ChevronIcon color={colors.inkFaint} />
+      </View>
+    </Pressable>
+  );
+}
 
 function Choice({
   label,
@@ -163,6 +202,13 @@ export function SurahReflection({
     EMPTY_SURAH_REFLECTION
   );
   const [choice, setChoice] = useState<string>("");
+  const [chooserOpen, setChooserOpen] = useState(false);
+  const chosen = passages.find((p) => passageKey(p) === choice);
+  const chosenLabel = chosen
+    ? passageLine(chosen)
+    : choice === NONE
+      ? SURAH_REFLECTION_PROMPTS.noPassage
+      : SURAH_REFLECTION_PROMPTS.choose;
   const [status, setStatus] = useState<"idle" | "kept" | "failed">("idle");
 
   useEffect(() => {
@@ -187,6 +233,7 @@ export function SurahReflection({
 
   function pick(key: string) {
     setChoice(key);
+    setChooserOpen(false);
     edit({ passage: key === NONE ? "" : key });
   }
 
@@ -218,25 +265,32 @@ export function SurahReflection({
       {passages.length > 1 ? (
         <View style={{ gap: space.sm }}>
           <Prompt>{SURAH_REFLECTION_PROMPTS.passage}</Prompt>
-          <View
-            accessibilityRole="radiogroup"
-            accessibilityLabel={SURAH_REFLECTION_PROMPTS.passage}
-            style={{ gap: space.sm }}
-          >
-            {passages.map((p) => (
+          <ChooserToggle
+            label={chosenLabel}
+            open={chooserOpen}
+            onPress={() => setChooserOpen((o) => !o)}
+          />
+          {chooserOpen ? (
+            <View
+              accessibilityRole="radiogroup"
+              accessibilityLabel={SURAH_REFLECTION_PROMPTS.passage}
+              style={{ gap: space.sm }}
+            >
+              {passages.map((p) => (
+                <Choice
+                  key={passageKey(p)}
+                  label={passageLine(p)}
+                  on={choice === passageKey(p)}
+                  onPress={() => pick(passageKey(p))}
+                />
+              ))}
               <Choice
-                key={passageKey(p)}
-                label={passageLine(p)}
-                on={choice === passageKey(p)}
-                onPress={() => pick(passageKey(p))}
+                label={SURAH_REFLECTION_PROMPTS.noPassage}
+                on={choice === NONE}
+                onPress={() => pick(NONE)}
               />
-            ))}
-            <Choice
-              label={SURAH_REFLECTION_PROMPTS.noPassage}
-              on={choice === NONE}
-              onPress={() => pick(NONE)}
-            />
-          </View>
+            </View>
+          ) : null}
         </View>
       ) : null}
       {draft.passage ? (

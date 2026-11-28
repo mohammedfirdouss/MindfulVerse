@@ -6,6 +6,7 @@ import { formatTadabburBody } from "./tadabburBody";
 import type { JournalEntry } from "./types";
 
 export const SURAH_REFLECTION_PROMPTS = {
+  choose: "Choose a passage (optional)",
   heading: "Reflect on the whole surah",
   more: "Anything else on your mind about this surah?",
   noPassage: "None in particular",
@@ -43,7 +44,8 @@ export function passageLine(p: Passage): string {
 }
 
 export function hasSurahReflection(d: SurahReflectionDraft): boolean {
-  return d.passage !== "" || d.why.trim() !== "" || d.more.trim() !== "";
+  // "Why" belongs to a chosen passage; without one it is not kept.
+  return d.passage !== "" || d.more.trim() !== "";
 }
 
 export function surahReflectionBody(
@@ -54,7 +56,7 @@ export function surahReflectionBody(
   return formatTadabburBody({
     connected: chosen ? passageLine(chosen) : "",
     reflection: d.more,
-    why: d.why,
+    why: chosen ? d.why : "",
   });
 }
 

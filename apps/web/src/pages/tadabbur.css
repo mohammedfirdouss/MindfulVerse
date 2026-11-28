@@ -295,3 +295,8 @@
   margin-top: 3px;
   accent-color: var(--indigo);
 }
+.sr-select {
+  min-height: 44px;
+  width: 100%;
+  font: inherit;
+}

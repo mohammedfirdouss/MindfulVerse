@@ -43,7 +43,8 @@ export default function SurahReflection({
       .then((themes) => {
         if (active) {
           const own = surahPassages(themes, surah);
-          setPassages(own.length > 1 ? coveredPassages(own, ayahCount) : []);
+          const covered = own.length > 0 ? coveredPassages(own, ayahCount) : [];
+          setPassages(covered.length > 1 ? covered : []);
         }
       })
       .catch(() => {});
@@ -74,29 +75,24 @@ export default function SurahReflection({
         {P.heading}
       </h2>
       {passages.length > 0 && (
-        <fieldset className="sr-passages">
-          <legend className="tad-prompt">{P.passage}</legend>
-          {passages.map((p) => (
-            <label key={passageKey(p)} className="sr-option">
-              <input
-                type="radio"
-                name={`${id}-passage`}
-                checked={draft.passage === passageKey(p)}
-                onChange={() => edit({ passage: passageKey(p) })}
-              />
-              <span>{passageLine(p)}</span>
-            </label>
-          ))}
-          <label className="sr-option">
-            <input
-              type="radio"
-              name={`${id}-passage`}
-              checked={draft.passage === ""}
-              onChange={() => edit({ passage: "" })}
-            />
-            <span>{P.noPassage}</span>
+        <>
+          <label htmlFor={`${id}-passage`} className="tad-prompt">
+            {P.passage}
           </label>
-        </fieldset>
+          <select
+            id={`${id}-passage`}
+            className="tad-input sr-select"
+            value={draft.passage}
+            onChange={(e) => edit({ passage: e.target.value })}
+          >
+            <option value="">{P.choose}</option>
+            {passages.map((p) => (
+              <option key={passageKey(p)} value={passageKey(p)}>
+                {passageLine(p)}
+              </option>
+            ))}
+          </select>
+        </>
       )}
       {draft.passage !== "" && (
         <>
