@@ -19,21 +19,19 @@ Quran.com is where you read. **MindfulVerse is where you sit with one surah, wri
 
 ## Now
 
-1. **Get the testers.** 27 so far (22 November); the aim is 50 from real study circles. This is the actual bottleneck.
+1. **Get the testers.** 31 so far (28 November); the aim is 50 from real study circles. This is the actual bottleneck.
 2. **Read the first clean numbers.** Only real visits count since 22 November (#74), so day-7 return for real testers can be read from early December.
 3. **Ship the Android build** with the latest changes, then Play closed testing. The reader passage map, the welcome back and the spacing fixes are web only until then.
-4. **Move to mindfulverse.app.** Register the domain, then update the links.
 
 ## Next, in order
 
 | # | What | Why | Uses | Effort |
 | --- | --- | --- | --- | --- |
-| 1 | **Type your own feeling in Check-in** | People rarely feel exactly one of 12 words. What they type is matched on the phone to the approved feelings; nothing leaves the device | Emotions list plus a word list | Low |
+| 1 | **Khatm plan** | Finish the Qur'an in 30 days (a juz a day) or 7 days (a manzil a day), with a gentle daily marker. Ramadan starts around 8 February | Juz (shipped) and manzil (in QUL) | Low |
 | 2 | **New sessions, two a week** | The strongest reason to come back | Themes and tafsir | Low (writing) |
-| 3 | **Khatm plan** | Finish the Qur'an in 30 days (a juz a day) or 7 days (a manzil a day), with a gentle daily marker | Juz (shipped) and manzil (in QUL) | Low |
-| 4 | **More topics** | The index shows 499 named topics. About 840 have 2 or more verses; the rest were left out for having more than 15, which a topic page needs a way to handle | Topics | Low |
-| 5 | **Related wording** | Verses with near-identical wording, labelled "similar wording", not "similar meaning" | Similar ayahs (1,162 entries) | Low |
-| 6 | **Passage map on Android** | The web reader's map of titled passages, on the app | Ayah themes (shipped) | Low |
+| 3 | **More topics** | The index shows 499 named topics. About 840 have 2 or more verses; the rest were left out for having more than 15, which a topic page needs a way to handle | Topics | Low |
+| 4 | **Related wording** | Verses with near-identical wording, labelled "similar wording", not "similar meaning" | Similar ayahs (1,162 entries) | Low |
+| 5 | **Passage map on Android** | The web reader's map of titled passages, on the app | Ayah themes (shipped) | Low |
 
 ## Later
 
@@ -79,4 +77,10 @@ Quran.com is where you read. **MindfulVerse is where you sit with one surah, wri
   - **Reading view on phones:** natural word spacing and tighter lines.
   - **Smaller polish:** an empty Journal with two ways to begin, tidier Circles dropdowns, a more readable faint text colour, robots.txt and a sitemap, no failed sign-in check for people who never signed in.
   - **Video:** "Passage by passage", 45 s, Yusuf, Al-A'raf and Al-Ma'idah.
+- **23 to 28 November 2026:**
+  - **Reflection redesign:** four questions, "Why it was revealed" in the surah introduction, and a shared feelings cloud once 10 readers have sat with a surah (#86).
+  - **Type your own feeling in Check-in:** matched on the device to the nearest approved feeling (#89).
+  - **Fixes:** typos in the surah introductions (#87), surah 21 spelled Al-Anbiya (#88).
+  - **Moved to mindfulverse.app.**
+  - **Dhikr page removed** (#90); old links go to Home.
 - **Dropped:** subscriptions. MindfulVerse stays free.
