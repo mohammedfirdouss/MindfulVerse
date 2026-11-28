@@ -5,13 +5,10 @@ import {
 import { describe, expect, it } from "vitest";
 
 import {
-  ABOUT_COLLAPSED_PARAGRAPHS,
-  aboutExcerpt,
   commentaryToggleLabel,
   composeReflection,
   coveringFromIndex,
   deepLinkPhase,
-  infoBlocks,
   parseSurahParam,
   resumeAyahFor,
   verseCount,
@@ -109,22 +106,6 @@ describe("reflection drafts", () => {
 });
 
 describe("text helpers", () => {
-  it("collapses the About text and spots subheadings", () => {
-    const paras = Array.from({ length: 7 }, (_, i) => `Paragraph ${i}.`);
-    const text = ["Its Virtues", ...paras].join("\n\n");
-    const collapsed = infoBlocks(text, false);
-    expect(collapsed.blocks).toHaveLength(ABOUT_COLLAPSED_PARAGRAPHS);
-    expect(collapsed.blocks[0]).toStrictEqual({
-      kind: "heading",
-      text: "Its Virtues",
-    });
-    expect(collapsed.blocks[1].kind).toBe("paragraph");
-    expect(collapsed.truncated).toBeTruthy();
-    const expanded = infoBlocks(text, true);
-    expect(expanded.blocks).toHaveLength(8);
-    expect(expanded.truncated).toBeFalsy();
-  });
-
   it("labels counts and the commentary toggle", () => {
     expect(verseCount(1)).toBe("1 verse");
     expect(verseCount(7)).toBe("7 verses");
@@ -133,52 +114,6 @@ describe("text helpers", () => {
     expect(commentaryToggleLabel(false, 3, 1)).toBe(
       "Read the commentary (with verse 1)"
     );
-  });
-});
-
-describe(aboutExcerpt, () => {
-  const h = (text: string) => ({ kind: "heading" as const, text });
-  const p = (text: string) => ({ kind: "paragraph" as const, text });
-
-  it("shows the opening subheading and its paragraph", () => {
-    expect(
-      aboutExcerpt([h("Name"), p("Short."), h("Theme"), p("More.")])
-    ).toStrictEqual({ clamp: false, count: 2, more: true });
-  });
-
-  it("keeps stacked subheadings with their paragraph", () => {
-    expect(
-      aboutExcerpt([h("Name"), h("Why the name?"), p("Because."), h("Theme")])
-    ).toStrictEqual({ clamp: false, count: 3, more: true });
-  });
-
-  it("shows just the first paragraph when there is no subheading", () => {
-    expect(aboutExcerpt([p("One."), p("Two.")])).toStrictEqual({
-      clamp: false,
-      count: 1,
-      more: true,
-    });
-  });
-
-  it("clamps a long opening paragraph and offers more", () => {
-    expect(aboutExcerpt([h("Name"), p("x.".repeat(150))])).toStrictEqual({
-      clamp: true,
-      count: 2,
-      more: true,
-    });
-  });
-
-  it("offers nothing more when the whole text fits", () => {
-    expect(aboutExcerpt([p("Only.")])).toStrictEqual({
-      clamp: false,
-      count: 1,
-      more: false,
-    });
-    expect(aboutExcerpt([])).toStrictEqual({
-      clamp: false,
-      count: 0,
-      more: false,
-    });
   });
 });
 

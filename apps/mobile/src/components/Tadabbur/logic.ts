@@ -7,8 +7,6 @@ import {
   reflectionBody,
 } from "@mindfulverse/core/reflectionPrompts";
 import type { ReflectionDraft } from "@mindfulverse/core/reflectionPrompts";
-import { introBlocks } from "@mindfulverse/core/surahIntro";
-import type { IntroBlock } from "@mindfulverse/core/surahIntro";
 
 /** Ibn Kathir comments on passages: a run of ayahs stores its commentary under
  *  the first ayah of the group. Find the entry covering this ayah.
@@ -26,46 +24,6 @@ export function coveringFromIndex(
     }
   }
   return best;
-}
-
-/** The surah's "About" text opens trimmed to this many paragraphs. */
-export const ABOUT_COLLAPSED_PARAGRAPHS = 5;
-
-export type InfoBlock = IntroBlock;
-
-/** The introduction's blocks (core's `introBlocks`: why it was revealed first
- *  when there is a background section; a short line without a full stop is a
- *  subheading, as on web). */
-export function infoBlocks(
-  text: string,
-  expanded: boolean
-): { blocks: InfoBlock[]; truncated: boolean } {
-  const all = introBlocks(text);
-  const blocks = expanded ? all : all.slice(0, ABOUT_COLLAPSED_PARAGRAPHS);
-  return { blocks, truncated: all.length > blocks.length };
-}
-
-/** The collapsed "About this surah": its first section only (an opening
- *  subheading(s) and the paragraph under them, or just the first paragraph).
- *  `clamp` is true when that paragraph is long enough to be trimmed to a few
- *  lines; `more` is true when there is anything left to show. */
-export const ABOUT_EXCERPT_CHARS = 200;
-export function aboutExcerpt(blocks: readonly InfoBlock[]): {
-  count: number;
-  clamp: boolean;
-  more: boolean;
-} {
-  let count = 0;
-  while (blocks[count]?.kind === "heading") {
-    count += 1;
-  }
-  if (blocks[count]?.kind === "paragraph") {
-    count += 1;
-  }
-  const last = blocks[count - 1];
-  const clamp =
-    last?.kind === "paragraph" && last.text.length > ABOUT_EXCERPT_CHARS;
-  return { clamp, count, more: clamp || blocks.length > count };
 }
 
 /** The journal entry a draft becomes (same prompt/body/context as web), or
