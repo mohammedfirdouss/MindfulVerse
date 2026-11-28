@@ -59,7 +59,9 @@ export function surahJournal(
   }
 
   const reflections: SurahJournalItem[] = sorted
-    .filter((e) => e.context?.kind === "surah" && e.context.ref === String(surah))
+    .filter(
+      (e) => e.context?.kind === "surah" && e.context.ref === String(surah)
+    )
     .map((e) => ({
       entry: e,
       followUps: followUps.get(e.id) ?? [],

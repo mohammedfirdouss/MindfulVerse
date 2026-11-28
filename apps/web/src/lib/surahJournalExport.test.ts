@@ -26,6 +26,7 @@ const full: SurahJournal = {
   also: [entry("c", "checkin", "94:1")],
   intention: entry("i", "intention", "94"),
   isEmpty: false,
+  reflections: [],
   verses: [
     {
       ayah: 5,
@@ -103,7 +104,13 @@ describe(surahJournalSections, () => {
     expect(sections.map((s) => s.title)).toStrictEqual(["Verse by verse"]);
     expect(
       surahJournalSections(
-        { also: [], intention: null, isEmpty: true, verses: [] },
+        {
+          also: [],
+          intention: null,
+          isEmpty: true,
+          reflections: [],
+          verses: [],
+        },
         "Ash-Sharh",
         verses
       )

@@ -25,14 +25,16 @@ import {
   hasReflection,
   MAX_FEELINGS,
   migrateDraft,
+  NO_FEELING,
+  opensAsFreeWrite,
+  pickFeeling,
   PROMPT_INTRO,
   PROMPTS,
   reflectionBody,
   stepAnswered,
-  toggleFeeling,
+  toggleNoFeeling,
 } from "@mindfulverse/core/reflectionPrompts";
 import type { ReflectionDraft } from "@mindfulverse/core/reflectionPrompts";
-import { INTRO_CREDIT, introBlocks } from "@mindfulverse/core/surahIntro";
 import { surahJournal } from "@mindfulverse/core/surahJournal";
 import { TAFSIR_CREDIT } from "@mindfulverse/core/tafsirCredit";
 import type {
@@ -49,6 +51,9 @@ import { Diamond, DyeRule, TitlePlate } from "../components/Adire";
 import BackLink from "../components/BackLink";
 import FeelingCloud from "../components/FeelingCloud";
 import IntentionField from "../components/IntentionField";
+import IntroSections from "../components/IntroSections";
+import SurahInBrief from "../components/SurahInBrief";
+import SurahReflection from "../components/SurahReflection";
 import { coveringAyah } from "../lib/tafsirCovering";
 
 import "./checkin.css";
@@ -102,59 +107,6 @@ function useMounted(resetKey: unknown): boolean {
 }
 
 // Shared bits
-
-// The surah's background text (Maududi's introduction), shown first, with why
-// it was revealed leading when the text has a background section. Long infos
-// are trimmed to the opening section with a "Read more" expander.
-
-const ABOUT_COLLAPSED_PARAGRAPHS = 5;
-const ABOUT_EXCERPT_CHARS = 200;
-
-function InfoText({ text }: { text: string }) {
-  const [expanded, setExpanded] = useState(false);
-  const blocks = useMemo(() => introBlocks(text), [text]);
-  // Collapsed: the first section only (leading headings + one paragraph).
-  let first = 0;
-  while (first < blocks.length && blocks[first].kind === "heading") {
-    first += 1;
-  }
-  const excerpt = Math.min(blocks.length, first + 1);
-  const shown = expanded
-    ? blocks
-    : blocks.slice(0, Math.min(excerpt, ABOUT_COLLAPSED_PARAGRAPHS));
-  const more =
-    blocks.length > excerpt ||
-    (blocks[excerpt - 1]?.text.length ?? 0) > ABOUT_EXCERPT_CHARS;
-
-  return (
-    <div className="stack">
-      <div className={`tafsir${expanded ? "" : " tad-about-clamp"}`}>
-        {shown.map((b, i) =>
-          b.kind === "heading" ? (
-            <h3 key={i}>{b.text}</h3>
-          ) : (
-            <p key={i}>{b.text}</p>
-          )
-        )}
-      </div>
-      {more && (
-        <div>
-          <button
-            type="button"
-            className="commentary-open"
-            aria-expanded={expanded}
-            onClick={() => setExpanded((e) => !e)}
-          >
-            {expanded ? "Show less" : "Read more"}
-          </button>
-        </div>
-      )}
-      <p className="muted" style={{ fontSize: "0.8rem", margin: 0 }}>
-        {INTRO_CREDIT}
-      </p>
-    </div>
-  );
-}
 
 // Collapsible commentary for one verse (lazy tafsir fetch, covering-entry).
 
@@ -351,6 +303,7 @@ function QuestionFields({
   inputId,
   draft,
   edit,
+  replace,
   cloudOptIn,
   onCloudOptIn,
 }: {
@@ -358,6 +311,7 @@ function QuestionFields({
   inputId: string;
   draft: ReflectionDraft;
   edit: (patch: Partial<ReflectionDraft>) => void;
+  replace: (d: ReflectionDraft) => void;
   cloudOptIn: boolean;
   onCloudOptIn: (on: boolean) => void;
 }) {
@@ -388,14 +342,20 @@ function QuestionFields({
                 className="ci-chip"
                 aria-pressed={on}
                 disabled={full && !on}
-                onClick={() =>
-                  edit({ feelings: toggleFeeling(draft.feelings, word) })
-                }
+                onClick={() => replace(pickFeeling(draft, word))}
               >
                 {word}
               </button>
             );
           })}
+          <button
+            type="button"
+            className="ci-chip tad-no-feeling"
+            aria-pressed={draft.noFeeling}
+            onClick={() => replace(toggleNoFeeling(draft))}
+          >
+            {NO_FEELING}
+          </button>
         </div>
         <label className="tad-cloud-opt" htmlFor={`${inputId}-cloud`}>
           <input
@@ -494,6 +454,7 @@ function ReflectionArea({
   const [kept, setKept] = useState(false);
   const [cloudOptIn, setCloudOptInState] = useState(getCloudOptIn);
   const [step, setStep] = useState(() => firstAnsweredStep(draft));
+  const [freeMode, setFreeMode] = useState(() => opensAsFreeWrite(draft));
   const questionRef = useRef<HTMLDivElement>(null);
   const moved = useRef(false);
 
@@ -523,6 +484,21 @@ function ReflectionArea({
     setKept(false);
   }
 
+  function replace(next: ReflectionDraft) {
+    onDraft(next);
+    setKept(false);
+  }
+
+  function switchMode(free: boolean) {
+    setFreeMode(free);
+    // Focus moves to the first control of the mode just opened.
+    setTimeout(() => {
+      questionRef.current
+        ?.querySelector<HTMLElement>("button.ci-chip:not(:disabled), textarea")
+        ?.focus();
+    }, 0);
+  }
+
   function keep() {
     if (!canKeep) {
       return;
@@ -539,6 +515,7 @@ function ReflectionArea({
     }
     onDraft(EMPTY_REFLECTION);
     setStep(0);
+    setFreeMode(false);
     setKept(true);
   }
 
@@ -559,58 +536,94 @@ function ReflectionArea({
         Sit with {name} {ayah.verseKey}. {PROMPT_INTRO}
       </p>
       <div className="tad-question" ref={questionRef}>
-        <div
-          className="tad-steps"
-          role="img"
-          aria-label={`Question ${step + 1} of ${STEP_COUNT}`}
-        >
-          {Array.from({ length: STEP_COUNT }, (_, i) => (
-            <span
-              key={i}
-              className={`tad-step${i === step ? " is-current" : ""}`}
+        {freeMode ? (
+          <>
+            <label htmlFor={`${inputId}-free`} className="tad-prompt">
+              {PROMPTS.freeWrite}
+            </label>
+            <textarea
+              id={`${inputId}-free`}
+              rows={6}
+              value={draft.freeWrite}
+              onChange={(e) => edit({ freeWrite: e.target.value })}
+              className="tad-input"
             />
-          ))}
-        </div>
-        <QuestionFields
-          step={step}
-          inputId={inputId}
-          draft={draft}
-          edit={edit}
-          cloudOptIn={cloudOptIn}
-          onCloudOptIn={changeCloudOptIn}
-        />
-        <div className="tad-question-nav">
-          {step > 0 && (
-            <button
-              type="button"
-              className="commentary-open"
-              aria-label="Back to the previous question"
-              onClick={() => go(step - 1)}
-            >
-              Back
-            </button>
-          )}
-          <span style={{ flex: 1 }} />
-          {!last &&
-            (answered ? (
+            <div className="tad-question-nav">
               <button
                 type="button"
                 className="commentary-open"
-                onClick={() => go(step + 1)}
+                onClick={() => switchMode(false)}
               >
-                Next question
+                {PROMPTS.freeWriteBack}
               </button>
-            ) : (
+            </div>
+          </>
+        ) : (
+          <>
+            <div
+              className="tad-steps"
+              role="img"
+              aria-label={`Question ${step + 1} of ${STEP_COUNT}`}
+            >
+              {Array.from({ length: STEP_COUNT }, (_, i) => (
+                <span
+                  key={i}
+                  className={`tad-step${i === step ? " is-current" : ""}`}
+                />
+              ))}
+            </div>
+            <QuestionFields
+              step={step}
+              inputId={inputId}
+              draft={draft}
+              edit={edit}
+              replace={replace}
+              cloudOptIn={cloudOptIn}
+              onCloudOptIn={changeCloudOptIn}
+            />
+            <div className="tad-question-nav">
+              {step > 0 && (
+                <button
+                  type="button"
+                  className="commentary-open"
+                  aria-label="Back to the previous question"
+                  onClick={() => go(step - 1)}
+                >
+                  Back
+                </button>
+              )}
+              <span style={{ flex: 1 }} />
+              {!last &&
+                (answered ? (
+                  <button
+                    type="button"
+                    className="commentary-open"
+                    onClick={() => go(step + 1)}
+                  >
+                    Next question
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="commentary-open tad-skip"
+                    aria-label="Skip this question"
+                    onClick={() => go(step + 1)}
+                  >
+                    Skip
+                  </button>
+                ))}
+            </div>
+            <div>
               <button
                 type="button"
-                className="commentary-open tad-skip"
-                aria-label="Skip this question"
-                onClick={() => go(step + 1)}
+                className="commentary-open tad-free-open"
+                onClick={() => switchMode(true)}
               >
-                Skip
+                {PROMPTS.freeWriteOpen}
               </button>
-            ))}
-        </div>
+            </div>
+          </>
+        )}
       </div>
       <div className="tad-keep">
         <button
@@ -856,10 +869,13 @@ function SurahTadabburPage() {
               <p className="eyebrow" style={{ margin: 0 }}>
                 About this surah
               </p>
-              <InfoText text={info.text} />
+              <IntroSections text={info.text} />
             </div>
           </FadeRise>
         )}
+        <FadeRise show={mounted} reduce={reduce} delay={reduce ? 0 : 75}>
+          <SurahInBrief surah={surahNumber} ayahCount={count} />
+        </FadeRise>
         <FadeRise show={mounted} reduce={reduce} delay={reduce ? 0 : 90}>
           <IntentionField
             surah={surahNumber}
@@ -930,6 +946,9 @@ function SurahTadabburPage() {
             </div>
           </FadeRise>
         )}
+        <FadeRise show={mounted} reduce={reduce} delay={reduce ? 0 : 45}>
+          <SurahReflection surah={surahNumber} ayahCount={count} />
+        </FadeRise>
         <FadeRise show={mounted} reduce={reduce} delay={reduce ? 0 : 60}>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
             {surahNumber < 114 && (

@@ -152,3 +152,30 @@ describe(buildSurahJournalHtml, () => {
     expect(html).toContain("<h1>Ash-Sharh — my tadabbur</h1>");
   });
 });
+
+describe("whole-surah reflections in the export", () => {
+  it("come after the intention and before the verses", () => {
+    const withSurah: JournalEntry[] = [
+      ...entries,
+      {
+        body: "Connected most to: Verses 5 to 6\n\nWhy: Ease.",
+        context: { kind: "surah", ref: "94" },
+        createdAt: day(5),
+        id: "s",
+        prompt: "Reflecting on the whole surah",
+      },
+    ];
+    const sections = surahJournalSections(
+      surahJournal(withSurah, 94),
+      "Ash-Sharh",
+      new Map()
+    );
+    expect(sections.map((s) => s.title)).toStrictEqual([
+      "My intention",
+      "On the whole surah",
+      "Verse by verse",
+      "Also written on Ash-Sharh",
+    ]);
+    expect(sections[1].items.map((i) => i.entry.id)).toStrictEqual(["s"]);
+  });
+});

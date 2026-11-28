@@ -10,6 +10,7 @@ import { Link, useParams } from "react-router-dom";
 
 import BackLink from "../components/BackLink";
 import EntryBody, { PartList } from "../components/EntryBody";
+import SurahReflection from "../components/SurahReflection";
 import { buildJournalText, formatDate, saveFile } from "../lib/journalExport";
 import { surahJournalSections } from "../lib/surahJournalExport";
 
@@ -59,6 +60,7 @@ function SurahJournalPage() {
 
   const [ayahs, setAyahs] = useState<Ayah[]>([]);
   const [surahName, setSurahName] = useState<string | null>(null);
+  const [ayahCount, setAyahCount] = useState(0);
   const [exporting, setExporting] = useState<"pdf" | "txt" | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
 
@@ -89,10 +91,9 @@ function SurahJournalPage() {
     loadSurahs()
       .then((list) => {
         if (active) {
-          setSurahName(
-            list.find((s) => s.number === surahNumber)?.name ??
-              `Surah ${surahNumber}`
-          );
+          const meta = list.find((s) => s.number === surahNumber);
+          setSurahName(meta?.name ?? `Surah ${surahNumber}`);
+          setAyahCount(meta?.ayahCount ?? 0);
         }
       })
       .catch(() => {
@@ -216,6 +217,17 @@ function SurahJournalPage() {
             </section>
           )}
 
+          {page.reflections.length > 0 && (
+            <section className="card stack" aria-labelledby="sj-whole">
+              <h2 id="sj-whole" style={{ fontSize: "1.15rem" }}>
+                On the whole surah
+              </h2>
+              {page.reflections.map((item) => (
+                <Item key={item.entry.id} item={item} />
+              ))}
+            </section>
+          )}
+
           {research.length > 0 && (
             <section className="card stack" aria-labelledby="sj-research">
               <h2 id="sj-research" style={{ fontSize: "1.15rem" }}>
@@ -276,6 +288,13 @@ function SurahJournalPage() {
             </section>
           )}
         </>
+      )}
+      {ayahCount > 0 && (
+        <SurahReflection
+          surah={surahNumber}
+          ayahCount={ayahCount}
+          onSaved={() => setEntries(getEntries())}
+        />
       )}
     </div>
   );

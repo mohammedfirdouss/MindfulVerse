@@ -19,9 +19,13 @@ const passages = [
 
 describe("surah reflection", () => {
   it("is empty until something is chosen or written", () => {
-    expect(hasSurahReflection(EMPTY_SURAH_REFLECTION)).toBe(false);
-    expect(hasSurahReflection({ ...EMPTY_SURAH_REFLECTION, passage: "1-5" })).toBe(true);
-    expect(hasSurahReflection({ ...EMPTY_SURAH_REFLECTION, more: "  " })).toBe(false);
+    expect(hasSurahReflection(EMPTY_SURAH_REFLECTION)).toBeFalsy();
+    expect(
+      hasSurahReflection({ ...EMPTY_SURAH_REFLECTION, passage: "1-5" })
+    ).toBeTruthy();
+    expect(
+      hasSurahReflection({ ...EMPTY_SURAH_REFLECTION, more: "  " })
+    ).toBeFalsy();
   });
 
   it("writes the chosen passage, why, and anything else as labelled parts", () => {
@@ -44,10 +48,14 @@ describe("surah reflection", () => {
     const e: JournalEntry = {
       createdAt: 1,
       id: "a",
-      ...surahReflectionEntry(23, { ...EMPTY_SURAH_REFLECTION, more: "Hi" }, passages),
+      ...surahReflectionEntry(
+        23,
+        { ...EMPTY_SURAH_REFLECTION, more: "Hi" },
+        passages
+      ),
     };
     const page = surahJournal([e], 23);
-    expect(page.isEmpty).toBe(false);
+    expect(page.isEmpty).toBeFalsy();
     expect(page.reflections.map((r) => r.entry.id)).toStrictEqual(["a"]);
     expect(surahJournal([e], 24).reflections).toStrictEqual([]);
     expect(groupEntries([e])[0]).toMatchObject({ key: "surah:23", surah: 23 });

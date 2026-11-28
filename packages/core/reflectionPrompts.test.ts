@@ -237,16 +237,17 @@ describe(toggleFeeling, () => {
 
 describe("nothing in particular and just write", () => {
   it("counts nothing in particular as an answer, apart from feelings", async () => {
-    const { NO_FEELING, toggleNoFeeling, pickFeeling } = await import(
-      "./reflectionPrompts"
-    );
+    const { NO_FEELING, toggleNoFeeling, pickFeeling } =
+      await import("./reflectionPrompts");
     const picked = pickFeeling(EMPTY_REFLECTION, "Moved");
     const none = toggleNoFeeling(picked);
     expect(none.feelings).toStrictEqual([]);
-    expect(none.noFeeling).toBe(true);
-    expect(stepAnswered(none, 0)).toBe(true);
-    expect(hasReflection(none)).toBe(true);
-    expect(parseTadabburBody(reflectionBody(none))?.feeling).toBe(`${NO_FEELING}.`);
+    expect(none.noFeeling).toBeTruthy();
+    expect(stepAnswered(none, 0)).toBeTruthy();
+    expect(hasReflection(none)).toBeTruthy();
+    expect(parseTadabburBody(reflectionBody(none))?.feeling).toBe(
+      `${NO_FEELING}.`
+    );
     expect(pickFeeling(none, "Hopeful")).toMatchObject({
       feelings: ["Hopeful"],
       noFeeling: false,
@@ -256,8 +257,8 @@ describe("nothing in particular and just write", () => {
   it("saves free writing as the reflection and reopens in that mode", async () => {
     const { opensAsFreeWrite } = await import("./reflectionPrompts");
     const d = { ...EMPTY_REFLECTION, freeWrite: "Just thoughts." };
-    expect(hasReflection(d)).toBe(true);
-    expect(opensAsFreeWrite(d)).toBe(true);
+    expect(hasReflection(d)).toBeTruthy();
+    expect(opensAsFreeWrite(d)).toBeTruthy();
     expect(parseTadabburBody(reflectionBody(d))).toStrictEqual({
       reflection: "Just thoughts.",
     });
@@ -268,7 +269,9 @@ describe("nothing in particular and just write", () => {
       freeWrite: "",
       noFeeling: false,
     });
-    expect(migrateDraft({ feelings: ["Moved"], noFeeling: true }).noFeeling).toBe(false);
-    expect(migrateDraft({ noFeeling: true }).noFeeling).toBe(true);
+    expect(
+      migrateDraft({ feelings: ["Moved"], noFeeling: true }).noFeeling
+    ).toBeFalsy();
+    expect(migrateDraft({ noFeeling: true }).noFeeling).toBeTruthy();
   });
 });

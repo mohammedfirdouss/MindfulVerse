@@ -1,9 +1,9 @@
 import type { Passage } from "@mindfulverse/core/circlePortion";
+import { PASSAGE_CREDIT } from "@mindfulverse/core/surahInBrief";
+import { passageRange } from "@mindfulverse/core/surahReflection";
 
-/** "Verse 7" or "Verses 7 to 12". */
-export function passageRange(p: Passage): string {
-  return p.from === p.to ? `Verse ${p.from}` : `Verses ${p.from} to ${p.to}`;
-}
+export { PASSAGE_CREDIT } from "@mindfulverse/core/surahInBrief";
+export { passageRange } from "@mindfulverse/core/surahReflection";
 
 /** The surah as a short list of titled passages, folded by default. Tapping
  *  one jumps to its first verse. Titles are shown exactly as the source
@@ -46,6 +46,3 @@ function PassageTitle({ theme }: { theme: string }) {
     </span>
   );
 }
-
-export const PASSAGE_CREDIT =
-  "Passage titles: Ayah Theme, from the Quranic Universal Library (QUL) by Tarteel.";

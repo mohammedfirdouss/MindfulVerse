@@ -21,10 +21,13 @@ import {
   firstAnsweredStep,
   hasReflection,
   MAX_FEELINGS,
+  NO_FEELING,
+  opensAsFreeWrite,
+  pickFeeling,
   PROMPT_INTRO,
   PROMPTS,
   stepAnswered,
-  toggleFeeling,
+  toggleNoFeeling,
 } from "@mindfulverse/core/reflectionPrompts";
 import type { ReflectionDraft } from "@mindfulverse/core/reflectionPrompts";
 import { memo, useEffect, useRef, useState } from "react";
@@ -36,6 +39,7 @@ import { tapSuccess, tickSelection } from "../../platform/haptics";
 import { fonts, radius, space, useTheme } from "../../theme";
 import { Button, DyeRule, Text } from "../../ui";
 import { useReducedMotion } from "../../ui/FadeRise";
+import { ActionLink } from "../Reader/ActionLink";
 import { composeReflection, QUESTIONS, questionStepLabel } from "./logic";
 
 type Edit = (patch: Partial<ReflectionDraft>) => void;
@@ -158,10 +162,11 @@ function Field({
 }
 
 /** The first question's feeling words: the Check-in pills (outlined, the
- *  chosen ones indigo). Up to MAX_FEELINGS; the rest go quiet once full. */
-function FeelingChips({ feelings, edit }: { feelings: string[]; edit: Edit }) {
-  const { colors } = useTheme();
-  const reduce = useReducedMotion();
+ *  chosen ones indigo). Up to MAX_FEELINGS; the rest go quiet once full.
+ *  "Nothing in particular" comes last and stands alone: picking it clears
+ *  the feelings, and picking a feeling clears it. */
+function FeelingChips({ draft, edit }: { draft: ReflectionDraft; edit: Edit }) {
+  const { feelings } = draft;
   const full = feelings.length >= MAX_FEELINGS;
   return (
     <View
@@ -170,48 +175,76 @@ function FeelingChips({ feelings, edit }: { feelings: string[]; edit: Edit }) {
     >
       {FEELINGS.map((word) => {
         const on = feelings.includes(word);
-        const off = full && !on;
         return (
-          <Pressable
+          <Chip
             key={word}
-            accessibilityRole="button"
-            accessibilityState={{ disabled: off, selected: on }}
-            disabled={off}
-            onPress={() => {
-              tickSelection();
-              edit({ feelings: toggleFeeling(feelings, word) });
-            }}
-            style={({ pressed }) => ({
-              alignItems: "center",
-              backgroundColor: on
-                ? colors.indigo
-                : pressed
-                  ? colors.indigoWash
-                  : colors.cottonRaised,
-              borderColor: on ? colors.indigo : colors.lineStrong,
-              borderRadius: 999,
-              borderWidth: 1,
-              justifyContent: "center",
-              minHeight: 44,
-              opacity: off ? 0.45 : 1,
-              paddingHorizontal: 14,
-              transform: [{ scale: pressed && !reduce ? 0.97 : 1 }],
-            })}
-          >
-            <Text
-              style={{
-                color: on ? colors.cotton : colors.inkSoft,
-                fontFamily: on ? fonts.readSemiBold : fonts.read,
-                fontSize: 16,
-                lineHeight: 21,
-              }}
-            >
-              {word}
-            </Text>
-          </Pressable>
+            word={word}
+            on={on}
+            off={full && !on}
+            onPress={() => edit(pickFeeling(draft, word))}
+          />
         );
       })}
+      <Chip
+        word={NO_FEELING}
+        on={draft.noFeeling}
+        off={false}
+        onPress={() => edit(toggleNoFeeling(draft))}
+      />
     </View>
+  );
+}
+
+function Chip({
+  word,
+  on,
+  off,
+  onPress,
+}: {
+  word: string;
+  on: boolean;
+  off: boolean;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  const reduce = useReducedMotion();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: off, selected: on }}
+      disabled={off}
+      onPress={() => {
+        tickSelection();
+        onPress();
+      }}
+      style={({ pressed }) => ({
+        alignItems: "center",
+        backgroundColor: on
+          ? colors.indigo
+          : pressed
+            ? colors.indigoWash
+            : colors.cottonRaised,
+        borderColor: on ? colors.indigo : colors.lineStrong,
+        borderRadius: 999,
+        borderWidth: 1,
+        justifyContent: "center",
+        minHeight: 44,
+        opacity: off ? 0.45 : 1,
+        paddingHorizontal: 14,
+        transform: [{ scale: pressed && !reduce ? 0.97 : 1 }],
+      })}
+    >
+      <Text
+        style={{
+          color: on ? colors.cotton : colors.inkSoft,
+          fontFamily: on ? fonts.readSemiBold : fonts.read,
+          fontSize: 16,
+          lineHeight: 21,
+        }}
+      >
+        {word}
+      </Text>
+    </Pressable>
   );
 }
 
@@ -309,7 +342,7 @@ function QuestionFields({
         <Text variant="muted" style={{ fontSize: 14.5 }}>
           Pick up to three.
         </Text>
-        <FeelingChips feelings={draft.feelings} edit={edit} />
+        <FeelingChips draft={draft} edit={edit} />
         <CloudOptIn on={cloudOptIn} onChange={onCloudOptIn} />
         <Field
           value={draft.feelingNote}
@@ -398,6 +431,7 @@ export const ReflectionArea = memo(
     const [draft, setDraft] = useState<ReflectionDraft>(initial);
     const [status, setStatus] = useState<"idle" | "kept" | "failed">("idle");
     const [step, setStep] = useState(() => firstAnsweredStep(initial));
+    const [writing, setWriting] = useState(() => opensAsFreeWrite(initial));
     const [cloudOptIn, setCloudOptInState] = useState(getCloudOptIn);
     const input = useRef<TextInputInstance | null>(null);
     const moved = useRef(false);
@@ -415,7 +449,7 @@ export const ReflectionArea = memo(
       }
       moved.current = false;
       input.current?.focus();
-    }, [step]);
+    }, [step, writing]);
 
     function edit(patch: Partial<ReflectionDraft>) {
       const next = { ...draft, ...patch };
@@ -457,6 +491,7 @@ export const ReflectionArea = memo(
       setDraft(EMPTY_REFLECTION);
       onDraft(verseKey, EMPTY_REFLECTION);
       setStep(0);
+      setWriting(false);
       setStatus("kept");
       tapSuccess();
     }
@@ -473,51 +508,93 @@ export const ReflectionArea = memo(
           </Text>
         </View>
 
-        <View style={{ gap: space.sm }}>
-          <StepDiamonds step={step} />
-          <QuestionFields
-            key={step}
-            step={step}
-            draft={draft}
-            edit={edit}
-            inputRef={input}
-            onFocusInput={onFocusInput}
-            cloudOptIn={cloudOptIn}
-            onCloudOptIn={changeCloudOptIn}
-          />
-          <View
-            style={{
-              alignItems: "center",
-              flexDirection: "row",
-              gap: space.md,
-              minHeight: 44,
-            }}
-          >
-            {step > 0 ? (
-              <Button
-                kind="ghost"
-                title="Back"
-                accessibilityLabel="Back to the previous question"
-                onPress={() => go(step - 1)}
+        {writing ? (
+          <View style={{ gap: space.sm }}>
+            <Prompt id="tadabbur-free">{PROMPTS.freeWrite}</Prompt>
+            <Field
+              value={draft.freeWrite}
+              onChange={(freeWrite) => edit({ freeWrite })}
+              label={PROMPTS.freeWrite}
+              labelledBy="tadabbur-free"
+              size="long"
+              inputRef={input}
+              onFocusInput={onFocusInput}
+            />
+            <View style={{ alignItems: "flex-start" }}>
+              <ActionLink
+                title={PROMPTS.freeWriteBack}
+                accessibilityHint="Shows the four questions again. What you wrote is kept"
+                onPress={() => {
+                  tickSelection();
+                  setWriting(false);
+                }}
               />
-            ) : null}
-            <View style={{ flex: 1 }} />
-            {last ? null : answered ? (
-              <Button
-                kind="ghost"
-                title="Next question"
-                onPress={() => go(step + 1)}
-              />
-            ) : (
-              <Button
-                kind="ghost"
-                title="Skip"
-                accessibilityLabel="Skip this question"
-                onPress={() => go(step + 1)}
-              />
-            )}
+            </View>
           </View>
-        </View>
+        ) : (
+          <View style={{ gap: space.sm }}>
+            <View
+              style={{
+                alignItems: "center",
+                flexDirection: "row",
+                justifyContent: "space-between",
+              }}
+            >
+              <StepDiamonds step={step} />
+              <ActionLink
+                title={PROMPTS.freeWriteOpen}
+                accessibilityHint="Swaps the questions for one open box"
+                onPress={() => {
+                  tickSelection();
+                  moved.current = true;
+                  setWriting(true);
+                }}
+              />
+            </View>
+            <QuestionFields
+              key={step}
+              step={step}
+              draft={draft}
+              edit={edit}
+              inputRef={input}
+              onFocusInput={onFocusInput}
+              cloudOptIn={cloudOptIn}
+              onCloudOptIn={changeCloudOptIn}
+            />
+            <View
+              style={{
+                alignItems: "center",
+                flexDirection: "row",
+                gap: space.md,
+                minHeight: 44,
+              }}
+            >
+              {step > 0 ? (
+                <Button
+                  kind="ghost"
+                  title="Back"
+                  accessibilityLabel="Back to the previous question"
+                  onPress={() => go(step - 1)}
+                />
+              ) : null}
+              <View style={{ flex: 1 }} />
+              {last ? null : answered ? (
+                <Button
+                  kind="ghost"
+                  title="Next question"
+                  onPress={() => go(step + 1)}
+                />
+              ) : (
+                <Button
+                  kind="ghost"
+                  title="Skip"
+                  accessibilityLabel="Skip this question"
+                  onPress={() => go(step + 1)}
+                />
+              )}
+            </View>
+          </View>
+        )}
 
         <View style={{ alignItems: "flex-start", gap: space.sm }}>
           <Button

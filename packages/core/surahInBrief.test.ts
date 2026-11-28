@@ -7,7 +7,7 @@ const passages = [
   { from: 4, theme: "Second", to: 6 },
 ];
 
-describe("surahInBrief", () => {
+describe(surahInBrief, () => {
   it("groups each verse's explanation under its passage, word for word", () => {
     const brief = { "1": "One.", "2": "Two.\n\nMore.", "3": "Three." };
     const out = surahInBrief(passages, brief, 6);
@@ -55,7 +55,9 @@ describe("surahInBrief", () => {
   });
 
   it("labels ranges", () => {
-    expect(explanationRange({ from: 3, paragraphs: [], to: 3 })).toBe("Verse 3");
+    expect(explanationRange({ from: 3, paragraphs: [], to: 3 })).toBe(
+      "Verse 3"
+    );
     expect(explanationRange({ from: 3, paragraphs: [], to: 5 })).toBe(
       "Verses 3 to 5"
     );

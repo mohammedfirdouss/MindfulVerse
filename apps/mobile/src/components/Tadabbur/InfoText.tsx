@@ -1,24 +1,22 @@
-// The surah's background text (Maududi's introduction), shown first, with why
-// it was revealed leading when the text has a background section.
-// It opens on its first section only (a few lines) so the way in stays near
-// the top; "Read more" unfolds the rest and "Show less" folds it back.
-import { INTRO_CREDIT } from "@mindfulverse/core/surahIntro";
-import { useMemo, useState } from "react";
+// The surah's background text (Maududi's introduction), as fold-out sections:
+// why it was revealed first, then every other section in source order. Each
+// opens on its own, so a reader can go straight to the part they want without
+// scrolling past the rest. A section with no heading shows its text open.
+import {
+  INTRO_CREDIT,
+  introSections,
+  isIntroHeading,
+} from "@mindfulverse/core/surahIntro";
+import { useMemo } from "react";
 import { View } from "react-native";
 
 import { fonts, radius, space, useTheme } from "../../theme";
 import { Text } from "../../ui";
-import { ActionLink } from "../Reader/ActionLink";
-import { aboutExcerpt, infoBlocks } from "./logic";
-
-const EXCERPT_LINES = 4;
+import { Fold } from "./Fold";
 
 export function InfoText({ text }: { text: string }) {
   const { colors } = useTheme();
-  const [expanded, setExpanded] = useState(false);
-  const all = useMemo(() => infoBlocks(text, true).blocks, [text]);
-  const excerpt = useMemo(() => aboutExcerpt(all), [all]);
-  const blocks = expanded ? all : all.slice(0, excerpt.count);
+  const sections = useMemo(() => introSections(text), [text]);
 
   return (
     <View
@@ -27,7 +25,7 @@ export function InfoText({ text }: { text: string }) {
         borderColor: colors.line,
         borderRadius: radius.md,
         borderWidth: 1,
-        gap: space.sm + 4,
+        gap: space.sm,
         paddingHorizontal: space.lg,
         paddingVertical: space.md + 2,
       }}
@@ -35,49 +33,43 @@ export function InfoText({ text }: { text: string }) {
       <Text variant="eyebrow" accessibilityRole="header">
         About this surah
       </Text>
-      <View style={{ gap: space.sm + 4 }}>
-        {blocks.map((b, i) =>
-          b.kind === "heading" ? (
-            <Text
+      <View>
+        {sections.map((s, i) =>
+          s.heading === null ? (
+            <View
               key={i}
-              accessibilityRole="header"
-              style={{
-                color: colors.indigoDeep,
-                fontFamily: fonts.readSemiBold,
-                marginTop: i ? space.sm : 0,
-              }}
+              style={{ gap: space.sm + 2, paddingBottom: space.sm }}
             >
-              {b.text}
-            </Text>
+              {s.paragraphs.map((p, j) => (
+                <Text key={j} variant="soft">
+                  {p}
+                </Text>
+              ))}
+            </View>
           ) : (
-            <Text
-              key={i}
-              variant="soft"
-              numberOfLines={
-                !expanded && excerpt.clamp && i === blocks.length - 1
-                  ? EXCERPT_LINES
-                  : undefined
-              }
-            >
-              {b.text}
-            </Text>
+            <Fold key={i} title={s.heading}>
+              {s.paragraphs.map((p, j) =>
+                isIntroHeading(p) ? (
+                  <Text
+                    key={j}
+                    accessibilityRole="header"
+                    style={{
+                      color: colors.indigoDeep,
+                      fontFamily: fonts.readSemiBold,
+                    }}
+                  >
+                    {p}
+                  </Text>
+                ) : (
+                  <Text key={j} variant="soft" selectable>
+                    {p}
+                  </Text>
+                )
+              )}
+            </Fold>
           )
         )}
       </View>
-      {excerpt.more ? (
-        <View style={{ alignItems: "flex-start" }}>
-          <ActionLink
-            title={expanded ? "Show less" : "Read more"}
-            accessibilityHint={
-              expanded
-                ? "Shows only the start of the introduction"
-                : "Shows the rest of the introduction"
-            }
-            accessibilityState={{ expanded }}
-            onPress={() => setExpanded((e) => !e)}
-          />
-        </View>
-      ) : null}
       <Text variant="muted" style={{ fontSize: 14, lineHeight: 21 }}>
         {INTRO_CREDIT}
       </Text>

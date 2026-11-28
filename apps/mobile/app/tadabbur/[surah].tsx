@@ -77,6 +77,8 @@ import {
   verseCount,
 } from "../../src/components/Tadabbur/logic";
 import { ReflectionArea } from "../../src/components/Tadabbur/ReflectionArea";
+import { SurahInBrief } from "../../src/components/Tadabbur/SurahInBrief";
+import { SurahReflection } from "../../src/components/Tadabbur/SurahReflection";
 import { VerseCommentary } from "../../src/components/Tadabbur/VerseCommentary";
 import { VersePicker } from "../../src/components/Tadabbur/VersePicker";
 import { tickSelection } from "../../src/platform/haptics";
@@ -410,6 +412,9 @@ function TadabburPage() {
             <InfoText text={info.text} />
           </FadeRise>
         ) : null}
+        <FadeRise reduce={reduce} delay={75}>
+          <SurahInBrief surah={n} ayahCount={count} />
+        </FadeRise>
         <FadeRise reduce={reduce} delay={90}>
           <IntentionField
             surah={n}
@@ -495,6 +500,9 @@ function TadabburPage() {
             onPress={openPage}
           />
           <Button kind="secondary" title="Done" onPress={leave} />
+        </FadeRise>
+        <FadeRise reduce={reduce} delay={75}>
+          <SurahReflection surah={n} ayahCount={count} onSaved={bumpPage} />
         </FadeRise>
         <FadeRise reduce={reduce} delay={90}>
           <FeelingCloud surah={n} />
