@@ -1,0 +1,72 @@
+// A reflection on the whole surah, written after its verses (or any time from
+// the surah's page). The passage choices are the surah's own titled passages,
+// shown exactly as the source writes them; nothing is generated.
+import type { Passage } from "./circlePortion";
+import { formatTadabburBody } from "./tadabburBody";
+import type { JournalEntry } from "./types";
+
+export const SURAH_REFLECTION_PROMPTS = {
+  heading: "Reflect on the whole surah",
+  more: "Anything else on your mind about this surah?",
+  noPassage: "None in particular",
+  passage: "Which passage did you connect to most?",
+  why: "Why that one?",
+} as const;
+
+/** The entry's prompt, as it appears in the journal. */
+export const SURAH_REFLECTION_ENTRY_PROMPT = "Reflecting on the whole surah";
+
+export interface SurahReflectionDraft {
+  /** The chosen passage as "from-to", or "" for none. */
+  passage: string;
+  why: string;
+  more: string;
+}
+
+export const EMPTY_SURAH_REFLECTION: SurahReflectionDraft = {
+  more: "",
+  passage: "",
+  why: "",
+};
+
+export const passageKey = (p: Passage): string => `${p.from}-${p.to}`;
+
+/** "Verse 7" or "Verses 7 to 12". */
+export function passageRange(p: Passage): string {
+  return p.from === p.to ? `Verse ${p.from}` : `Verses ${p.from} to ${p.to}`;
+}
+
+/** "Verses 1 to 5: <title>", or the range alone where the source has no
+ *  title. */
+export function passageLine(p: Passage): string {
+  return p.theme ? `${passageRange(p)}: ${p.theme}` : passageRange(p);
+}
+
+export function hasSurahReflection(d: SurahReflectionDraft): boolean {
+  return d.passage !== "" || d.why.trim() !== "" || d.more.trim() !== "";
+}
+
+export function surahReflectionBody(
+  d: SurahReflectionDraft,
+  passages: Passage[]
+): string {
+  const chosen = passages.find((p) => passageKey(p) === d.passage);
+  return formatTadabburBody({
+    connected: chosen ? passageLine(chosen) : "",
+    reflection: d.more,
+    why: d.why,
+  });
+}
+
+/** The journal entry for a reflection, without an id or time. */
+export function surahReflectionEntry(
+  surah: number,
+  d: SurahReflectionDraft,
+  passages: Passage[]
+): Pick<JournalEntry, "prompt" | "body" | "context"> {
+  return {
+    body: surahReflectionBody(d, passages),
+    context: { kind: "surah", ref: String(surah) },
+    prompt: SURAH_REFLECTION_ENTRY_PROMPT,
+  };
+}

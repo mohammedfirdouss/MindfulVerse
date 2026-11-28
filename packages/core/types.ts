@@ -107,7 +107,8 @@ export interface JournalEntry {
       | "tadabbur"
       | "free"
       | "intention"
-      | "followup";
+      | "followup"
+      | "surah";
     ref?: string;
   };
 }

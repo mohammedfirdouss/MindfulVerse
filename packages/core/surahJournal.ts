@@ -16,6 +16,8 @@ export interface SurahJournalVerse {
 
 export interface SurahJournal {
   intention: JournalEntry | null;
+  /** Reflections on the whole surah, newest first. */
+  reflections: SurahJournalItem[];
   verses: SurahJournalVerse[];
   also: JournalEntry[];
   isEmpty: boolean;
@@ -56,6 +58,14 @@ export function surahJournal(
     }
   }
 
+  const reflections: SurahJournalItem[] = sorted
+    .filter((e) => e.context?.kind === "surah" && e.context.ref === String(surah))
+    .map((e) => ({
+      entry: e,
+      followUps: followUps.get(e.id) ?? [],
+      parts: parseTadabburBody(e.body),
+    }));
+
   const byVerse = new Map<string, SurahJournalVerse>();
   const also: JournalEntry[] = [];
   for (const e of sorted) {
@@ -85,7 +95,12 @@ export function surahJournal(
   return {
     also,
     intention,
-    isEmpty: !intention && verses.length === 0 && also.length === 0,
+    isEmpty:
+      !intention &&
+      reflections.length === 0 &&
+      verses.length === 0 &&
+      also.length === 0,
+    reflections,
     verses,
   };
 }
