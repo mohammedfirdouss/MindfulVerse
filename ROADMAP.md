@@ -28,15 +28,15 @@ Quran.com is where you read. **MindfulVerse is where you sit with one surah, wri
 | # | What | Why | Uses | Effort |
 | --- | --- | --- | --- | --- |
 | 1 | **Khatm plan** | Finish the Qur'an in 30 days (a juz a day) or 7 days (a manzil a day), with a gentle daily marker. Ramadan starts around 8 February | Juz (shipped) and manzil (in QUL) | Low |
-| 2 | **New sessions, two a week** | The strongest reason to come back | Themes and tafsir | Low (writing) |
-| 3 | **More topics** | The index shows 499 named topics. About 840 have 2 or more verses; the rest were left out for having more than 15, which a topic page needs a way to handle | Topics | Low |
-| 4 | **Related wording** | Verses with near-identical wording, labelled "similar wording", not "similar meaning" | Similar ayahs (1,162 entries) | Low |
-| 5 | **Passage map on Android** | The web reader's map of titled passages, on the app | Ayah themes (shipped) | Low |
+| 2 | **More topics** | The index shows 499 named topics. About 840 have 2 or more verses; the rest were left out for having more than 15, which a topic page needs a way to handle | Topics | Low |
+| 3 | **Related wording** | Verses with near-identical wording, labelled "similar wording", not "similar meaning" | Similar ayahs (1,162 entries) | Low |
+| 4 | **Passage map on Android** | The web reader's map of titled passages, on the app | Ayah themes (shipped) | Low |
 
 ## Later
 
 | What | For | Note |
 | --- | --- | --- |
+| New theme sessions | Readers not ready for a whole surah | Paused (29 November). The Tadabbur page now shows 4 themes and folds the rest. Decide after the day-7 numbers whether themes earn more writing or go |
 | Hausa and Yoruba | The Nigerian base | Next after the launch test. Needs a licensed translation first |
 | Scholar-reviewed feelings | Everyone | A named scholar reviews new feelings and verse pairings |
 | Arabic tafsirs (Sa'di, Ibn Uthaymeen) | Arabic readers | Data in hand |

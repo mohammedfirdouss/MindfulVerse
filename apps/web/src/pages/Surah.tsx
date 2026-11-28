@@ -1,9 +1,4 @@
 import {
-  coveredPassages,
-  surahPassages,
-} from "@mindfulverse/core/circlePortion";
-import type { Passage } from "@mindfulverse/core/circlePortion";
-import {
   loadSurahAyahs,
   loadSurahs,
   loadTafsirIndex,
@@ -19,15 +14,21 @@ import {
   scaleFor,
 } from "@mindfulverse/core/readingPrefs";
 import type { ReadView } from "@mindfulverse/core/readingPrefs";
-import type { Ayah, SurahMeta } from "@mindfulverse/core/types";
+import type { Ayah, SurahMeta, Theme } from "@mindfulverse/core/types";
 import { useEffect, useRef, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import {
+  Link,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from "react-router-dom";
 
 import { DyeRule, TitlePlate } from "../components/Adire";
 import BackLink from "../components/BackLink";
 import { CommentarySheet, useTafsir } from "../components/Commentary";
 import type { TafsirIndex } from "../components/Commentary";
-import PassageMap from "../components/PassageMap";
+import ContentsSheet from "../components/ContentsSheet";
+import type { ContentsTarget } from "../components/ContentsSheet";
 import ReaderTools from "../components/ReaderTools";
 import ReadingText, { BASMALAH } from "../components/ReadingText";
 import VerseBlock from "../components/VerseBlock";
@@ -74,8 +75,11 @@ function SurahReader() {
   const [sizeKey, setSizeKey] = useState<string>(getSizeKey);
   const [selected, setSelected] = useState<Ayah | null>(null);
   const [flashKey, setFlashKey] = useState<string | null>(null);
-  // Titled passages are a help, never a blocker: the surah reads without them.
-  const [passages, setPassages] = useState<Passage[]>([]);
+  // Titled passages (for Contents) are a help, never a blocker.
+  const [allThemes, setAllThemes] = useState<Theme[]>([]);
+  const [allSurahs, setAllSurahs] = useState<SurahMeta[]>([]);
+  const [contentsOpen, setContentsOpen] = useState(false);
+  const navigate = useNavigate();
 
   useEffect(() => {
     let active = true;
@@ -101,6 +105,7 @@ function SurahReader() {
         setAyahs(ayahData);
         setIndex(indexData);
         setMeta(surahList.find((s) => s.number === surahNumber));
+        setAllSurahs(surahList);
         setStatus("ready");
       })
       .catch(() => {
@@ -113,7 +118,7 @@ function SurahReader() {
     loadThemes()
       .then((themes) => {
         if (active) {
-          setPassages(surahPassages(themes, surahNumber));
+          setAllThemes(themes);
         }
       })
       .catch(() => {});
@@ -191,14 +196,30 @@ function SurahReader() {
     setFlashKey(`${surahNumber}:${n}`);
   }
 
-  // Every verse belongs to a passage in the map: stretches the source leaves
-  // out appear as untitled passages instead of running on under the title
-  // before them. The titles live only in the folded map, never between
-  // verses.
-  const shownPassages = coveredPassages(
-    passages,
-    meta?.ayahCount ?? ayahs.length
-  );
+  // Closing a sheet steps history back (Sheet.tsx); act only once that has
+  // landed, so a jump isn't undone by scroll restoration and a navigation
+  // isn't swallowed by the back step.
+  function goFromContents(target: ContentsTarget) {
+    setContentsOpen(false);
+    let done = false;
+    const run = () => {
+      if (done) {
+        return;
+      }
+      done = true;
+      window.removeEventListener("popstate", soon);
+      if (target.kind === "intro") {
+        navigate(`/tadabbur/${target.surah}`);
+      } else if (target.surah === surahNumber) {
+        goToVerse(target.verse);
+      } else {
+        navigate(`/read/${target.surah}?v=${target.verse}`);
+      }
+    };
+    const soon = () => window.setTimeout(run, 30);
+    window.addEventListener("popstate", soon);
+    window.setTimeout(run, 250);
+  }
 
   return (
     <div style={{ ["--read-scale" as string]: String(scaleFor(sizeKey)) }}>
@@ -224,8 +245,25 @@ function SurahReader() {
         </div>
       )}
 
-      {status === "ready" && ayahs.length > 0 && (
-        <PassageMap passages={shownPassages} onJump={goToVerse} />
+      {status === "ready" && ayahs.length > 0 && allSurahs.length > 0 && (
+        <button
+          type="button"
+          className="contents-open"
+          aria-haspopup="dialog"
+          onClick={() => setContentsOpen(true)}
+        >
+          Contents
+        </button>
+      )}
+
+      {contentsOpen && (
+        <ContentsSheet
+          surahs={allSurahs}
+          themes={allThemes}
+          current={surahNumber}
+          onGo={goFromContents}
+          onClose={() => setContentsOpen(false)}
+        />
       )}
 
       {status === "loading" && <p className="muted">Loading…</p>}
