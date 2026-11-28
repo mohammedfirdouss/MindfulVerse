@@ -6,7 +6,7 @@ import { sessionStatusText } from "@mindfulverse/core/sessionStatus";
 import type { TadabburSession } from "@mindfulverse/core/types";
 import { Stack, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, View } from "react-native";
+import { ActivityIndicator, Pressable, View } from "react-native";
 
 import { sessionRows } from "../../src/components/Sessions/logic";
 import type { SessionRow } from "../../src/components/Sessions/logic";
@@ -105,11 +105,14 @@ export default function Sessions() {
     };
   }, [attempt]);
 
+  const [showDone, setShowDone] = useState(false);
   const rows = useMemo(
     () =>
       status.kind === "ready" ? sessionRows(status.sessions, progress) : [],
     [status, progress]
   );
+  const open = rows.filter((r) => r.state !== "completed");
+  const done = rows.filter((r) => r.state === "completed");
 
   return (
     <Screen edges="bottom">
@@ -148,11 +151,52 @@ export default function Sessions() {
         <Text variant="muted">No sessions yet.</Text>
       ) : null}
 
-      {rows.length > 0 ? (
+      {open.length > 0 ? (
         <View>
-          {rows.map((row, i) => (
+          {open.map((row, i) => (
             <Row key={row.session.id} row={row} first={i === 0} />
           ))}
+        </View>
+      ) : null}
+
+      {done.length > 0 ? (
+        <View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: showDone }}
+            onPress={() => setShowDone((v) => !v)}
+            style={({ pressed }) => ({
+              alignItems: "center",
+              backgroundColor: pressed ? colors.indigoWash : "transparent",
+              borderBottomWidth: showDone ? 0 : 1,
+              borderColor: colors.line,
+              borderTopWidth: open.length === 0 ? 1 : 0,
+              flexDirection: "row",
+              gap: 12,
+              minHeight: 56,
+              paddingVertical: 12,
+            })}
+          >
+            <Text
+              style={{
+                color: colors.inkSoft,
+                flex: 1,
+                fontFamily: fonts.readMedium,
+              }}
+            >
+              {`Done (${done.length})`}
+            </Text>
+            <View
+              style={{ transform: [{ rotate: showDone ? "-90deg" : "90deg" }] }}
+            >
+              <ChevronIcon color={colors.inkFaint} />
+            </View>
+          </Pressable>
+          {showDone
+            ? done.map((row, i) => (
+                <Row key={row.session.id} row={row} first={i === 0} />
+              ))
+            : null}
         </View>
       ) : null}
     </Screen>

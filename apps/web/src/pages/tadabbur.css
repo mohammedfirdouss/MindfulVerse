@@ -181,3 +181,48 @@
   margin: -6px 0 0 30px;
   font-size: 0.82rem;
 }
+
+/* The "By theme" list. CSS columns rather than a grid, so a long name that
+   wraps only makes its own row taller, never the rows beside it. */
+.theme-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  columns: 280px;
+  column-gap: 32px;
+}
+.theme-list li {
+  break-inside: avoid;
+}
+.theme-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  color: inherit;
+}
+.theme-name {
+  font-weight: 500;
+  flex: 1;
+  min-width: 0;
+}
+.theme-status {
+  white-space: nowrap;
+}
+.theme-status.is-on {
+  color: var(--indigo);
+}
+.theme-done > summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  cursor: pointer;
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+.theme-done > summary:focus-visible {
+  outline: 2px solid var(--indigo);
+  outline-offset: 2px;
+}
