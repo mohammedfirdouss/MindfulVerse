@@ -35,7 +35,6 @@ interface StatsSnapshot {
   topEmotions: [string, number][];
   journalCount: number;
   versesShared: number;
-  dhikrCompleted: number;
   readViewSwitches: number;
   followUpsShown: number;
   followUpsAnswered: number;
@@ -73,7 +72,6 @@ function computeStats(): StatsSnapshot {
   let surahTadabburStarted = 0;
   let sessionsCompleted = 0;
   let versesShared = 0;
-  let dhikrCompleted = 0;
   let readViewSwitches = 0;
   // Home remounts per visit; count each verse once per local day.
   const followUpsSeen = new Set<string>();
@@ -107,10 +105,6 @@ function computeStats(): StatsSnapshot {
       }
       case "share_verse": {
         versesShared++;
-        break;
-      }
-      case "dhikr_complete": {
-        dhikrCompleted++;
         break;
       }
       case "read_view": {
@@ -161,7 +155,6 @@ function computeStats(): StatsSnapshot {
     topEmotions,
     journalCount: getEntries().length,
     versesShared,
-    dhikrCompleted,
     readViewSwitches,
     followUpsShown: followUpsSeen.size,
     followUpsAnswered,
@@ -199,7 +192,6 @@ function summaryText(s: StatsSnapshot): string {
     `Check-ins: ${s.checkinViews}, emotions: ${emotions}`,
     `Journal entries: ${s.journalCount}`,
     `Verses shared: ${s.versesShared}`,
-    `Dhikr completed: ${s.dhikrCompleted}`,
     `Follow-ups: ${s.followUpsAnswered} of ${s.followUpsShown} answered (${followUpNote(s)})`,
     `Surah tadabbur begun: ${s.surahTadabburStarted}`,
     `Reading view: ${s.readView} (${s.readViewSwitches} switches)`,
