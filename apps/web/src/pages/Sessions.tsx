@@ -11,6 +11,8 @@ import { Link } from "react-router-dom";
 
 import { Diamond } from "../components/Adire";
 
+import "./tadabbur.css";
+
 type SessionsStatus =
   | { kind: "loading" }
   | { kind: "error" }
@@ -111,6 +113,63 @@ function SurahPicker({ surahs }: { surahs: SurahMeta[] }) {
         </div>
       )}
     </div>
+  );
+}
+
+interface ThemeRow {
+  s: TadabburSession;
+  completed: boolean;
+  inProgress: boolean;
+  step: number | null;
+}
+
+function ThemeItems({ rows }: { rows: ThemeRow[] }) {
+  return (
+    <ul className="theme-list">
+      {rows.map(({ s, completed, inProgress, step }) => (
+        <li key={s.id}>
+          <Link to={`/sessions/${s.id}`} className="theme-row">
+            <span className="theme-name">{s.theme}</span>
+            <span className={`muted theme-status${inProgress ? " is-on" : ""}`}>
+              {sessionStatusText(
+                completed ? "done" : inProgress ? "progress" : "new",
+                step,
+                s.steps.length
+              )}
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** How many themes show before the rest fold away. */
+const THEMES_SHOWN = 4;
+
+/** The themes you're in, topped up with new ones to four; the rest folded
+ *  under "More themes", and finished ones under "Done". */
+function ThemeList({ rows }: { rows: ThemeRow[] }) {
+  const open = rows.filter((r) => !r.completed);
+  const done = rows.filter((r) => r.completed);
+  const shown = open.slice(0, THEMES_SHOWN);
+  const more = open.slice(THEMES_SHOWN);
+  return (
+    <>
+      {shown.length > 0 && <ThemeItems rows={shown} />}
+      {more.length > 0 && (
+        <details className="theme-done">
+          <summary>{`More themes (${more.length})`}</summary>
+          <ThemeItems rows={more} />
+        </details>
+      )}
+      {done.length > 0 && (
+        <details className="theme-done">
+          <summary>{`Done (${done.length})`}</summary>
+          <ThemeItems rows={done} />
+        </details>
+      )}
+    </>
   );
 }
 
@@ -222,17 +281,8 @@ export default function Sessions() {
               No sessions yet.
             </p>
           ) : (
-            <ul
-              style={{
-                columnGap: 32,
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))",
-                listStyle: "none",
-                margin: 0,
-                padding: 0,
-              }}
-            >
-              {[...status.sessions]
+            <ThemeList
+              rows={[...status.sessions]
                 .map((s) => {
                   const p = progress[s.id];
                   const completed =
@@ -245,39 +295,8 @@ export default function Sessions() {
                   (a, b) =>
                     Number(b.inProgress) - Number(a.inProgress) ||
                     Number(a.completed) - Number(b.completed)
-                )
-                .map(({ s, completed, inProgress, step }) => (
-                  <li key={s.id}>
-                    <Link
-                      to={`/sessions/${s.id}`}
-                      style={{
-                        alignItems: "baseline",
-                        borderTop: "1px solid var(--line)",
-                        color: "inherit",
-                        display: "flex",
-                        gap: 12,
-                        padding: "12px 0",
-                      }}
-                    >
-                      <span style={{ fontWeight: 500 }}>{s.theme}</span>
-                      <span
-                        className="muted"
-                        style={{
-                          marginLeft: "auto",
-                          whiteSpace: "nowrap",
-                          ...(inProgress ? { color: "var(--indigo)" } : {}),
-                        }}
-                      >
-                        {sessionStatusText(
-                          completed ? "done" : inProgress ? "progress" : "new",
-                          step,
-                          s.steps.length
-                        )}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-            </ul>
+                )}
+            />
           ))}
       </section>
     </div>

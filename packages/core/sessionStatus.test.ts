@@ -8,8 +8,10 @@ describe(sessionStatusText, () => {
     expect(sessionStatusText("progress", 1, 3)).toBe("Step 2 of 3");
   });
 
-  it("never shows a step past the last one", () => {
-    expect(sessionStatusText("progress", 7, 3)).toBe("Step 3 of 3");
+  it("says Last step on the final step, never a step past it", () => {
+    expect(sessionStatusText("progress", 2, 3)).toBe("Last step");
+    expect(sessionStatusText("progress", 7, 3)).toBe("Last step");
+    expect(sessionStatusText("progress", 0, 1)).toBe("Step 1 of 1");
     expect(sessionStatusText("progress", null, 2)).toBe("Step 1 of 2");
   });
 

@@ -1,5 +1,6 @@
 /** What a theme session's row says about your progress, the same on web and
- *  Android: "Step 2 of 3" once begun, "Done" when finished, else its length. */
+ *  Android: "Step 2 of 3" once begun, "Last step" on the final step (so it
+ *  never reads as finished), "Done" when finished, else its length. */
 export type SessionStatusKind = "done" | "progress" | "new";
 
 export function sessionStatusText(
@@ -12,7 +13,9 @@ export function sessionStatusText(
   }
   if (kind === "progress" && stepCount > 0) {
     const at = Math.min(Math.max(step ?? 0, 0), stepCount - 1) + 1;
-    return `Step ${at} of ${stepCount}`;
+    return at === stepCount && stepCount > 1
+      ? "Last step"
+      : `Step ${at} of ${stepCount}`;
   }
   return `${stepCount} ${stepCount === 1 ? "step" : "steps"}`;
 }
