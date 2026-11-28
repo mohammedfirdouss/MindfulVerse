@@ -144,13 +144,25 @@ function ThemeItems({ rows }: { rows: ThemeRow[] }) {
   );
 }
 
-/** Themes still to read first; finished ones folded under one row. */
+/** How many themes show before the rest fold away. */
+const THEMES_SHOWN = 4;
+
+/** The themes you're in, topped up with new ones to four; the rest folded
+ *  under "More themes", and finished ones under "Done". */
 function ThemeList({ rows }: { rows: ThemeRow[] }) {
   const open = rows.filter((r) => !r.completed);
   const done = rows.filter((r) => r.completed);
+  const shown = open.slice(0, THEMES_SHOWN);
+  const more = open.slice(THEMES_SHOWN);
   return (
     <>
-      {open.length > 0 && <ThemeItems rows={open} />}
+      {shown.length > 0 && <ThemeItems rows={shown} />}
+      {more.length > 0 && (
+        <details className="theme-done">
+          <summary>{`More themes (${more.length})`}</summary>
+          <ThemeItems rows={more} />
+        </details>
+      )}
       {done.length > 0 && (
         <details className="theme-done">
           <summary>{`Done (${done.length})`}</summary>

@@ -74,6 +74,61 @@ function Row({ row, first }: { row: SessionRow; first: boolean }) {
   );
 }
 
+/** How many themes show before the rest fold away (matches web). */
+const THEMES_SHOWN = 4;
+
+/** A row that opens to show more theme rows. */
+function FoldedRows({
+  label,
+  rows,
+  topBorder,
+}: {
+  label: string;
+  rows: SessionRow[];
+  topBorder: boolean;
+}) {
+  const { colors } = useTheme();
+  const [open, setOpen] = useState(false);
+  return (
+    <View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        onPress={() => setOpen((v) => !v)}
+        style={({ pressed }) => ({
+          alignItems: "center",
+          backgroundColor: pressed ? colors.indigoWash : "transparent",
+          borderBottomWidth: open ? 0 : 1,
+          borderColor: colors.line,
+          borderTopWidth: topBorder ? 1 : 0,
+          flexDirection: "row",
+          gap: 12,
+          minHeight: 56,
+          paddingVertical: 12,
+        })}
+      >
+        <Text
+          style={{
+            color: colors.inkSoft,
+            flex: 1,
+            fontFamily: fonts.readMedium,
+          }}
+        >
+          {label}
+        </Text>
+        <View style={{ transform: [{ rotate: open ? "-90deg" : "90deg" }] }}>
+          <ChevronIcon color={colors.inkFaint} />
+        </View>
+      </Pressable>
+      {open
+        ? rows.map((row, i) => (
+            <Row key={row.session.id} row={row} first={i === 0} />
+          ))
+        : null}
+    </View>
+  );
+}
+
 export default function Sessions() {
   const { colors } = useTheme();
   const [status, setStatus] = useState<Status>({ kind: "loading" });
@@ -105,13 +160,14 @@ export default function Sessions() {
     };
   }, [attempt]);
 
-  const [showDone, setShowDone] = useState(false);
   const rows = useMemo(
     () =>
       status.kind === "ready" ? sessionRows(status.sessions, progress) : [],
     [status, progress]
   );
   const open = rows.filter((r) => r.state !== "completed");
+  const shown = open.slice(0, THEMES_SHOWN);
+  const more = open.slice(THEMES_SHOWN);
   const done = rows.filter((r) => r.state === "completed");
 
   return (
@@ -151,53 +207,28 @@ export default function Sessions() {
         <Text variant="muted">No sessions yet.</Text>
       ) : null}
 
-      {open.length > 0 ? (
+      {shown.length > 0 ? (
         <View>
-          {open.map((row, i) => (
+          {shown.map((row, i) => (
             <Row key={row.session.id} row={row} first={i === 0} />
           ))}
         </View>
       ) : null}
 
+      {more.length > 0 ? (
+        <FoldedRows
+          label={`More themes (${more.length})`}
+          rows={more}
+          topBorder={shown.length === 0}
+        />
+      ) : null}
+
       {done.length > 0 ? (
-        <View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ expanded: showDone }}
-            onPress={() => setShowDone((v) => !v)}
-            style={({ pressed }) => ({
-              alignItems: "center",
-              backgroundColor: pressed ? colors.indigoWash : "transparent",
-              borderBottomWidth: showDone ? 0 : 1,
-              borderColor: colors.line,
-              borderTopWidth: open.length === 0 ? 1 : 0,
-              flexDirection: "row",
-              gap: 12,
-              minHeight: 56,
-              paddingVertical: 12,
-            })}
-          >
-            <Text
-              style={{
-                color: colors.inkSoft,
-                flex: 1,
-                fontFamily: fonts.readMedium,
-              }}
-            >
-              {`Done (${done.length})`}
-            </Text>
-            <View
-              style={{ transform: [{ rotate: showDone ? "-90deg" : "90deg" }] }}
-            >
-              <ChevronIcon color={colors.inkFaint} />
-            </View>
-          </Pressable>
-          {showDone
-            ? done.map((row, i) => (
-                <Row key={row.session.id} row={row} first={i === 0} />
-              ))
-            : null}
-        </View>
+        <FoldedRows
+          label={`Done (${done.length})`}
+          rows={done}
+          topBorder={shown.length === 0 && more.length === 0}
+        />
       ) : null}
     </Screen>
   );

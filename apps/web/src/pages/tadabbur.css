@@ -226,3 +226,25 @@
   outline: 2px solid var(--indigo);
   outline-offset: 2px;
 }
+.theme-done > summary {
+  position: relative;
+  padding-right: 28px;
+  list-style: none;
+}
+.theme-done > summary::-webkit-details-marker {
+  display: none;
+}
+.theme-done > summary::after {
+  content: "";
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-70%) rotate(45deg);
+}
+.theme-done[open] > summary::after {
+  transform: translateY(-30%) rotate(-135deg);
+}
