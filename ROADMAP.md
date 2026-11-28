@@ -21,7 +21,7 @@ Quran.com is where you read. **MindfulVerse is where you sit with one surah, wri
 
 1. **Get the testers.** 31 so far (28 November); the aim is 50 from real study circles. This is the actual bottleneck.
 2. **Read the first clean numbers.** Only real visits count since 22 November (#74), so day-7 return for real testers can be read from early December.
-3. **Ship the Android build** with the latest changes, then Play closed testing. The reader passage map, the welcome back and the spacing fixes are web only until then.
+3. **Ship the Android build** with the latest changes, then Play closed testing. Android has none of the work since 22 November yet (reflection redesign, typed feelings, the surah in brief, the shorter theme list). Update the Play Console Data safety form for the feelings cloud first.
 
 ## Next, in order
 
@@ -30,7 +30,7 @@ Quran.com is where you read. **MindfulVerse is where you sit with one surah, wri
 | 1 | **Khatm plan** | Finish the Qur'an in 30 days (a juz a day) or 7 days (a manzil a day), with a gentle daily marker. Ramadan starts around 8 February | Juz (shipped) and manzil (in QUL) | Low |
 | 2 | **More topics** | The index shows 499 named topics. About 840 have 2 or more verses; the rest were left out for having more than 15, which a topic page needs a way to handle | Topics | Low |
 | 3 | **Related wording** | Verses with near-identical wording, labelled "similar wording", not "similar meaning" | Similar ayahs (1,162 entries) | Low |
-| 4 | **Passage map on Android** | The web reader's map of titled passages, on the app | Ayah themes (shipped) | Low |
+| 4 | **Contents on Android** | The web reader's Contents (surahs beside each surah's introduction and passages), on the app | Ayah themes (shipped) | Low |
 
 ## Later
 
@@ -50,10 +50,10 @@ Quran.com is where you read. **MindfulVerse is where you sit with one surah, wri
 | --- | --- |
 | Quran text and metadata | Used: reader, search, juz, hizb, quarters |
 | Ibn Kathir | Used: reader and Deeper look |
-| Al-Mukhtasar | Used: short explanations |
+| Al-Mukhtasar | Used: short explanations, and the surah in brief |
 | Surah info (English) | Used: surah introductions |
 | Word by word | Used: Deeper look, with Dr Shehnaz's permission |
-| Ayah themes | Used: Themes page, Circles portions, and the reader's passage map (1,049 passages; the file lists each twice). 36 verses have no passage in the source (2:134, 40:61, 54:45 to 55, 55:56 to 78); the map shows them as "No title in the source" |
+| Ayah themes | Used: Verses by topic page, Circles portions, the reader's Contents, and the surah in brief and whole-surah reflection in Tadabbur (1,049 passages; the file lists each twice). 36 verses have no passage in the source (2:134, 40:61, 54:45 to 55, 55:56 to 78); they show as "No title in the source" |
 | Topics | Partly used: 499 shown. The file has 2,512 rows, but only about 840 are named topics with 2 or more verses |
 | Manzil | Not used. **Next: 7-day khatm** |
 | Similar ayahs | Not used. **Next: related wording** |
@@ -83,4 +83,9 @@ Quran.com is where you read. **MindfulVerse is where you sit with one surah, wri
   - **Fixes:** typos in the surah introductions (#87), surah 21 spelled Al-Anbiya (#88).
   - **Moved to mindfulverse.app.**
   - **Dhikr page removed** (#90); old links go to Home.
+- **29 November 2026 (web and Android unless noted):**
+  - **Understand the whole surah first** (#92), from a tester's voice notes: the introduction folds into its own sections (Why it was revealed first); "The surah in brief" gives Al-Mukhtasar's short explanations passage by passage, all folded; "Nothing in particular" as a feeling; "Just write" in place of the questions; and a reflection on the whole surah (which passage spoke most, and why).
+  - **Contents in the reader** (#94, web): surahs beside each surah's introduction and passages, to jump anywhere.
+  - **A shorter theme list** (#93, #96): four themes show and the rest fold away; "Last step" instead of "Step 3 of 3"; no step count on themes not yet started.
+  - **Removed:** the Stats page (#95). Verses by topic moved to /topics; old links redirect.
 - **Dropped:** subscriptions. MindfulVerse stays free.
