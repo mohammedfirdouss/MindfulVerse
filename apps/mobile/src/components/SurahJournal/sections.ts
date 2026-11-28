@@ -7,8 +7,9 @@ import type {
   ExportSection,
 } from "../Journal/journalText";
 
-/** The surah page as export sections, in page order: intention, verse by
- *  verse (each entry followed by its follow-ups), then the rest. A port of
+/** The surah page as export sections, in page order: intention, the whole
+ *  surah, verse by verse (each entry followed by its follow-ups), then the
+ *  rest. A port of
  *  web's lib/surahJournalExport.ts; keep the two in step. */
 export function surahJournalSections(
   page: SurahJournal,
@@ -21,6 +22,16 @@ export function surahJournalSections(
       items: [{ entry: page.intention }],
       title: "My intention",
     });
+  }
+  if (page.reflections.length > 0) {
+    const items: ExportItem[] = [];
+    for (const { entry, followUps } of page.reflections) {
+      items.push({ entry });
+      for (const followUp of followUps) {
+        items.push({ entry: followUp });
+      }
+    }
+    sections.push({ items, title: "On the whole surah" });
   }
   const verseItems: ExportItem[] = [];
   for (const verse of page.verses) {

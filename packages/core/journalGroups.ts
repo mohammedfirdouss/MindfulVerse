@@ -33,7 +33,7 @@ function keyFor(e: JournalEntry, byId: Map<string, JournalEntry>): GroupKey {
       ? keyFor(original, byId)
       : { key: "other" };
   }
-  if (kind === "intention" && ref && SURAH_RE.test(ref)) {
+  if ((kind === "intention" || kind === "surah") && ref && SURAH_RE.test(ref)) {
     return { key: `surah:${Number(ref)}`, surah: Number(ref) };
   }
   if ((kind === "checkin" || kind === "tadabbur") && ref) {

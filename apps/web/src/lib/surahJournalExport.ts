@@ -16,6 +16,16 @@ export function surahJournalSections(
       title: "My intention",
     });
   }
+  if (page.reflections.length > 0) {
+    const items: ExportItem[] = [];
+    for (const { entry, followUps } of page.reflections) {
+      items.push({ entry });
+      for (const followUp of followUps) {
+        items.push({ entry: followUp });
+      }
+    }
+    sections.push({ items, title: "On the whole surah" });
+  }
   const verseItems: ExportItem[] = [];
   for (const verse of page.verses) {
     const text = verses.get(verse.verseKey);

@@ -31,6 +31,7 @@ import {
 } from "../../../src/components/SurahJournal/sections";
 import { surahPageLabel } from "../../../src/components/Tadabbur/intention";
 import { parseSurahParam } from "../../../src/components/Tadabbur/logic";
+import { SurahReflection } from "../../../src/components/Tadabbur/SurahReflection";
 import { space, useTheme } from "../../../src/theme";
 import { Button, Card, Screen, Text } from "../../../src/ui";
 import { FadeRise, useReducedMotion } from "../../../src/ui/FadeRise";
@@ -235,6 +236,21 @@ function SurahJournalPage({ surah }: { surah: number | null }) {
               </Card>
             ) : null}
 
+            {page.reflections.length > 0 ? (
+              <Card>
+                <Text
+                  variant="h2"
+                  accessibilityRole="header"
+                  style={{ fontSize: 19.5, lineHeight: 26 }}
+                >
+                  On the whole surah
+                </Text>
+                {page.reflections.map((item) => (
+                  <VerseItem key={item.entry.id} item={item} />
+                ))}
+              </Card>
+            ) : null}
+
             {research.length > 0 ? (
               <Card>
                 <Text
@@ -286,6 +302,13 @@ function SurahJournalPage({ surah }: { surah: number | null }) {
             ) : null}
           </>
         )}
+        {ayahs.length > 0 ? (
+          <SurahReflection
+            surah={surah}
+            ayahCount={ayahs.length}
+            onSaved={() => setEntries(getEntries())}
+          />
+        ) : null}
       </FadeRise>
     </Screen>
   );
