@@ -46,7 +46,11 @@ function Row({ row, first }: { row: SessionRow; first: boolean }) {
   return (
     <LinkPressable
       href={`/sessions/${row.session.id}`}
-      accessibilityLabel={`${row.session.theme}. ${stateWords(row)}`}
+      accessibilityLabel={
+        stateWords(row)
+          ? `${row.session.theme}. ${stateWords(row)}`
+          : row.session.theme
+      }
       style={({ pressed }) => ({
         alignItems: "center",
         backgroundColor: pressed ? colors.indigoWash : "transparent",

@@ -15,9 +15,8 @@ describe(sessionStatusText, () => {
     expect(sessionStatusText("progress", null, 2)).toBe("Step 1 of 2");
   });
 
-  it("says Done when finished, and the length before you begin", () => {
+  it("says Done when finished, and nothing before you begin", () => {
     expect(sessionStatusText("done", 2, 3)).toBe("Done");
-    expect(sessionStatusText("new", null, 3)).toBe("3 steps");
-    expect(sessionStatusText("new", null, 1)).toBe("1 step");
+    expect(sessionStatusText("new", null, 3)).toBe("");
   });
 });
