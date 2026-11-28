@@ -84,7 +84,7 @@ export default function Reader() {
         <p className="muted">Browse by surah or by juz.</p>
         <p className="reader-links">
           <Link to="/search">Search the translation</Link>
-          <Link to="/themes">Find verses by topic</Link>
+          <Link to="/topics">Find verses by topic</Link>
         </p>
       </header>
 

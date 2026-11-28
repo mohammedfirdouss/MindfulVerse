@@ -1,6 +1,6 @@
 // Lightweight, privacy-respecting event logging for the v0 retention experiment.
 // No third-party SDK: events stay in localStorage on this device (never
-// uploaded) and the Stats page reads them from there.
+// uploaded).
 //
 // The kill/greenlight metrics from the plan are all derivable from these events:
 //   - Day-1/3/7 return  -> "app_open" timestamps

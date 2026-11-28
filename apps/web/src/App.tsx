@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Routes, Route, Navigate } from "react-router-dom";
+import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 
 import AppShell from "./components/AppShell";
 import CheckIn from "./pages/CheckIn";
@@ -21,12 +21,17 @@ const Privacy = lazy(() => import("./pages/Privacy"));
 const Juz = lazy(() => import("./pages/Juz"));
 const Search = lazy(() => import("./pages/Search"));
 const SessionPlayer = lazy(() => import("./pages/SessionPlayer"));
-const Stats = lazy(() => import("./pages/Stats"));
 const SurahJournal = lazy(() => import("./pages/SurahJournal"));
-const Themes = lazy(() => import("./pages/Themes"));
+const Topics = lazy(() => import("./pages/Topics"));
 
 // All routes are declared here ONCE so feature agents never touch this file —
 // each agent owns its own page component under src/pages.
+/** The topics page was /themes; old links keep their filter (?q=). */
+function ThemesRedirect() {
+  const { search } = useLocation();
+  return <Navigate to={`/topics${search}`} replace />;
+}
+
 export default function App() {
   return (
     <AppShell>
@@ -48,9 +53,10 @@ export default function App() {
           <Route path="/circles" element={<Circles />} />
           <Route path="/checkin" element={<CheckIn />} />
           <Route path="/journal" element={<Journal />} />
-          <Route path="/stats" element={<Stats />} />
+          <Route path="/stats" element={<Navigate to="/" replace />} />
           <Route path="/search" element={<Search />} />
-          <Route path="/themes" element={<Themes />} />
+          <Route path="/topics" element={<Topics />} />
+          <Route path="/themes" element={<ThemesRedirect />} />
           <Route path="/dhikr" element={<Navigate to="/" replace />} />
           <Route path="/developers" element={<Developers />} />
           <Route path="/privacy" element={<Privacy />} />
