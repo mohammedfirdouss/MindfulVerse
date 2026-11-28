@@ -18,7 +18,6 @@ const CircleInvite = lazy(() => import("./pages/CircleInvite"));
 const Circles = lazy(() => import("./pages/Circles"));
 const Developers = lazy(() => import("./pages/Developers"));
 const Privacy = lazy(() => import("./pages/Privacy"));
-const Dhikr = lazy(() => import("./pages/Dhikr"));
 const Juz = lazy(() => import("./pages/Juz"));
 const Search = lazy(() => import("./pages/Search"));
 const SessionPlayer = lazy(() => import("./pages/SessionPlayer"));
@@ -52,7 +51,7 @@ export default function App() {
           <Route path="/stats" element={<Stats />} />
           <Route path="/search" element={<Search />} />
           <Route path="/themes" element={<Themes />} />
-          <Route path="/dhikr" element={<Dhikr />} />
+          <Route path="/dhikr" element={<Navigate to="/" replace />} />
           <Route path="/developers" element={<Developers />} />
           <Route path="/privacy" element={<Privacy />} />
           <Route path="/account" element={<Account />} />
