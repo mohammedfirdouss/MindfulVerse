@@ -329,25 +329,71 @@
 }
 
 /* The surah as titled passages: a folded list under the toolbar. */
-.passage-map {
-  margin: 2px 0 4px;
-}
-.passage-map summary {
-  min-height: 44px;
+/* The reader's contents: a link-style row that opens the "Go to" sheet. */
+.contents-open {
   display: flex;
   align-items: center;
-  cursor: pointer;
+  min-height: 44px;
+  margin: 2px 0 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
   font-weight: 600;
   color: var(--indigo);
+  cursor: pointer;
 }
-.passage-map ol {
-  list-style: none;
-  margin: 0 0 10px;
-  padding: 0;
+.contents-open:focus-visible {
+  outline: 2px solid var(--indigo);
+  outline-offset: 2px;
+}
+/* Two columns side by side, each scrolling on its own, phones included. */
+.contents {
   display: grid;
-  gap: 2px;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 12px;
 }
-.passage-map button {
+.contents-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.contents-col + .contents-col {
+  border-left: 1px solid var(--line);
+  padding-left: 12px;
+}
+.contents-head {
+  margin: 0 0 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+.contents-col:last-child .contents-head {
+  /* Lines up with the search box's bottom edge in the other column. */
+  min-height: 44px;
+  margin-bottom: 0;
+  display: flex;
+  align-items: flex-start;
+}
+.contents-search {
+  min-height: 44px;
+  margin-bottom: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+.contents-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  height: min(52dvh, 460px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.contents-item {
   display: grid;
   gap: 2px;
   width: 100%;
@@ -359,35 +405,34 @@
   color: inherit;
   font: inherit;
   text-align: left;
+  line-height: 1.35;
   cursor: pointer;
 }
-/* Only where there is a real pointer: on a touch screen :hover sticks to the
-   last row touched. */
+.contents-item[aria-pressed="true"] {
+  background: var(--indigo-wash);
+  color: var(--indigo-deep);
+  font-weight: 600;
+}
 @media (hover: hover) {
-  .passage-map button:hover {
+  .contents-item:hover {
     background: var(--indigo-wash);
   }
 }
-.passage-map button:focus-visible {
+.contents-item:focus-visible {
   outline: 2px solid var(--indigo);
-  outline-offset: 1px;
+  outline-offset: -2px;
 }
-.passage-range {
+.contents-range {
+  font-weight: 500;
+}
+.contents-title {
   font-size: 0.82rem;
   color: var(--ink-faint);
 }
-.passage-map .passage-title {
-  line-height: 1.4;
+.contents-empty {
+  padding: 8px 10px;
 }
-.passage-map .passage-untitled {
-  color: var(--ink-faint);
-  font-weight: 400;
-}
-.passage-credit {
-  margin: 24px 0 0;
-  font-size: 0.85rem;
-}
-.passage-map .passage-credit {
-  margin: 0 0 12px;
-  padding: 0 10px;
+.contents-credit {
+  margin: 12px 0 0;
+  font-size: 0.8rem;
 }
