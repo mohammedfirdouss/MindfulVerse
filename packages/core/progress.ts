@@ -94,10 +94,6 @@ export function daysAway(): number {
   return daysAwayBefore(readVisits(), today());
 }
 
-export function totalVisitDays(): number {
-  return readVisits().length;
-}
-
 function readSessions(): SessionProgressMap {
   try {
     const raw = localStorage.getItem(SESSIONS_KEY);
