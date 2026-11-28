@@ -134,7 +134,7 @@ export function onSyncStatus(cb: (s: SyncStatus) => void): () => void {
   return () => listeners.delete(cb);
 }
 
-/** Shared wording for sync status, used on both the Account and Journal/Stats pages. */
+/** Shared wording for sync status, used on both the Account and Journal pages. */
 export function statusLabel(s: SyncStatus): string {
   switch (s) {
     case "synced": {

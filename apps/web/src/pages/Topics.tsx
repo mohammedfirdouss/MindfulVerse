@@ -43,7 +43,7 @@ function rangeLabel(r: Theme): string {
     : `Surah ${r.surah}, verses ${r.ayahFrom} to ${r.ayahTo}`;
 }
 
-export default function Themes() {
+export default function Topics() {
   const [status, setStatus] = useState<Status>({ kind: "loading" });
   // The filter lives in the URL (?q=) so coming back from a verse restores it.
   const [params, setParams] = useSearchParams();
