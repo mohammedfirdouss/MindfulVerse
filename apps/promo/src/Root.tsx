@@ -18,6 +18,7 @@ import {
   START_CIRCLE_FPS,
   StartACircle,
 } from "./StartACircle";
+import { UNDERSTAND_DURATION, UNDERSTAND_FPS, Understand } from "./Understand";
 import { WHATS_NEW_DURATION, WHATS_NEW_FPS, WhatsNew } from "./WhatsNew";
 
 export function Root() {
@@ -186,6 +187,25 @@ export function Root() {
         component={SitWith}
         durationInFrames={SIT_DURATION}
         fps={SIT_FPS}
+        width={1080}
+        height={1920}
+        defaultProps={{ withNasheed: false }}
+      />
+      {/* Understand it before you reflect: the surah in brief and more. */}
+      <Composition
+        id="Understand"
+        component={Understand}
+        durationInFrames={UNDERSTAND_DURATION}
+        fps={UNDERSTAND_FPS}
+        width={1080}
+        height={1920}
+        defaultProps={{ withNasheed: true }}
+      />
+      <Composition
+        id="UnderstandSilent"
+        component={Understand}
+        durationInFrames={UNDERSTAND_DURATION}
+        fps={UNDERSTAND_FPS}
         width={1080}
         height={1920}
         defaultProps={{ withNasheed: false }}

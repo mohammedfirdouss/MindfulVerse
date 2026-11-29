@@ -1,0 +1,45 @@
+{
+  "understandWhy": {
+    "h": 44,
+    "w": 308,
+    "x": 41,
+    "y": 248
+  },
+  "understandBrief": {
+    "h": 70,
+    "w": 310,
+    "x": 40,
+    "y": 432
+  },
+  "understandPart": {
+    "h": 70,
+    "w": 310,
+    "x": 40,
+    "y": 357
+  },
+  "understandPartOpen": {
+    "h": 70,
+    "w": 310,
+    "x": 40,
+    "y": 121
+  },
+  "understandJust": {
+    "h": 19,
+    "w": 66,
+    "x": 22,
+    "y": 660
+  },
+  "understandBox": {
+    "h": 180,
+    "w": 346,
+    "x": 22,
+    "y": 380
+  },
+  "understandSelect": {
+    "h": 112,
+    "w": 310,
+    "x": 40,
+    "y": 223
+  },
+  "understandChoice": "Verses 7 to 12: Story of the Companions of the Cave"
+}
