@@ -2,8 +2,8 @@ import {
   circlesFull,
   fetchCircle,
   joinCircle,
-  leaveCircle,
   MAX_JOINED_CIRCLES,
+  NOT_A_CIRCLE_LINK,
   parseCircleLink,
 } from "@mindfulverse/core/circles";
 import type { CircleError } from "@mindfulverse/core/circles";
@@ -14,7 +14,8 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { circleStartPath } from "./home-lead";
 
 // /circle/<code> joins a named circle on this device and opens its surah (at
-// the focus verse, if set). The old /circle/<n> links still remember a surah.
+// the focus verse, if set). The old /circle/<n> links only open that surah;
+// they never take you out of a circle you're in.
 export default function CircleInvite() {
   const { link } = useParams();
   const navigate = useNavigate();
@@ -24,11 +25,10 @@ export default function CircleInvite() {
   useEffect(() => {
     const parsed = parseCircleLink(link);
     if (!parsed) {
-      navigate("/", { replace: true });
+      setError({ kind: "not-found", message: NOT_A_CIRCLE_LINK });
       return;
     }
     if (parsed.kind === "surah") {
-      leaveCircle();
       const n = setCircleSurah(parsed.surah);
       navigate(n === null ? "/" : `/tadabbur/${n}`, { replace: true });
       return;

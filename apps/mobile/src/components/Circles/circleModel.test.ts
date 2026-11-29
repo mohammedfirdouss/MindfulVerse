@@ -51,7 +51,6 @@ function deps(over: Partial<LinkDeps> = {}): LinkDeps {
     fetch: vi.fn(async () => ({ ok: true as const, value: circle })),
     full: vi.fn(() => false),
     join: vi.fn(() => true),
-    leave: vi.fn(),
     setSurah: vi.fn(),
     ...over,
   };
@@ -66,7 +65,7 @@ describe(inviteUrl, () => {
 describe(inviteMessage, () => {
   it("names the circle, surah and focus verse, link last", () => {
     expect(inviteMessage(circle, surahs)).toBe(
-      "Read Al-Kahf, from verse 10, with “Friday friends” on MindfulVerse.\nhttps://mindfulverse.app/circle/abc234"
+      "Read Al-Kahf, verse 10, with “Friday friends” on MindfulVerse.\nhttps://mindfulverse.app/circle/abc234"
     );
   });
 
@@ -137,7 +136,7 @@ describe(portionChoices, () => {
 
   it("keeps a portion that isn't a passage as its own choice", () => {
     expect(portionChoices(passages, "10")[1]).toStrictEqual({
-      label: "From verse 10",
+      label: "Verse 10",
       value: "10",
     });
     expect(portionChoices(passages, "3-5")[1]).toStrictEqual({
@@ -277,7 +276,6 @@ describe(resolveCircleLink, () => {
       verse: 10,
     });
     expect(d.join).toHaveBeenCalledWith(circle);
-    expect(d.leave).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -293,26 +291,26 @@ describe(resolveCircleLink, () => {
     expect(d.fetch).toHaveBeenCalledWith("abc234");
   });
 
-  it("keeps old numeric links as surah links and leaves a named circle", async () => {
+  it("keeps old numeric links as surah links and stays in your circles", async () => {
     const d = deps();
     await expect(resolveCircleLink("94", d)).resolves.toStrictEqual({
       kind: "tadabbur",
       surah: 94,
       verse: null,
     });
-    expect(d.leave).toHaveBeenCalledOnce();
     expect(d.setSurah).toHaveBeenCalledWith(94);
     expect(d.fetch).not.toHaveBeenCalled();
   });
 
-  it("goes home for a link that is neither", async () => {
+  it("says a link that is neither isn't a circle link", async () => {
     const d = deps();
-    await expect(resolveCircleLink("nope!", d)).resolves.toStrictEqual({
-      kind: "home",
-    });
-    await expect(resolveCircleLink("115", d)).resolves.toStrictEqual({
-      kind: "home",
-    });
+    const bad = {
+      kind: "failed",
+      message: "This isn't a circle link.",
+      retry: false,
+    };
+    await expect(resolveCircleLink("nope!", d)).resolves.toStrictEqual(bad);
+    await expect(resolveCircleLink("115", d)).resolves.toStrictEqual(bad);
   });
 
   it("doesn't join a fourth circle", async () => {
@@ -343,8 +341,6 @@ describe(resolveCircleLink, () => {
 
 describe("privacy copy", () => {
   it("keeps the agreed line", () => {
-    expect(PRIVACY_LINE).toBe(
-      "Your reflections stay private. Only the surah is shared."
-    );
+    expect(PRIVACY_LINE).toBe("Your reflections stay private.");
   });
 });

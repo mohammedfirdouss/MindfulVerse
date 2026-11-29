@@ -7,6 +7,7 @@ import {
   circlePath,
   finishedSurahs,
   MAX_JOINED_CIRCLES,
+  NOT_A_CIRCLE_LINK,
   parseCircleLink,
 } from "@mindfulverse/core/circles";
 import type {
@@ -18,8 +19,11 @@ import type { SurahMeta } from "@mindfulverse/core/types";
 
 export const WEB_ORIGIN = "https://mindfulverse.app";
 
-export const PRIVACY_LINE =
-  "Your reflections stay private. Only the surah is shared.";
+export const PRIVACY_LINE = "Your reflections stay private.";
+/** For someone signed out, before "Sign in to start one". */
+export const CIRCLES_INTRO = "Read a surah with friends, a portion a week.";
+/** Where "Next week's verses" was, once the surah's last passage is reached. */
+export const FINISHED_SURAH = "You’ve finished the surah.";
 export const SIGNED_OUT_LINE =
   "Sign in to start one. Joining needs no account.";
 
@@ -69,13 +73,7 @@ export function inviteMessage(
 ): string {
   const name = surahLabel(circle.surah, surahs);
   const label = labelOf(circle);
-  let focus = "";
-  if (label !== null) {
-    focus =
-      circle.verseEnd === null || circle.verseEnd === undefined
-        ? `, from verse ${circle.verse},`
-        : `, ${label},`;
-  }
+  const focus = label === null ? "" : `, ${label},`;
   return `Read ${name}${focus} with “${circle.name}” on MindfulVerse.\n${inviteUrl(circle.code)}`;
 }
 
@@ -186,11 +184,11 @@ export interface PortionChoice {
   label: string;
 }
 
-/** "Verses 7 to 12" or "From verse 7", for a portion that isn't a passage. */
+/** "Verses 7 to 12" or "Verse 7", for a portion that isn't a passage. */
 function ownPortionLabel(value: string): string {
   return value.includes("-")
     ? `Verses ${value.replace("-", " to ")}`
-    : `From verse ${value}`;
+    : `Verse ${value}`;
 }
 
 /** The "This week" choices: the whole surah, the current portion when it
@@ -297,23 +295,22 @@ export interface LinkDeps {
   join: (circle: Circle) => boolean;
   /** True when joining this circle needs another to be left first. */
   full: (code: string) => boolean;
-  leave: () => void;
   setSurah: (surah: number) => unknown;
 }
 
 /** Where a /circle/<x> link leads. A named circle is fetched and joined,
- *  unless the device is already in three others; an old numeric link
- *  replaces the circle Home leads with by that surah. */
+ *  unless the device is already in three others; an old numeric link only
+ *  opens that surah and never takes you out of a circle; anything else is
+ *  not a circle link. */
 export async function resolveCircleLink(
   raw: unknown,
   deps: LinkDeps
 ): Promise<LinkTarget> {
   const link = parseCircleLink(raw);
   if (!link) {
-    return { kind: "home" };
+    return { kind: "failed", message: NOT_A_CIRCLE_LINK, retry: false };
   }
   if (link.kind === "surah") {
-    deps.leave();
     deps.setSurah(link.surah);
     return { kind: "tadabbur", surah: link.surah, verse: null };
   }

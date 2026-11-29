@@ -7,7 +7,10 @@ import type { Passage } from "@mindfulverse/core/circlePortion";
 import {
   circleError,
   circlesFull,
+  clearClosedCircleNames,
+  closedCircleNote,
   createCircle,
+  getClosedCircleNames,
   getJoinedCircles,
   listMyCircles,
   onJoinedCircleChange,
@@ -25,6 +28,7 @@ import { FormError } from "../../src/components/Account/parts";
 import { CircleCard } from "../../src/components/Circles/CircleCard";
 import { CircleForm } from "../../src/components/Circles/CircleForm";
 import {
+  CIRCLES_INTRO,
   circleEntries,
   CREATED_LINE,
   FULL_NOTE,
@@ -56,6 +60,13 @@ export default function Circles() {
   const [joined, setJoined] = useState<Circle[]>(getJoinedCircles);
   const [mine, setMine] = useState<MineState>({ status: "loading" });
   const [created, setCreated] = useState<string | null>(null);
+  // A closed circle is mentioned once: read now, cleared for next time.
+  const [closed] = useState<string[]>(getClosedCircleNames);
+  useEffect(() => {
+    if (closed.length > 0) {
+      clearClosedCircleNames();
+    }
+  }, [closed]);
   const [formOpen, setFormOpen] = useState(false);
   const [formKey, setFormKey] = useState(0);
   const userId = user?.id ?? null;
@@ -130,6 +141,12 @@ export default function Circles() {
         </View>
       ) : null}
 
+      {closed.map((name) => (
+        <View key={name} accessibilityLiveRegion="polite">
+          <Text>{closedCircleNote(name)}</Text>
+        </View>
+      ))}
+
       {userId && mine.status === "error" ? (
         <View style={{ alignItems: "flex-start", gap: space.sm }}>
           <FormError message={mine.message} />
@@ -155,9 +172,12 @@ export default function Circles() {
               onSaved={(c) =>
                 replaceMine((cs) => cs.map((x) => (x.code === c.code ? c : x)))
               }
-              onDeleted={(code) =>
-                replaceMine((cs) => cs.filter((x) => x.code !== code))
-              }
+              onDeleted={(code) => {
+                replaceMine((cs) => cs.filter((x) => x.code !== code));
+                if (created === code) {
+                  setCreated(null);
+                }
+              }}
             />
           ))}
         </View>
@@ -169,6 +189,7 @@ export default function Circles() {
 
       {start === "signed-out" ? (
         <View style={{ alignItems: "flex-start", gap: space.sm }}>
+          <Text>{CIRCLES_INTRO}</Text>
           <Text variant="soft">{SIGNED_OUT_LINE}</Text>
           <Button title="Sign in" onPress={() => router.navigate("/account")} />
         </View>

@@ -37,7 +37,7 @@ describe("circle share link", () => {
     ).toBe(`Read Al-Kahf with “Friday friends” on MindfulVerse.\n${url}`);
     expect(
       circleShareMessage({ name: "Friday friends", verse: 10 }, "Al-Kahf", url)
-    ).toContain("Read Al-Kahf, from verse 10, with");
+    ).toContain("Read Al-Kahf, verse 10, with");
   });
 
   it("encodes the WhatsApp message", () => {

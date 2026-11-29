@@ -5,6 +5,7 @@ import {
   currentPassage,
   DISCUSSION_QUESTIONS,
   nextPassage,
+  surahFinished,
 } from "@mindfulverse/core/circlePortion";
 import type { Passage } from "@mindfulverse/core/circlePortion";
 import {
@@ -18,7 +19,7 @@ import type { Circle, CircleHistoryEntry } from "@mindfulverse/core/circles";
 import type { SurahMeta } from "@mindfulverse/core/types";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { Pressable, Share, View } from "react-native";
+import { Alert, Pressable, Share, View } from "react-native";
 
 import { fonts, space, useTheme } from "../../theme";
 import { Button, Card, Text } from "../../ui";
@@ -27,6 +28,7 @@ import { CircleForm } from "./CircleForm";
 import {
   circleSummary,
   deleteLine,
+  FINISHED_SURAH,
   FULL_NOTE,
   inviteMessage,
   inviteUrl,
@@ -243,6 +245,11 @@ export function CircleCard({
         </View>
       ) : null}
 
+      {owned && surahFinished(circle, surahs.get(circle.surah)?.ayahCount) ? (
+        <Text variant="soft" style={SMALL}>
+          {FINISHED_SURAH}
+        </Text>
+      ) : null}
       {next ? (
         <View style={{ alignItems: "flex-start", gap: space.xs }}>
           <Button
@@ -344,17 +351,30 @@ export function CircleCard({
         <View style={QUIET_ROW}>
           {onHome ? null : (
             <QuietAction
-              title="Show on Home"
+              title={joined ? "Show on Home" : "Join on this phone"}
               onPress={() => setError(joinCircle(circle) ? null : FULL_NOTE)}
             />
           )}
           {owned ? (
             <QuietAction title="Edit" onPress={() => setMode("edit")} />
           ) : null}
-          {joined && !owned ? (
+          {joined ? (
             <QuietAction
               title="Leave"
-              onPress={() => leaveCircle(circle.code)}
+              onPress={() =>
+                Alert.alert(
+                  `Leave ${circle.name}?`,
+                  "You can join again with its link.",
+                  [
+                    { style: "cancel", text: "Stay" },
+                    {
+                      onPress: () => leaveCircle(circle.code),
+                      style: "destructive",
+                      text: "Leave",
+                    },
+                  ]
+                )
+              }
             />
           ) : null}
           {owned ? (
