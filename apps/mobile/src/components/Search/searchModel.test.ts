@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  alsoLabel,
   highlightSegments,
   isSearchable,
   makeSnippet,
@@ -130,5 +131,24 @@ describe("isSearchable and resultCountLabel", () => {
   it("pluralises the count", () => {
     expect(resultCountLabel(runSearch(index, "patience"))).toBe("1 verse");
     expect(resultCountLabel(runSearch(index, "God"))).toBe("3 verses");
+  });
+});
+
+describe("Arabic names", () => {
+  const names: SearchIndex = [
+    ["2:51", "And recall when We appointed for Moses forty nights."],
+    ["2:255", "God! There is no god except He."],
+    ["3:1", "Alif, Lam, Meem."],
+  ];
+
+  it("finds the translation's word for an Arabic name and says so", () => {
+    const musa = runSearch(names, "Musa");
+    expect(musa.results.map((r) => r.verseKey)).toStrictEqual(["2:51"]);
+    expect(alsoLabel(musa)).toBe("Also searching for Moses");
+    expect(
+      highlightSegments(musa.results[0].snippet, "Musa").filter((s) => s.match)
+    ).toStrictEqual([{ match: true, text: "Moses" }]);
+    expect(runSearch(names, "Allah").results).toHaveLength(1);
+    expect(alsoLabel(runSearch(names, "mercy"))).toBeNull();
   });
 });

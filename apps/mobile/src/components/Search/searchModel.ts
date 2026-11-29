@@ -1,6 +1,7 @@
 // Port of the matching in apps/web/src/pages/Search.tsx, kept pure so it can
 // be tested without React Native.
 import { parseVerseKey } from "@mindfulverse/core/data";
+import { alsoSearch } from "@mindfulverse/core/searchAliases";
 
 export const MAX_RESULTS = 50;
 export const MIN_QUERY_LENGTH = 2;
@@ -17,6 +18,8 @@ export interface SearchResult {
 
 export interface SearchOutcome {
   term: string;
+  /** The translation's words also searched ("Moses" for "Musa"). */
+  also: string[];
   results: SearchResult[];
   capped: boolean;
 }
@@ -75,22 +78,43 @@ export function makeSnippet(
   return `${lead}${text.slice(start, end)}${tail}`;
 }
 
-/** Case-insensitive substring search; whole-word matches rank first. */
+/** The earliest match of any of the terms (already lowercased). */
+function firstMatch(
+  text: string,
+  terms: readonly string[]
+): { at: number; length: number } | null {
+  let best: { at: number; length: number } | null = null;
+  for (const t of terms) {
+    const at = text.indexOf(t);
+    if (at !== -1 && (best === null || at < best.at)) {
+      best = { at, length: t.length };
+    }
+  }
+  return best;
+}
+
+/** Case-insensitive substring search; whole-word matches rank first. An
+ *  Arabic name also searches the translation's word for it. */
 export function runSearch(index: SearchIndex, raw: string): SearchOutcome {
   const term = normalizeQuery(raw);
   const q = normApostrophes(term).toLowerCase();
+  const also = alsoSearch(term);
   if (!q) {
-    return { capped: false, results: [], term };
+    return { also, capped: false, results: [], term };
   }
-  const wordRe = new RegExp(`\\b${escapeRegExp(q)}\\b`, "iu");
+  const terms = [q, ...also.map((a) => a.toLowerCase())];
+  const wordRe = new RegExp(
+    `\\b(?:${terms.map(escapeRegExp).join("|")})\\b`,
+    "iu"
+  );
   const exact: SearchResult[] = [];
   const partial: SearchResult[] = [];
   let total = 0;
 
   for (const [verseKey, translation] of index) {
     const plain = normApostrophes(translation);
-    const at = plain.toLowerCase().indexOf(q);
-    if (at === -1) {
+    const hit = firstMatch(plain.toLowerCase(), terms);
+    if (hit === null) {
       continue;
     }
     total += 1;
@@ -102,14 +126,14 @@ export function runSearch(index: SearchIndex, raw: string): SearchOutcome {
     const { surah, ayah } = parseVerseKey(verseKey);
     bucket.push({
       ayah,
-      snippet: makeSnippet(translation, at, q.length),
+      snippet: makeSnippet(translation, hit.at, hit.length),
       surah,
       verseKey,
     });
   }
 
   const results = [...exact, ...partial].slice(0, MAX_RESULTS);
-  return { capped: total > MAX_RESULTS, results, term };
+  return { also, capped: total > MAX_RESULTS, results, term };
 }
 
 /** Split a snippet into plain and matching runs, case-insensitively, with
@@ -119,7 +143,9 @@ export function highlightSegments(snippet: string, term: string): Segment[] {
   if (!q) {
     return [{ match: false, text: snippet }];
   }
-  const pattern = escapeRegExp(normApostrophes(q)).replaceAll("'", "['’‘]");
+  const pattern = [q, ...alsoSearch(q)]
+    .map((t) => escapeRegExp(normApostrophes(t)).replaceAll("'", "['’‘]"))
+    .join("|");
   const parts = snippet.split(new RegExp(`(${pattern})`, "giu"));
   const segments: Segment[] = [];
   for (const [i, text] of parts.entries()) {
@@ -128,6 +154,13 @@ export function highlightSegments(snippet: string, term: string): Segment[] {
     }
   }
   return segments;
+}
+
+/** "Also searching for Moses", or null. */
+export function alsoLabel(outcome: SearchOutcome): string | null {
+  return outcome.also.length > 0
+    ? `Also searching for ${outcome.also.join(" and ")}`
+    : null;
 }
 
 export function resultCountLabel(outcome: SearchOutcome): string {

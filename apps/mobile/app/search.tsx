@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ResultRow } from "../src/components/Search/ResultRow";
 import {
+  alsoLabel,
   isSearchable,
   normalizeQuery,
   resultCountLabel,
@@ -149,7 +150,9 @@ export default function Search() {
           accessibilityLiveRegion="polite"
           accessibilityRole="summary"
         >
-          {resultCountLabel(outcome)}
+          {alsoLabel(outcome)
+            ? `${resultCountLabel(outcome)}. ${alsoLabel(outcome)}`
+            : resultCountLabel(outcome)}
         </Text>
       ) : null}
     </View>
