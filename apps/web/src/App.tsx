@@ -23,6 +23,7 @@ const Search = lazy(() => import("./pages/Search"));
 const SessionPlayer = lazy(() => import("./pages/SessionPlayer"));
 const SurahJournal = lazy(() => import("./pages/SurahJournal"));
 const Topics = lazy(() => import("./pages/Topics"));
+const Khatm = lazy(() => import("./pages/Khatm"));
 
 // All routes are declared here ONCE so feature agents never touch this file —
 // each agent owns its own page component under src/pages.
@@ -56,6 +57,7 @@ export default function App() {
           <Route path="/stats" element={<Navigate to="/" replace />} />
           <Route path="/search" element={<Search />} />
           <Route path="/topics" element={<Topics />} />
+          <Route path="/khatm" element={<Khatm />} />
           <Route path="/themes" element={<ThemesRedirect />} />
           <Route path="/dhikr" element={<Navigate to="/" replace />} />
           <Route path="/developers" element={<Developers />} />
