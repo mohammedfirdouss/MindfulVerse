@@ -71,6 +71,7 @@ describe("blocked storage", () => {
       recordSurahTadabbur(2, 5);
       recordLastRead(2, 5);
       replaceLocalProgress({
+        khatm: null,
         lastRead: { at: 1, ayah: 1, surah: 1 },
         sessionProgress: {},
         surahTadabbur: {},
@@ -79,6 +80,7 @@ describe("blocked storage", () => {
       clearLocalProgress();
     }).not.toThrow();
     expect(getLocalProgress()).toStrictEqual({
+      khatm: null,
       lastRead: null,
       sessionProgress: {},
       surahTadabbur: {},

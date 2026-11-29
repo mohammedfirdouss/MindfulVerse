@@ -1,4 +1,5 @@
 import { localDay } from "./installId";
+import { KHATM_KEY, readKhatm, replaceKhatm } from "./khatm";
 import { markProgressDirty } from "./syncFlags";
 // Progress: visit streak + tadabbur session completion/resume. Lives in
 // localStorage, mirroring journal.ts; sync/engine.ts backs it up when signed in.
@@ -214,6 +215,7 @@ export function recordSessionComplete(id: string): void {
 
 export function getLocalProgress(): LocalProgress {
   return {
+    khatm: readKhatm(),
     lastRead: getLastRead(),
     sessionProgress: readSessions(),
     surahTadabbur: readSurahTadabbur(),
@@ -229,6 +231,9 @@ export function replaceLocalProgress(p: LocalProgress): void {
   if (p.lastRead) {
     safeSet(LAST_READ_KEY, p.lastRead);
   }
+  if (p.khatm) {
+    replaceKhatm(p.khatm);
+  }
 }
 
 /** Wipe every progress key on this device (account-switch "start fresh"). */
@@ -238,6 +243,7 @@ export function clearLocalProgress(): void {
     SESSIONS_KEY,
     SURAH_TADABBUR_KEY,
     LAST_READ_KEY,
+    KHATM_KEY,
   ]) {
     try {
       localStorage.removeItem(key);
