@@ -104,6 +104,17 @@ export function nextPassage(
   return { from: start, theme: "", to: end };
 }
 
+/** True once a circle's portion reaches the surah's last verse, so "Next
+ *  week's verses" gives way to "You've finished the surah". False for a
+ *  whole-surah circle or while the verse count is unknown. */
+export function surahFinished(p: PortionLike, verseCount?: number): boolean {
+  return (
+    p.verse !== null &&
+    verseCount !== undefined &&
+    (p.verseEnd ?? p.verse) >= verseCount
+  );
+}
+
 /** The surah page's first three reflection questions (feeling, reminder,
  *  takeaway), for talking it through together. Written by people, never
  *  generated. */

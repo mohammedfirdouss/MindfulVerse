@@ -5,13 +5,13 @@
 // them all to this route with the code as the param. The https link only opens the app
 // once the website serves assetlinks.json for this package (app.json has the
 // intent filter); until then it opens the website. Old numeric links
-// (/circle/94) still just remember the surah. A device already in three other
-// circles is asked to leave one first. Anything else goes Home.
+// (/circle/94) only open the surah and never take you out of a circle. A
+// device already in three other circles is asked to leave one first.
+// Anything else says it isn't a circle link.
 import {
   circlesFull,
   fetchCircle,
   joinCircle,
-  leaveCircle,
 } from "@mindfulverse/core/circles";
 import { setCircleSurah } from "@mindfulverse/core/circleSurah";
 import { router, useLocalSearchParams } from "expo-router";
@@ -26,7 +26,6 @@ const deps = {
   fetch: fetchCircle,
   full: circlesFull,
   join: joinCircle,
-  leave: leaveCircle,
   setSurah: setCircleSurah,
 };
 

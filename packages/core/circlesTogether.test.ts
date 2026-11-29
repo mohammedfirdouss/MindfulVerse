@@ -11,6 +11,7 @@ import {
   DISCUSSION_QUESTIONS,
   currentPassage,
   nextPassage,
+  surahFinished,
   portionLabel,
   coveredPassages,
   surahPassages,
@@ -434,5 +435,26 @@ describe("circle discussion questions", () => {
       "What did it remind you of in your own life?",
       "What's your takeaway?",
     ]);
+  });
+});
+
+describe(surahFinished, () => {
+  it("is true once the portion reaches the last verse", () => {
+    expect(
+      surahFinished({ surah: 103, verse: 1, verseEnd: 3 }, 3)
+    ).toBeTruthy();
+    expect(
+      surahFinished({ surah: 103, verse: 3, verseEnd: null }, 3)
+    ).toBeTruthy();
+  });
+
+  it("is false before the end, for a whole-surah circle, or without a count", () => {
+    expect(
+      surahFinished({ surah: 18, verse: 9, verseEnd: 26 }, 110)
+    ).toBeFalsy();
+    expect(
+      surahFinished({ surah: 18, verse: null, verseEnd: null }, 110)
+    ).toBeFalsy();
+    expect(surahFinished({ surah: 103, verse: 1, verseEnd: 3 })).toBeFalsy();
   });
 });

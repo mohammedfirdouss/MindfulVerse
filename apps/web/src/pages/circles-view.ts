@@ -11,8 +11,13 @@ interface PortionOf {
 const portionOf = (c: { verse: number | null; verseEnd?: number | null }) =>
   portionLabel({ surah: 0, verse: c.verse, verseEnd: c.verseEnd ?? null });
 
-export const PRIVACY_LINE =
-  "Your reflections stay private. Only the surah is shared.";
+export const PRIVACY_LINE = "Your reflections stay private.";
+
+/** For someone signed out, before "Sign in to start one". */
+export const CIRCLES_INTRO = "Read a surah with friends, a portion a week.";
+
+/** Where "Next week's verses" was, once the surah's last passage is reached. */
+export const FINISHED_SURAH = "You’ve finished the surah.";
 
 const TRAILING_SLASHES = /\/+$/u;
 
@@ -28,13 +33,7 @@ export function circleShareMessage(
   url: string
 ): string {
   const label = portionOf(circle);
-  let focus = "";
-  if (label !== null) {
-    focus =
-      circle.verseEnd === null || circle.verseEnd === undefined
-        ? `, from verse ${circle.verse},`
-        : `, ${label},`;
-  }
+  const focus = label === null ? "" : `, ${label},`;
   return `Read ${surahName}${focus} with “${circle.name}” on MindfulVerse.\n${url}`;
 }
 

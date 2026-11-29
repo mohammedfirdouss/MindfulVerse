@@ -2,16 +2,20 @@ import {
   currentPassage,
   DISCUSSION_QUESTIONS,
   nextPassage,
+  surahFinished,
   surahPassages,
 } from "@mindfulverse/core/circlePortion";
 import type { Passage } from "@mindfulverse/core/circlePortion";
 import {
   CIRCLE_NAME_MAX,
   circlesFull,
+  clearClosedCircleNames,
+  closedCircleNote,
   createCircle,
   deleteCircle,
   fetchCircleHistory,
   finishedSurahs,
+  getClosedCircleNames,
   getJoinedCircles,
   joinCircle,
   leaveCircle,
@@ -33,9 +37,11 @@ import CircleCount from "../components/CircleCount";
 import CircleQr from "../components/CircleQr";
 import {
   checkCircleForm,
+  CIRCLES_INTRO,
   circleShareMessage,
   circleShareUrl,
   circleSummary,
+  FINISHED_SURAH,
   passageOptionLabel,
   portionValue,
   PRIVACY_LINE,
@@ -166,7 +172,7 @@ function CircleForm({
             <option value={values.portion}>
               {values.portion.includes("-")
                 ? `Verses ${values.portion.replace("-", " to ")}`
-                : `From verse ${values.portion}`}
+                : `Verse ${values.portion}`}
             </option>
           )}
           {surahPassageList.map((p) => (
@@ -295,7 +301,9 @@ function CircleCard({
   onSaved: (circle: Circle) => void;
   onDeleted: (code: string) => void;
 }) {
-  const [mode, setMode] = useState<"view" | "edit" | "confirm-delete">("view");
+  const [mode, setMode] = useState<
+    "view" | "edit" | "confirm-delete" | "confirm-leave"
+  >("view");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [qrOpen, setQrOpen] = useState(initialQr);
@@ -387,6 +395,9 @@ function CircleCard({
         </p>
       )}
 
+      {owned && surahFinished(circle, surahs.get(circle.surah)?.ayahCount) && (
+        <p className="soft circle-next">{FINISHED_SURAH}</p>
+      )}
       {next && (
         <div className="circle-next-row">
           <button
@@ -422,6 +433,30 @@ function CircleCard({
         onToggleQr={() => setQrOpen((v) => !v)}
       />
 
+      {mode === "confirm-leave" && (
+        <div className="notice-wash stack">
+          <p>Leave {circle.name}? You can join again with its link.</p>
+          <div className="circle-actions">
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                leaveCircle(circle.code);
+                setMode("view");
+              }}
+            >
+              Leave
+            </button>
+            <button
+              type="button"
+              className="btn secondary"
+              onClick={() => setMode("view")}
+            >
+              Stay
+            </button>
+          </div>
+        </div>
+      )}
       {mode === "confirm-delete" ? (
         <div className="notice-wash stack">
           <p>Delete {circle.name}? Members keep their reflections.</p>
@@ -444,7 +479,7 @@ function CircleCard({
             </button>
           </div>
         </div>
-      ) : (
+      ) : mode === "confirm-leave" ? null : (
         <div className="circle-actions circle-quiet-row">
           {!onHome && (
             <button
@@ -452,7 +487,7 @@ function CircleCard({
               className="circle-quiet"
               onClick={() => setError(joinCircle(circle) ? null : FULL_NOTE)}
             >
-              Show on Home
+              {joined ? "Show on Home" : "Join on this phone"}
             </button>
           )}
           {owned && (
@@ -464,11 +499,11 @@ function CircleCard({
               Edit
             </button>
           )}
-          {joined && !owned && (
+          {joined && (
             <button
               type="button"
               className="circle-quiet"
-              onClick={() => leaveCircle(circle.code)}
+              onClick={() => setMode("confirm-leave")}
             >
               Leave
             </button>
@@ -500,6 +535,8 @@ export default function Circles() {
   const [joined, setJoined] = useState<Circle[]>(getJoinedCircles);
   const [owned, setOwned] = useState<Circle[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const [closed] = useState<string[]>(getClosedCircleNames);
   const [formOpen, setFormOpen] = useState(false);
   const [formKey, setFormKey] = useState(0);
   const [created, setCreated] = useState<string | null>(null);
@@ -540,12 +577,20 @@ export default function Circles() {
     return off;
   }, []);
 
+  // A closed circle is mentioned once: shown now, cleared for next time.
+  useEffect(() => {
+    if (closed.length > 0) {
+      clearClosedCircleNames();
+    }
+  }, [closed]);
+
   useEffect(() => {
     if (!user) {
       setOwned(null);
       return;
     }
     let active = true;
+    setLoadError(null);
     void listMyCircles().then((result) => {
       if (!active) {
         return;
@@ -559,7 +604,7 @@ export default function Circles() {
     return () => {
       active = false;
     };
-  }, [user]);
+  }, [user, loadAttempt]);
 
   const ownedCodes = new Set((owned ?? []).map((c) => c.code));
   const joinedCodes = joined.map((c) => c.code);
@@ -570,7 +615,10 @@ export default function Circles() {
     ...joined.map((c) => byCode.get(c.code) ?? c),
     ...(owned ?? []).filter((c) => !joinedCodes.includes(c.code)),
   ];
-  const showForm = formOpen || (user !== null && circles.length === 0);
+  // Signed in, the form opens by itself only once your circles have loaded
+  // and there are none, so it never flashes up and away.
+  const showForm =
+    formOpen || (user !== null && owned !== null && circles.length === 0);
 
   async function create(draft: CircleDraft): Promise<string | null> {
     if (circlesFull()) {
@@ -595,6 +643,9 @@ export default function Circles() {
 
   function deleted(code: string) {
     setOwned((list) => (list ?? []).filter((c) => c.code !== code));
+    if (created === code) {
+      setCreated(null);
+    }
   }
 
   let start: JSX.Element | null = null;
@@ -603,6 +654,7 @@ export default function Circles() {
   } else if (!user) {
     start = (
       <section aria-label="Start a circle" className="stack">
+        <p className="circles-intro">{CIRCLES_INTRO}</p>
         <p className="soft circles-intro">
           Sign in to start one. Joining needs no account.
         </p>
@@ -628,6 +680,8 @@ export default function Circles() {
         />
       </section>
     );
+  } else if (owned === null && !loadError) {
+    start = null;
   } else {
     start = (
       <div>
@@ -653,10 +707,26 @@ export default function Circles() {
           Your circle is ready. Share the link or the QR code below.
         </p>
       )}
-      {loadError && (
-        <p className="form-error" role="alert">
-          {loadError}
+      {closed.map((name) => (
+        <p key={name} className="notice-wash" role="status">
+          {closedCircleNote(name)}
         </p>
+      ))}
+      {loadError && (
+        <div className="stack">
+          <p className="form-error" role="alert">
+            {loadError}
+          </p>
+          <div>
+            <button
+              type="button"
+              className="btn secondary"
+              onClick={() => setLoadAttempt((n) => n + 1)}
+            >
+              Try again
+            </button>
+          </div>
+        </div>
       )}
       {circles.length > 0 && (
         <ul className="circle-list stack" aria-label="Your circles">

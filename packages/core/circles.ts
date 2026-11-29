@@ -10,6 +10,7 @@ import { clearCircleSurah, parseSurahNumber } from "./circleSurah";
 import { getInstallId, localDay } from "./installId";
 import { onEntryAdded } from "./journal";
 import { insforge } from "./sync/insforge";
+import type { JournalEntry } from "./types";
 
 /** a-z and 2-9 without i, l, o, 0, 1. Must match the SQL CHECK. */
 export const CIRCLE_CODE_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
@@ -66,6 +67,9 @@ const ERROR_COPY: Record<CircleErrorKind, string> = {
   "signed-out": "Sign in to start or change a circle.",
   unknown: "Something went wrong. Please try again.",
 };
+
+/** Shown for a /circle/ link that is neither a circle code nor a surah. */
+export const NOT_A_CIRCLE_LINK = "This isn't a circle link.";
 
 export function circleError(kind: CircleErrorKind): CircleError {
   return { kind, message: ERROR_COPY[kind] };
@@ -635,6 +639,49 @@ function sameCircle(a: Circle, b: Circle): boolean {
   );
 }
 
+// Names of joined circles the owner deleted, kept until the Circles page has
+// said so once.
+const CLOSED_KEY = "mindfulverse.circlesClosed.v1";
+
+function rememberClosed(name: string): void {
+  try {
+    const names = getClosedCircleNames();
+    if (!names.includes(name)) {
+      localStorage.setItem(CLOSED_KEY, JSON.stringify([...names, name]));
+    }
+  } catch {
+    /* storage blocked: the circle still goes, just without the note */
+  }
+}
+
+/** Joined circles that were closed by their owner since the page last said
+ *  so. Clear them with clearClosedCircleNames() once shown. */
+export function getClosedCircleNames(): string[] {
+  try {
+    const parsed = JSON.parse(
+      localStorage.getItem(CLOSED_KEY) ?? "[]"
+    ) as unknown;
+    return Array.isArray(parsed)
+      ? parsed.filter((n): n is string => typeof n === "string")
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+export function clearClosedCircleNames(): void {
+  try {
+    localStorage.removeItem(CLOSED_KEY);
+  } catch {
+    /* nothing to clear */
+  }
+}
+
+/** "Friday friends was closed by its owner." */
+export function closedCircleNote(name: string): string {
+  return `${name} was closed by its owner.`;
+}
+
 async function refreshOne(
   cached: Circle,
   fetcher: (code: string) => Promise<CircleResult<Circle>>
@@ -648,6 +695,9 @@ async function refreshOne(
     return result.value;
   }
   if (result.error.kind === "not-found") {
+    if (isCircleJoined(cached.code)) {
+      rememberClosed(cached.name);
+    }
     leaveCircle(cached.code);
     return null;
   }
@@ -907,16 +957,37 @@ function readSent(): string[] {
   }
 }
 
+/** The surah a journal entry was written on, or null when it isn't about
+ *  one surah (a theme session, a follow-up, free writing). */
+export function entrySurah(entry: JournalEntry): number | null {
+  const kind = entry.context?.kind;
+  const ref = entry.context?.ref ?? "";
+  if (kind === "tadabbur" || kind === "checkin") {
+    return parseSurahNumber(ref.split(":")[0]);
+  }
+  if (kind === "intention" || kind === "surah") {
+    return parseSurahNumber(ref);
+  }
+  return null;
+}
+
 /** Sends today's row for each joined circle, once per circle and local day.
- *  A no-op outside a circle. Resolves to whether any row was attempted; never
- *  rejects. */
+ *  With `surah`, only circles reading that surah count it; null counts for
+ *  none. A no-op outside a circle. Resolves to whether any row was attempted;
+ *  never rejects. */
 export async function recordCircleReflection(
   now: Date = new Date(),
-  send: SendCircleReflection = sendReflectionToInsforge
+  send: SendCircleReflection = sendReflectionToInsforge,
+  surah?: number | null
 ): Promise<boolean> {
+  if (surah === null) {
+    return false;
+  }
   try {
     const day = localDay(now);
-    const codes = readList().map((c) => c.code);
+    const codes = readList()
+      .filter((c) => surah === undefined || c.surah === surah)
+      .map((c) => c.code);
     const sent = new Set(readSent().filter((k) => k.endsWith(`:${day}`)));
     let attempted = false;
     for (const code of codes) {
@@ -943,14 +1014,15 @@ export async function recordCircleReflection(
 
 let unwireReflections: (() => void) | null = null;
 
-/** Counts every kept journal reflection toward the joined circle. Call once
+/** Counts a kept journal reflection toward the joined circles reading its
+ *  surah. Call once
  *  at app startup; repeat calls are no-ops. Returns an unsubscribe. */
 export function wireCircleReflections(
   send: SendCircleReflection = sendReflectionToInsforge
 ): () => void {
   if (!unwireReflections) {
-    const off = onEntryAdded(() => {
-      void recordCircleReflection(new Date(), send);
+    const off = onEntryAdded((entry) => {
+      void recordCircleReflection(new Date(), send, entrySurah(entry));
     });
     unwireReflections = () => {
       off();
