@@ -46,6 +46,7 @@ import {
   streakLine,
 } from "../../src/components/Home/homeModel";
 import type { VersePos } from "../../src/components/Home/homeModel";
+import { KhatmCard } from "../../src/components/Home/KhatmCard";
 import { chooseLead } from "../../src/components/Home/leadModel";
 import { SurahLead } from "../../src/components/Home/SurahLead";
 import { ThemeSection } from "../../src/components/Home/ThemeSection";
@@ -226,6 +227,8 @@ export default function Home() {
       ) : null}
 
       <FollowUpCard surahNames={surahNames} reduce={reduce} />
+
+      <KhatmCard />
 
       {rhythm ? <WeekRhythm rhythm={rhythm} /> : null}
 

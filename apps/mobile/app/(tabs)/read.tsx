@@ -1,4 +1,5 @@
 import { loadDivisions, loadSurahs } from "@mindfulverse/core/data";
+import { getKhatm } from "@mindfulverse/core/khatm";
 import { getLastRead } from "@mindfulverse/core/progress";
 import type { LastRead } from "@mindfulverse/core/progress";
 import type { Division, SurahMeta } from "@mindfulverse/core/types";
@@ -48,7 +49,13 @@ export default function Read() {
 
   // Progress isn't reactive: re-read whenever the tab regains focus.
   const [lastRead, setLastRead] = useState<LastRead | null>(getLastRead);
-  useFocusEffect(useCallback(() => setLastRead(getLastRead()), []));
+  const [khatm, setKhatm] = useState(() => getKhatm() !== null);
+  useFocusEffect(
+    useCallback(() => {
+      setLastRead(getLastRead());
+      setKhatm(getKhatm() !== null);
+    }, [])
+  );
 
   useEffect(() => {
     let active = true;
@@ -178,6 +185,30 @@ export default function Read() {
           </AdireCloth>
         </LinkPressable>
       ) : null}
+
+      <LinkPressable
+        href="/khatm"
+        accessibilityRole="button"
+        accessibilityHint="Finish the Qur'an in 30 days, a juz a day"
+        style={({ pressed }) => ({
+          alignItems: "center",
+          flexDirection: "row",
+          gap: space.sm,
+          minHeight: 44,
+          opacity: pressed ? 0.7 : 1,
+        })}
+      >
+        <Text
+          style={{
+            color: colors.indigo,
+            flex: 1,
+            fontFamily: fonts.readSemiBold,
+          }}
+        >
+          {khatm ? "Your Khatm plan" : "Start a Khatm plan"}
+        </Text>
+        <ChevronIcon color={colors.indigo} />
+      </LinkPressable>
 
       <View style={{ alignItems: "flex-start" }}>
         <Segmented<Tab>

@@ -20,6 +20,12 @@ import BackLink from "../components/BackLink";
 
 import "./khatm.css";
 
+/** "YYYY-MM-DD" moved by whole days. */
+function addDays(day: string, delta: number): string {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + delta)).toISOString().slice(0, 10);
+}
+
 /** The Khatm plan: start one, see all 30 juz, mark any done or not, end it. */
 export default function Khatm() {
   const [plan, setPlan] = useState<KhatmPlan | null>(getKhatm);
@@ -51,13 +57,21 @@ export default function Khatm() {
             type="date"
             className="khatm-date"
             value={startDay}
+            min={addDays(today(), -29)}
+            max={addDays(today(), 365)}
             onChange={(e) => setStartDay(e.target.value || today())}
           />
           <div>
             <button
               type="button"
               className="btn"
-              onClick={() => setPlan(startKhatm(startDay))}
+              onClick={() =>
+                setPlan(
+                  startKhatm(
+                    startDay < addDays(today(), -29) ? today() : startDay
+                  )
+                )
+              }
             >
               Start a Khatm plan
             </button>

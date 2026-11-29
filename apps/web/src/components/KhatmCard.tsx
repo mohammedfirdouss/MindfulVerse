@@ -41,21 +41,21 @@ export default function KhatmCard() {
     const waiting = waitingJuz(plan, day);
     body = (
       <>
-        {n !== null && (
+        {n === null ? (
+          <p className="khatm-line">
+            Your 30 days are over. Read the rest at your own pace.
+          </p>
+        ) : plan.juz[String(n)]?.done === true ? (
+          <p className="khatm-line">{`Day ${planDay(plan, day)} of 30. Today’s juz is done.`}</p>
+        ) : (
           <>
             <p className="khatm-line">{`Day ${planDay(plan, day)} of 30. Today: juz ${n}`}</p>
-            <JuzActions
-              n={n}
-              done={plan.juz[String(n)]?.done === true}
-              onDone={done}
-            />
+            <JuzActions n={n} done={false} onDone={done} />
           </>
         )}
         {waiting.length > 0 && (
           <div className="khatm-waiting">
-            <p className="soft khatm-waiting-head">
-              {n === null ? "Still to read" : "Also waiting"}
-            </p>
+            <p className="soft khatm-waiting-head">Also waiting</p>
             <ul>
               {waiting.slice(0, 3).map((w) => (
                 <li key={w}>
