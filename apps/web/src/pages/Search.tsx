@@ -3,6 +3,7 @@
 // caches it in memory afterwards), never on mount.
 
 import { loadSearchIndex, parseVerseKey } from "@mindfulverse/core/data";
+import { alsoSearch } from "@mindfulverse/core/searchAliases";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -21,6 +22,8 @@ interface Result {
 
 interface SearchOutcome {
   term: string;
+  /** The translation's words also searched ("Moses" for "Musa"). */
+  also: string[];
   results: Result[];
   capped: boolean;
 }
@@ -66,18 +69,39 @@ function makeSnippet(
   );
 }
 
-/** Case-insensitive substring search; exact whole-word matches rank first. */
+/** The earliest match of any of the terms (already lowercased). */
+function firstMatch(
+  text: string,
+  terms: readonly string[]
+): { at: number; length: number } | null {
+  let best: { at: number; length: number } | null = null;
+  for (const t of terms) {
+    const at = text.indexOf(t);
+    if (at !== -1 && (best === null || at < best.at)) {
+      best = { at, length: t.length };
+    }
+  }
+  return best;
+}
+
+/** Case-insensitive substring search; exact whole-word matches rank first.
+ *  An Arabic name also searches the translation's word for it. */
 function runSearch(index: [string, string][], term: string): SearchOutcome {
   const q = normApostrophes(term).toLowerCase();
-  const wordRe = new RegExp(`\\b${escapeRegExp(q)}\\b`, "iu");
+  const also = alsoSearch(term);
+  const terms = [q, ...also.map((a) => a.toLowerCase())];
+  const wordRe = new RegExp(
+    `\\b(?:${terms.map(escapeRegExp).join("|")})\\b`,
+    "iu"
+  );
   const exact: Result[] = [];
   const partial: Result[] = [];
   let total = 0;
 
   for (const [verseKey, translation] of index) {
     const plain = normApostrophes(translation);
-    const at = plain.toLowerCase().indexOf(q);
-    if (at === -1) {
+    const hit = firstMatch(plain.toLowerCase(), terms);
+    if (hit === null) {
       continue;
     }
     total++;
@@ -88,19 +112,21 @@ function runSearch(index: [string, string][], term: string): SearchOutcome {
     const { surah, ayah } = parseVerseKey(verseKey);
     bucket.push({
       ayah,
-      snippet: makeSnippet(translation, at, q.length),
+      snippet: makeSnippet(translation, hit.at, hit.length),
       surah,
       verseKey,
     });
   }
 
   const results = [...exact, ...partial].slice(0, MAX_RESULTS);
-  return { capped: total > MAX_RESULTS, results, term };
+  return { also, capped: total > MAX_RESULTS, results, term };
 }
 
 /** Wrap every occurrence of the term in <mark>, case-insensitively. */
 function highlight(snippet: string, term: string): ReactNode[] {
-  const pattern = escapeRegExp(normApostrophes(term)).replaceAll("'", "['’‘]");
+  const pattern = [term, ...alsoSearch(term)]
+    .map((t) => escapeRegExp(normApostrophes(t)).replaceAll("'", "['’‘]"))
+    .join("|");
   const parts = snippet.split(new RegExp(`(${pattern})`, "giu"));
   return parts.map((part, i) =>
     i % 2 === 1 ? (
@@ -225,6 +251,8 @@ export default function Search() {
               {outcome.capped
                 ? `Showing first ${MAX_RESULTS}`
                 : `${outcome.results.length} ${outcome.results.length === 1 ? "verse" : "verses"}`}
+              {outcome.also.length > 0 &&
+                `. Also searching for ${outcome.also.join(" and ")}`}
             </p>
             <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
               {outcome.results.map((r) => (

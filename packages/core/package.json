@@ -27,6 +27,7 @@
     "./tafsirCredit": "./tafsirCredit.ts",
     "./sessionStatus": "./sessionStatus.ts",
     "./qr": "./qr.ts",
+    "./searchAliases": "./searchAliases.ts",
     "./sessionDraft": "./sessionDraft.ts",
     "./readingPrefs": "./readingPrefs.ts",
     "./reflectionPrompts": "./reflectionPrompts.ts",
