@@ -112,10 +112,8 @@ export function KhatmCard() {
           )}
           {state.waiting.length > 0 ? (
             <View style={{ gap: 2, marginTop: space.xs }}>
-              <Text variant="muted">
-                {`Also waiting: juz ${state.waiting.join(", ")}`}
-              </Text>
-              {state.waiting.map((n) => (
+              <Text variant="muted">Also waiting</Text>
+              {state.waiting.slice(0, 3).map((n) => (
                 <JuzActions
                   key={n}
                   n={n}
@@ -123,6 +121,9 @@ export function KhatmCard() {
                   onDone={() => done(n)}
                 />
               ))}
+              {state.waiting.length > 3 ? (
+                <Text variant="muted">{`and ${state.waiting.length - 3} more`}</Text>
+              ) : null}
             </View>
           ) : null}
         </>

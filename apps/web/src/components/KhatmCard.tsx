@@ -9,7 +9,8 @@ import {
   waitingJuz,
 } from "@mindfulverse/core/khatm";
 import type { KhatmPlan } from "@mindfulverse/core/khatm";
-import { useState } from "react";
+import { onSyncStatus } from "@mindfulverse/core/sync/engine";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import "../pages/khatm.css";
@@ -18,6 +19,16 @@ import "../pages/khatm.css";
  *  Shows nothing until a plan is started. */
 export default function KhatmCard() {
   const [plan, setPlan] = useState<KhatmPlan | null>(getKhatm);
+  // A plan started or marked on another device arrives with a sync.
+  useEffect(
+    () =>
+      onSyncStatus((s) => {
+        if (s === "synced") {
+          setPlan(getKhatm());
+        }
+      }),
+    []
+  );
   if (!plan) {
     return null;
   }

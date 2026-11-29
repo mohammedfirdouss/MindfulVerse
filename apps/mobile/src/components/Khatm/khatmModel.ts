@@ -20,7 +20,8 @@ export function addDays(day: string, delta: number): string {
   return `${t.getUTCFullYear()}-${mm}-${dd}`;
 }
 
-/** A start day can't be in the past; it can be up to a year ahead. */
+/** A start day can be up to 29 days back (to catch up on what you read
+ *  elsewhere) and up to a year ahead. */
 export const MAX_DAYS_AHEAD = 365;
 
 export function clampStart(day: string, today: string): string {

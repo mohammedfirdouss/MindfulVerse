@@ -13,6 +13,7 @@ import {
   todayJuz,
 } from "@mindfulverse/core/khatm";
 import type { KhatmPlan } from "@mindfulverse/core/khatm";
+import { onSyncStatus } from "@mindfulverse/core/sync/engine";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -29,6 +30,16 @@ function addDays(day: string, delta: number): string {
 /** The Khatm plan: start one, see all 30 juz, mark any done or not, end it. */
 export default function Khatm() {
   const [plan, setPlan] = useState<KhatmPlan | null>(getKhatm);
+  // A plan started or marked on another device arrives with a sync.
+  useEffect(
+    () =>
+      onSyncStatus((s) => {
+        if (s === "synced") {
+          setPlan(getKhatm());
+        }
+      }),
+    []
+  );
   const [picked, setPicked] = useState<number | null>(null);
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [startDay, setStartDay] = useState(today);
@@ -68,7 +79,10 @@ export default function Khatm() {
               onClick={() =>
                 setPlan(
                   startKhatm(
-                    startDay < addDays(today(), -29) ? today() : startDay
+                    startDay < addDays(today(), -29) ||
+                      startDay > addDays(today(), 365)
+                      ? today()
+                      : startDay
                   )
                 )
               }
@@ -151,7 +165,7 @@ export default function Khatm() {
         {confirmEnd ? (
           <>
             <p className="soft" style={{ margin: 0 }}>
-              End this plan? Your marks will be cleared.
+              End this plan? You can start a new one any time.
             </p>
             <div className="khatm-actions">
               <button

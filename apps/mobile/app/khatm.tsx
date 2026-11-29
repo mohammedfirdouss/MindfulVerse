@@ -46,7 +46,7 @@ function StartForm({ today, onStart }: { today: string; onStart: () => void }) {
           kind="secondary"
           title="Earlier"
           accessibilityLabel="One day earlier"
-          disabled={startDay === today}
+          disabled={startDay <= addDays(today, -(KHATM_DAYS - 1))}
           onPress={() => step(-1)}
         />
         <Text
