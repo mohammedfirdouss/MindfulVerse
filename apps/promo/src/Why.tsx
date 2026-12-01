@@ -417,7 +417,7 @@ function Understand() {
       <Column justify="flex-start" pad="132px 120px 0">
         <Headline size={64}>Understand it first.</Headline>
         <div style={{ height: 18 }} />
-        <Sub size={30}>Why it was revealed, and the surah in brief.</Sub>
+        <Sub size={30}>Its background, and the surah in brief.</Sub>
         <div style={{ height: 50 }} />
         <Device src="understand-why.png" width={360} />
       </Column>
