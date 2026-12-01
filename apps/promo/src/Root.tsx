@@ -18,6 +18,7 @@ import {
   START_CIRCLE_FPS,
   StartACircle,
 } from "./StartACircle";
+import { TEN_DURATION, TEN_FPS, TenMinutes } from "./TenMinutes";
 import { UNDERSTAND_DURATION, UNDERSTAND_FPS, Understand } from "./Understand";
 import { WHATS_NEW_DURATION, WHATS_NEW_FPS, WhatsNew } from "./WhatsNew";
 
@@ -187,6 +188,25 @@ export function Root() {
         component={SitWith}
         durationInFrames={SIT_DURATION}
         fps={SIT_FPS}
+        width={1080}
+        height={1920}
+        defaultProps={{ withNasheed: false }}
+      />
+      {/* Ten minutes: the surah in brief and Just write, on a rushed morning. */}
+      <Composition
+        id="TenMinutes"
+        component={TenMinutes}
+        durationInFrames={TEN_DURATION}
+        fps={TEN_FPS}
+        width={1080}
+        height={1920}
+        defaultProps={{ withNasheed: true }}
+      />
+      <Composition
+        id="TenMinutesSilent"
+        component={TenMinutes}
+        durationInFrames={TEN_DURATION}
+        fps={TEN_FPS}
         width={1080}
         height={1920}
         defaultProps={{ withNasheed: false }}
