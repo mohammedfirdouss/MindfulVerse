@@ -135,6 +135,37 @@ async function shot(page, file) {
   console.log("captured", file);
 }
 
+if (ONLY === "extra") {
+  const ectx = await context({});
+  const ep = await ectx.newPage();
+  await ep.goto(`${WEB}/checkin`);
+  await settle(ep);
+  await ep.getByRole("button", { name: "Grateful", exact: true }).click();
+  await settle(ep, 1200);
+  await ep.evaluate(() => window.scrollTo(0, 0));
+  await ep.waitForTimeout(600);
+  await box(ep, "chipsPicked", ".ci-chips");
+  await shot(ep, "why2-checkin-chips.png");
+  await ep.goto(`${WEB}/tadabbur/12`);
+  await settle(ep);
+  await ep.locator(".in-brief-fold > summary").first().click();
+  await ep.waitForTimeout(500);
+  await ep
+    .locator(".tad-about")
+    .first()
+    .evaluate((e) => {
+      e.scrollIntoView({ block: "start" });
+      window.scrollBy(0, -20);
+    });
+  await ep.waitForTimeout(600);
+  await box(ep, "aboutCard", ".tad-about");
+  await box(ep, "briefCard2", ".in-brief");
+  await shot(ep, "why2-understand.png");
+  await ectx.close();
+  await browser.close();
+  console.log(JSON.stringify(layout));
+  process.exit(0);
+}
 if (ONLY !== "circles") {
   const ctx = await context({});
   const page = await ctx.newPage();

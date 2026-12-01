@@ -24,6 +24,14 @@ import {
 import { WHATS_NEW_DURATION, WHATS_NEW_FPS, WhatsNew } from "./WhatsNew";
 import { WHY_IDS, Why } from "./Why";
 import { WHY2_IDS, WhyDetail } from "./WhyDetail";
+import {
+  POST1_IDS,
+  POST2_IDS,
+  REEL_DURATION,
+  REEL_FPS,
+  WhyReel,
+  WhySplit,
+} from "./WhySplit";
 
 const StoryCard = (p: CardProps) => <Cards {...p} story />;
 const FeedCard = (p: CardProps) => <Cards {...p} story={false} />;
@@ -278,6 +286,44 @@ export function Root() {
           defaultProps={{ slide: id }}
         />
       ))}
+      {POST1_IDS.map((id) => (
+        <Still
+          key={`p1-${id}`}
+          id={`p1-${id}`}
+          component={WhySplit}
+          width={1080}
+          height={1350}
+          defaultProps={{ slide: `p1-${id}` as const }}
+        />
+      ))}
+      {POST2_IDS.map((id) => (
+        <Still
+          key={`p2-${id}`}
+          id={`p2-${id}`}
+          component={WhySplit}
+          width={1080}
+          height={1350}
+          defaultProps={{ slide: `p2-${id}` as const }}
+        />
+      ))}
+      <Composition
+        id="WhyReel"
+        component={WhyReel}
+        durationInFrames={REEL_DURATION}
+        fps={REEL_FPS}
+        width={1080}
+        height={1920}
+        defaultProps={{ withNasheed: true }}
+      />
+      <Composition
+        id="WhyReelSilent"
+        component={WhyReel}
+        durationInFrames={REEL_DURATION}
+        fps={REEL_FPS}
+        width={1080}
+        height={1920}
+        defaultProps={{ withNasheed: false }}
+      />
       {WHY2_IDS.map((id) => (
         <Still
           key={`why2-${id}`}
