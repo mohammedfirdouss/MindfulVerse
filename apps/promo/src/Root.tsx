@@ -2,6 +2,7 @@ import { Composition, Still } from "remotion";
 
 import { CARD_IDS, Cards } from "./Cards";
 import type { CardProps } from "./Cards";
+import { Curated, CURATED_POST1, CURATED_POST2 } from "./Curated";
 import { DAY_DURATION, DAY_FPS, DayInTheLife } from "./DayInTheLife";
 import { DEEPER_DURATION, DEEPER_FPS, DeeperLook } from "./DeeperLook";
 import { EXPLAINER_DURATION, EXPLAINER_FPS, Explainer } from "./Explainer";
@@ -321,6 +322,40 @@ export function Root() {
           defaultProps={{ slide: `p2-${id}` as const }}
         />
       ))}
+      {CURATED_POST1.map((id) => (
+        <Still
+          key={`c1-${id}`}
+          id={`c1-${id}`}
+          component={Curated}
+          width={1080}
+          height={1350}
+          defaultProps={{ slide: `c1-${id}` as const }}
+        />
+      ))}
+      {CURATED_POST2.map((id) => (
+        <Still
+          key={`c2-${id}`}
+          id={`c2-${id}`}
+          component={Curated}
+          width={1080}
+          height={1350}
+          defaultProps={{ slide: `c2-${id}` as const }}
+        />
+      ))}
+      <Still
+        id="c-thanks-feed"
+        component={Curated}
+        width={1080}
+        height={1350}
+        defaultProps={{ slide: "c-thanks-feed" as const }}
+      />
+      <Still
+        id="c-thanks-story"
+        component={Curated}
+        width={1080}
+        height={1920}
+        defaultProps={{ slide: "c-thanks-story" as const }}
+      />
       <Composition
         id="WhyReel"
         component={WhyReel}
