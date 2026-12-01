@@ -270,6 +270,10 @@ const cpage = await cctx.newPage();
 cpage.on("pageerror", (e) => console.warn("  page error:", e.message));
 await cpage.goto(`${WEB}/circles`);
 await settle(cpage, 2500);
+// Open "Questions for when you meet" so the circle's real questions show.
+await cpage.locator("details.circle-discuss > summary").first().click();
+await cpage.waitForTimeout(700);
+await box(cpage, "circleDiscuss", "details.circle-discuss");
 await box(cpage, "circleCard", "section, article", "Family Friday circle");
 await shot(cpage, "why2-circles.png");
 console.log(

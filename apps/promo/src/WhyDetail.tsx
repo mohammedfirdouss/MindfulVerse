@@ -313,7 +313,7 @@ const SLIDES: Record<Why2Id, () => ReactNode> = {
       title="Read together."
       body="Start a circle with family or friends: one surah, a portion a week, your reflections kept private."
       src="why2-circles.png"
-      region={[66, 392, 1038, 700]}
+      region={[66, 392, 1038, 1150]}
       width={760}
     />
   ),
