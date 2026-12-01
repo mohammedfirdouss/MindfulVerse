@@ -79,7 +79,7 @@ await page.waitForLoadState("networkidle").catch(() => {});
 await page.evaluate(() => document.fonts.ready);
 await page.waitForTimeout(2000);
 const text = await page.evaluate(() => document.body.textContent);
-const found = /did you|a week/i.test(text);
+const found = /did you|a week/iu.test(text);
 console.log("follow-up visible:", found);
 const card = page
   .locator("section, div")
@@ -91,5 +91,5 @@ if (await card.count()) {
   await page.waitForTimeout(600);
 }
 await page.screenshot({ path: join(OUT, "followup-home.png") });
-console.log(text.slice(0, 600).replaceAll(/\n+/g, " | "));
+console.log(text.slice(0, 600).replaceAll(/\n+/gu, " | "));
 await browser.close();
