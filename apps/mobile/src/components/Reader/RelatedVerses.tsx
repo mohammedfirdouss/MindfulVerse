@@ -7,6 +7,8 @@ import {
   relatedTopicLabel,
   relatedTopics,
   verseReference,
+  RELATED_SHOWN,
+  showAllLabel,
 } from "@mindfulverse/core/relatedVerses";
 import type { RelatedTopic } from "@mindfulverse/core/relatedVerses";
 import type { Ayah } from "@mindfulverse/core/types";
@@ -34,11 +36,13 @@ function TopicRow({
 }) {
   const { colors } = useTheme();
   const [verses, setVerses] = useState<Verses>({ kind: "closed" });
+  const [all, setAll] = useState(false);
   const open = verses.kind !== "closed";
 
   async function toggle() {
     if (open) {
       setVerses({ kind: "closed" });
+      setAll(false);
       return;
     }
     setVerses({ kind: "loading" });
@@ -79,27 +83,37 @@ function TopicRow({
         <Text variant="muted">Couldn’t open these verses. Try again.</Text>
       ) : null}
       {verses.kind === "ready"
-        ? verses.ayahs.map((a) => (
-            <View
-              key={a.verseKey}
-              style={{
-                borderLeftColor: colors.indigoWash,
-                borderLeftWidth: 2,
-                gap: 6,
-                marginBottom: space.sm,
-                paddingLeft: space.md,
-                paddingVertical: space.sm,
-              }}
-            >
-              <Text variant="translation">{a.translation}</Text>
-              <ActionLink
-                title={verseReference(a.verseKey, names)}
-                accessibilityLabel={`Open ${verseReference(a.verseKey, names)}`}
-                onPress={() => onOpenVerse(a)}
-              />
-            </View>
-          ))
+        ? (all ? verses.ayahs : verses.ayahs.slice(0, RELATED_SHOWN)).map(
+            (a) => (
+              <View
+                key={a.verseKey}
+                style={{
+                  borderLeftColor: colors.indigoWash,
+                  borderLeftWidth: 2,
+                  gap: 6,
+                  marginBottom: space.sm,
+                  paddingLeft: space.md,
+                  paddingVertical: space.sm,
+                }}
+              >
+                <Text variant="translation">{a.translation}</Text>
+                <ActionLink
+                  title={verseReference(a.verseKey, names)}
+                  accessibilityLabel={`Open ${verseReference(a.verseKey, names)}`}
+                  onPress={() => onOpenVerse(a)}
+                />
+              </View>
+            )
+          )
         : null}
+      {verses.kind === "ready" &&
+      !all &&
+      verses.ayahs.length > RELATED_SHOWN ? (
+        <ActionLink
+          title={showAllLabel(verses.ayahs.length)}
+          onPress={() => setAll(true)}
+        />
+      ) : null}
     </View>
   );
 }

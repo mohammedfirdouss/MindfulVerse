@@ -4,8 +4,10 @@ import {
   loadVerseTopics,
 } from "@mindfulverse/core/data";
 import {
+  RELATED_SHOWN,
   relatedTopicLabel,
   relatedTopics,
+  showAllLabel,
   verseReference,
 } from "@mindfulverse/core/relatedVerses";
 import type { RelatedTopic } from "@mindfulverse/core/relatedVerses";
@@ -29,12 +31,14 @@ function TopicRow({
   onNavigate: () => void;
 }) {
   const [verses, setVerses] = useState<Verses>({ kind: "closed" });
+  const [all, setAll] = useState(false);
   const listId = useId();
   const open = verses.kind !== "closed";
 
   async function toggle() {
     if (open) {
       setVerses({ kind: "closed" });
+      setAll(false);
       return;
     }
     setVerses({ kind: "loading" });
@@ -67,21 +71,34 @@ function TopicRow({
         )}
         {verses.kind === "ready" && (
           <ul className="related-verses">
-            {verses.ayahs.map((a) => (
-              <li key={a.verseKey}>
-                <p className="translation">{a.translation}</p>
-                <Link
-                  className="commentary-open"
-                  to={`/read/${a.surah}?v=${a.ayah}`}
-                  replace
-                  onClick={onNavigate}
-                >
-                  {verseReference(a.verseKey, names)}
-                </Link>
-              </li>
-            ))}
+            {(all ? verses.ayahs : verses.ayahs.slice(0, RELATED_SHOWN)).map(
+              (a) => (
+                <li key={a.verseKey}>
+                  <p className="translation">{a.translation}</p>
+                  <Link
+                    className="commentary-open"
+                    to={`/read/${a.surah}?v=${a.ayah}`}
+                    replace
+                    onClick={onNavigate}
+                  >
+                    {verseReference(a.verseKey, names)}
+                  </Link>
+                </li>
+              )
+            )}
           </ul>
         )}
+        {verses.kind === "ready" &&
+          !all &&
+          verses.ayahs.length > RELATED_SHOWN && (
+            <button
+              type="button"
+              className="commentary-open"
+              onClick={() => setAll(true)}
+            >
+              {showAllLabel(verses.ayahs.length)}
+            </button>
+          )}
       </div>
     </li>
   );

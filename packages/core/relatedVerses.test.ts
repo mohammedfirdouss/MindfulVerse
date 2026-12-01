@@ -50,3 +50,11 @@ describe("labels", () => {
     expect(verseReference("7:94", null)).toBe("7:94");
   });
 });
+
+describe("long topics", () => {
+  it("shows fifteen first and labels the rest", async () => {
+    const { RELATED_SHOWN, showAllLabel } = await import("./relatedVerses");
+    expect(RELATED_SHOWN).toBe(15);
+    expect(showAllLabel(42)).toBe("Show all 42 verses");
+  });
+});

@@ -10,7 +10,7 @@ const __dirname = import.meta.dirname;
 const ROOT = path.resolve(__dirname, "..");
 const QUL = path.join(ROOT, "QUL copy");
 const OUT = path.join(ROOT, "apps", "web", "public", "data");
-const TOPIC_MAX_VERSES = 15;
+const TOPIC_MAX_VERSES = 50;
 
 // Word by word: the verses where one meaning covers two Arabic words, or one
 // Arabic word carries two meanings. Keyed by verse, then by the position of

@@ -10,6 +10,14 @@ export interface RelatedTopic {
 
 export const MAX_RELATED_TOPICS = 2;
 
+/** A topic's verses show this many at first; the rest open with "Show all". */
+export const RELATED_SHOWN = 15;
+
+/** "Show all 42 verses". */
+export function showAllLabel(count: number): string {
+  return `Show all ${count} verses`;
+}
+
 /** The verse's topics, narrowest first, each without the verse itself. */
 export function relatedTopics(
   topics: VerseTopic[],
