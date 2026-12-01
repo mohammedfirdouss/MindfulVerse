@@ -65,13 +65,13 @@ function S3Mentioned({ t }: SceneProps) {
   return (
     <AbsoluteFill style={{ background: C.cotton }}>
       <Caption t={t} from={0} to={999}>
-        The Qur’an speaks of it 43 more times.
+        43 more verses under the same topic.
       </Caption>
       <StagePhone t={t} dim={prog(t, OPEN_AT + 18, OPEN_AT + 32) * 0.25}>
         <Swap a="rain-verse" b="rain-sheet" t={t} at={OPEN_AT} />
       </StagePhone>
       <Zoom
-        crop={fullWidth(topic.y - 64, 120)}
+        crop={fullWidth(topic.y - 74, 130)}
         x={ZOOM_X}
         y={1020}
         t={t}
