@@ -23,6 +23,7 @@ import {
 } from "./StartACircle";
 import { WHATS_NEW_DURATION, WHATS_NEW_FPS, WhatsNew } from "./WhatsNew";
 import { WHY_IDS, Why } from "./Why";
+import { WHY2_IDS, WhyDetail } from "./WhyDetail";
 
 const StoryCard = (p: CardProps) => <Cards {...p} story />;
 const FeedCard = (p: CardProps) => <Cards {...p} story={false} />;
@@ -272,6 +273,16 @@ export function Root() {
           key={`why-${id}`}
           id={`why-${id}`}
           component={Why}
+          width={1080}
+          height={1350}
+          defaultProps={{ slide: id }}
+        />
+      ))}
+      {WHY2_IDS.map((id) => (
+        <Still
+          key={`why2-${id}`}
+          id={`why2-${id}`}
+          component={WhyDetail}
           width={1080}
           height={1350}
           defaultProps={{ slide: id }}

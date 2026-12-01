@@ -27,16 +27,16 @@ export interface WhyProps {
 
 const INSET = 48;
 const GLOW = "#2c3a86";
-const SOFT = "rgba(244, 245, 248, 0.8)";
-const FAINT = "rgba(244, 245, 248, 0.56)";
-const GHOST = "rgba(244, 245, 248, 0.38)";
+export const SOFT = "rgba(244, 245, 248, 0.8)";
+export const FAINT = "rgba(244, 245, 248, 0.56)";
+export const GHOST = "rgba(244, 245, 248, 0.38)";
 const SHADOW =
   "0 40px 90px rgba(6, 9, 30, 0.55), 0 8px 24px rgba(6, 9, 30, 0.35)";
 /** Captures are 390x844 CSS px at 3x (1170x2532). */
 const CAP_W = 1170;
 const CAP_H = 2532;
 
-function Ground({ glowAt = "50% 44%" }: { glowAt?: string }) {
+export function Ground({ glowAt = "50% 44%" }: { glowAt?: string }) {
   const corner = (x: "left" | "right", y: "top" | "bottom") => (
     <div
       style={{
@@ -82,7 +82,7 @@ function Ground({ glowAt = "50% 44%" }: { glowAt?: string }) {
   );
 }
 
-function MarkSvg({
+export function MarkSvg({
   width,
   color = C.cotton,
 }: {
@@ -101,7 +101,7 @@ function MarkSvg({
   );
 }
 
-function Signature() {
+export function Signature() {
   return (
     <div
       style={{
@@ -132,7 +132,7 @@ function Signature() {
   );
 }
 
-function DyeRule({ align = "center" }: { align?: "center" | "start" }) {
+export function DyeRule({ align = "center" }: { align?: "center" | "start" }) {
   const line = { background: GHOST, height: 1.5, width: 64 };
   return (
     <div
@@ -157,7 +157,7 @@ function DyeRule({ align = "center" }: { align?: "center" | "start" }) {
   );
 }
 
-function Headline({
+export function Headline({
   children,
   size = 76,
   align = "center",
@@ -185,7 +185,7 @@ function Headline({
   );
 }
 
-function Sub({
+export function Sub({
   children,
   size = 34,
   align = "center",
@@ -212,7 +212,7 @@ function Sub({
 }
 
 /** A real capture in a slim rounded device frame with a soft shadow. */
-function Device({ src, width }: { src: string; width: number }) {
+export function Device({ src, width }: { src: string; width: number }) {
   const bezel = Math.round(width * 0.035);
   const screenW = width - bezel * 2;
   const screenH = Math.round(screenW * (CAP_H / CAP_W));
@@ -240,20 +240,24 @@ function Device({ src, width }: { src: string; width: number }) {
 }
 
 /** A region of a capture, lifted out as a card: [x, y, w, h] in capture px. */
-function Lifted({
+export function Lifted({
   src,
   region,
   width,
+  fade = false,
 }: {
   src: string;
   region: [number, number, number, number];
   width: number;
+  /** Fade the bottom edge where the screen's content carries on. */
+  fade?: boolean;
 }) {
   const [x, y, w, h] = region;
   const scale = width / w;
   return (
     <div
       style={{
+        background: "#f4f5f8",
         borderRadius: 28,
         boxShadow: SHADOW,
         height: h * scale,
@@ -262,21 +266,36 @@ function Lifted({
         width,
       }}
     >
-      <Img
-        src={staticFile(`screens/three/${src}`)}
+      <div
         style={{
-          height: CAP_H * scale,
-          left: -x * scale,
+          inset: 0,
           position: "absolute",
-          top: -y * scale,
-          width: CAP_W * scale,
+          ...(fade
+            ? {
+                WebkitMaskImage:
+                  "linear-gradient(to bottom, #000 78%, transparent 100%)",
+                maskImage:
+                  "linear-gradient(to bottom, #000 78%, transparent 100%)",
+              }
+            : {}),
         }}
-      />
+      >
+        <Img
+          src={staticFile(`screens/three/${src}`)}
+          style={{
+            height: CAP_H * scale,
+            left: -x * scale,
+            position: "absolute",
+            top: -y * scale,
+            width: CAP_W * scale,
+          }}
+        />
+      </div>
     </div>
   );
 }
 
-const Column = ({
+export const Column = ({
   children,
   justify = "center",
   pad = "150px 140px 230px",
@@ -301,7 +320,13 @@ const Column = ({
   </AbsoluteFill>
 );
 
-function FaintDiamond({ size, top = "45%" }: { size: number; top?: string }) {
+export function FaintDiamond({
+  size,
+  top = "45%",
+}: {
+  size: number;
+  top?: string;
+}) {
   return (
     <>
       <div
