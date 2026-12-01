@@ -14,6 +14,7 @@ import {
 import { PASSAGES_DURATION, PASSAGES_FPS, Passages } from "./Passages";
 import { ReadTogether, TOGETHER_DURATION, TOGETHER_FPS } from "./ReadTogether";
 import { SIT_DURATION, SIT_FPS, SitWith } from "./SitWith";
+import { SLIDE_IDS, Slides } from "./Slides";
 import { STAND_DURATION, STAND_FPS, StandLoop } from "./StandLoop";
 import {
   START_CIRCLE_DURATION,
@@ -21,6 +22,7 @@ import {
   StartACircle,
 } from "./StartACircle";
 import { WHATS_NEW_DURATION, WHATS_NEW_FPS, WhatsNew } from "./WhatsNew";
+import { WHY_IDS, Why } from "./Why";
 
 const StoryCard = (p: CardProps) => <Cards {...p} story />;
 const FeedCard = (p: CardProps) => <Cards {...p} story={false} />;
@@ -253,6 +255,26 @@ export function Root() {
           width={1080}
           height={1350}
           defaultProps={{ card: id }}
+        />
+      ))}
+      {SLIDE_IDS.map((id) => (
+        <Still
+          key={`slide-${id}`}
+          id={`slide-${id}`}
+          component={Slides}
+          width={1080}
+          height={1350}
+          defaultProps={{ slide: id }}
+        />
+      ))}
+      {WHY_IDS.map((id) => (
+        <Still
+          key={`why-${id}`}
+          id={`why-${id}`}
+          component={Why}
+          width={1080}
+          height={1350}
+          defaultProps={{ slide: id }}
         />
       ))}
     </>
