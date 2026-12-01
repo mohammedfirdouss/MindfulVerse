@@ -1,0 +1,41 @@
+{
+  "rainVerse": {
+    "h": 141,
+    "w": 346,
+    "x": 22,
+    "y": 512
+  },
+  "rainLabel": "Rain, in 43 other verses",
+  "rainTopic": {
+    "h": 44,
+    "w": 346,
+    "x": 22,
+    "y": 659
+  },
+  "rainOpen": {
+    "h": 44,
+    "w": 346,
+    "x": 22,
+    "y": 160
+  },
+  "rainShowAll": {
+    "h": 19,
+    "w": 122,
+    "x": 22,
+    "y": 681
+  },
+  "rainShowAllLabel": "Show all 43 verses",
+  "rainLink": {
+    "h": 25,
+    "w": 112,
+    "x": 38,
+    "y": 420
+  },
+  "rainLinkLabel": "Al-Baqarah 2:22",
+  "rainLanded": {
+    "h": 141,
+    "w": 346,
+    "x": 22,
+    "y": 378
+  }
+}

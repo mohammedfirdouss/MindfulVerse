@@ -437,11 +437,16 @@ export function EndCard({
   credit,
   headline,
   lines,
+  headlineSize = 104,
+  linesTop = 990,
 }: {
   t: number;
   credit: boolean;
   headline: string;
   lines: { text: string; link?: boolean; size?: number }[];
+  /** A smaller headline for a longer line, with the lines moved down to fit. */
+  headlineSize?: number;
+  linesTop?: number;
 }) {
   return (
     <AbsoluteFill style={{ background: C.cotton }}>
@@ -463,15 +468,16 @@ export function EndCard({
           ...rise(t, 16, 16),
           color: C.indigoDeep,
           fontFamily: F.ui,
-          fontSize: 104,
+          fontSize: headlineSize,
           fontWeight: 600,
           letterSpacing: "-0.03em",
+          lineHeight: 1.08,
           top: 800,
         }}
       >
         {headline}
       </div>
-      <div style={{ ...centred, display: "grid", gap: 30, top: 990 }}>
+      <div style={{ ...centred, display: "grid", gap: 30, top: linesTop }}>
         {lines.map((line, i) => (
           <div
             key={line.text}

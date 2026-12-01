@@ -3,6 +3,11 @@ import { Composition } from "remotion";
 import { DAY_DURATION, DAY_FPS, DayInTheLife } from "./DayInTheLife";
 import { DEEPER_DURATION, DEEPER_FPS, DeeperLook } from "./DeeperLook";
 import { EXPLAINER_DURATION, EXPLAINER_FPS, Explainer } from "./Explainer";
+import {
+  FORTY_THREE_DURATION,
+  FORTY_THREE_FPS,
+  FortyThree,
+} from "./FortyThree";
 import { DURATION, FPS, HeartPromo } from "./HeartPromo";
 import {
   ONE_SURAH_DURATION,
@@ -186,6 +191,25 @@ export function Root() {
         component={SitWith}
         durationInFrames={SIT_DURATION}
         fps={SIT_FPS}
+        width={1080}
+        height={1920}
+        defaultProps={{ withNasheed: false }}
+      />
+      {/* Forty-three more: "Mentioned elsewhere" following rain through the Qur'an. */}
+      <Composition
+        id="FortyThree"
+        component={FortyThree}
+        durationInFrames={FORTY_THREE_DURATION}
+        fps={FORTY_THREE_FPS}
+        width={1080}
+        height={1920}
+        defaultProps={{ withNasheed: true }}
+      />
+      <Composition
+        id="FortyThreeSilent"
+        component={FortyThree}
+        durationInFrames={FORTY_THREE_DURATION}
+        fps={FORTY_THREE_FPS}
         width={1080}
         height={1920}
         defaultProps={{ withNasheed: false }}
