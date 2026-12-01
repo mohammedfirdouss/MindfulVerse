@@ -21,6 +21,7 @@ import {
   START_CIRCLE_FPS,
   StartACircle,
 } from "./StartACircle";
+import { ThankYou } from "./ThankYou";
 import { WHATS_NEW_DURATION, WHATS_NEW_FPS, WhatsNew } from "./WhatsNew";
 import { WHY_IDS, Why } from "./Why";
 import { WHY2_IDS, WhyDetail } from "./WhyDetail";
@@ -286,6 +287,20 @@ export function Root() {
           defaultProps={{ slide: id }}
         />
       ))}
+      <Still
+        id="thank-you-feed"
+        component={ThankYou}
+        width={1080}
+        height={1350}
+        defaultProps={{ story: false }}
+      />
+      <Still
+        id="thank-you-story"
+        component={ThankYou}
+        width={1080}
+        height={1920}
+        defaultProps={{ story: true }}
+      />
       {POST1_IDS.map((id) => (
         <Still
           key={`p1-${id}`}
