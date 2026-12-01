@@ -229,22 +229,6 @@ function CloseBlock({ big = false }: { big?: boolean }) {
   return (
     <>
       <Headline size={big ? 84 : 74}>Free. No ads. No AI writing.</Headline>
-      <div style={{ height: 30 }} />
-      <Sub size={big ? 38 : 34}>Every source credited:</Sub>
-      <div style={{ height: 8 }} />
-      <p
-        style={{
-          color: C.cotton,
-          fontFamily: F.text,
-          fontSize: big ? 40 : 36,
-          lineHeight: 1.45,
-          margin: 0,
-          textAlign: "center",
-          textWrap: "balance",
-        }}
-      >
-        Clear Quran, Ibn Kathir, Maududi, Al-Mukhtasar, QUL
-      </p>
       <div style={{ height: 70 }} />
       <DyeRule />
       <div style={{ height: 70 }} />
@@ -272,6 +256,24 @@ function CloseBlock({ big = false }: { big?: boolean }) {
       >
         mindfulverse.app
       </span>
+      <div style={{ height: big ? 90 : 70 }} />
+      <p
+        style={{
+          color: FAINT,
+          fontFamily: F.text,
+          fontSize: big ? 24 : 21,
+          lineHeight: 1.5,
+          margin: 0,
+          maxWidth: 760,
+          opacity: 0.85,
+          textAlign: "center",
+          textWrap: "balance",
+        }}
+      >
+        Sources: The Clear Quran by Talal Itani, Ibn Kathir,{" "}
+        <span style={{ whiteSpace: "nowrap" }}>Tafhim al-Qur&apos;an</span> by
+        Maududi, Al-Mukhtasar, the Quranic Universal Library.
+      </p>
     </>
   );
 }
