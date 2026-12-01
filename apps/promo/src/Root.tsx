@@ -1,5 +1,7 @@
-import { Composition } from "remotion";
+import { Composition, Still } from "remotion";
 
+import { CARD_IDS, Cards } from "./Cards";
+import type { CardProps } from "./Cards";
 import { DAY_DURATION, DAY_FPS, DayInTheLife } from "./DayInTheLife";
 import { DEEPER_DURATION, DEEPER_FPS, DeeperLook } from "./DeeperLook";
 import { EXPLAINER_DURATION, EXPLAINER_FPS, Explainer } from "./Explainer";
@@ -19,6 +21,9 @@ import {
   StartACircle,
 } from "./StartACircle";
 import { WHATS_NEW_DURATION, WHATS_NEW_FPS, WhatsNew } from "./WhatsNew";
+
+const StoryCard = (p: CardProps) => <Cards {...p} story />;
+const FeedCard = (p: CardProps) => <Cards {...p} story={false} />;
 
 export function Root() {
   return (
@@ -230,6 +235,26 @@ export function Root() {
         height={1920}
         defaultProps={{ withNasheed: false }}
       />
+      {CARD_IDS.map((id) => (
+        <Still
+          key={`${id}-story`}
+          id={`card-${id}-story`}
+          component={StoryCard}
+          width={1080}
+          height={1920}
+          defaultProps={{ card: id }}
+        />
+      ))}
+      {CARD_IDS.map((id) => (
+        <Still
+          key={`${id}-feed`}
+          id={`card-${id}-feed`}
+          component={FeedCard}
+          width={1080}
+          height={1350}
+          defaultProps={{ card: id }}
+        />
+      ))}
     </>
   );
 }

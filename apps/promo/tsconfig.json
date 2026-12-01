@@ -10,5 +10,10 @@
     "resolveJsonModule": true,
     "lib": ["ES2022", "DOM"]
   },
-  "include": ["src", "../../packages/core/brand.ts"]
+  "include": [
+    "src",
+    "../../packages/core/brand.ts",
+    "../../packages/core/surahIntro.ts",
+    "../../packages/core/surahNames.ts"
+  ]
 }
