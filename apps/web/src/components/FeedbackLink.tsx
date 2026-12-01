@@ -1,7 +1,7 @@
 // One-tap feedback straight to the founder's inbox — the v0 experiment
 // runs on honest reactions, so giving one must never require remembering
 // which address to find.
-const EMAIL = "mohammedfirdous682@gmail.com";
+const EMAIL = "mindfulverse.app@gmail.com";
 const GREETING = "Salaam alaykum warahmatullah wabarakatuh!\n\n";
 
 export default function FeedbackLink({

@@ -131,7 +131,7 @@ export function deletedCircleCodes(deleted: unknown): string[] {
     .filter((code): code is string => typeof code === "string");
 }
 
-const FEEDBACK_EMAIL = "mohammedfirdous682@gmail.com";
+const FEEDBACK_EMAIL = "mindfulverse.app@gmail.com";
 const FEEDBACK_GREETING = "Salaam alaykum warahmatullah wabarakatuh!\n\n";
 
 /** Same mailto as web's FeedbackLink. */

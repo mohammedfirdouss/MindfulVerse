@@ -124,7 +124,7 @@ describe(feedbackMailto, () => {
     const href = feedbackMailto("About my MindfulVerse account");
     expect(
       href.startsWith(
-        "mailto:mohammedfirdous682@gmail.com?subject=About%20my%20MindfulVerse%20account&body="
+        "mailto:mindfulverse.app@gmail.com?subject=About%20my%20MindfulVerse%20account&body="
       )
     ).toBeTruthy();
     expect(decodeURIComponent(href.split("body=")[1])).toBe(
