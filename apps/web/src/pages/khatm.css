@@ -1,0 +1,166 @@
+/* The Khatm plan: the Home card and the plan page. */
+.khatm-card {
+  display: grid;
+  gap: 10px;
+}
+.khatm-card-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.khatm-card-title {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.khatm-open {
+  font-weight: 500;
+}
+.khatm-line {
+  margin: 0;
+  font-weight: 500;
+}
+.khatm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.khatm-actions.is-compact {
+  gap: 4px;
+}
+.khatm-read {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 500;
+  color: var(--indigo);
+  cursor: pointer;
+}
+.khatm-done-note {
+  font-size: 0.9rem;
+}
+.khatm-waiting {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+.khatm-waiting-head {
+  margin: 0 0 2px;
+  font-size: 0.9rem;
+}
+.khatm-waiting ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.khatm-waiting li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.khatm-more {
+  margin: 2px 0 0;
+  font-size: 0.85rem;
+}
+.khatm-date {
+  min-height: 44px;
+  max-width: 220px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+/* Thirty juz as small adire diamonds, six to a row on a phone. */
+.khatm-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  /* Five to a row on a phone, six on a wide screen: the 30 juz always end on
+     a full row, with room around each diamond. */
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  max-width: 680px;
+  gap: 22px 8px;
+  padding: 10px 0;
+  justify-items: center;
+}
+.khatm-cell {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--indigo);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--indigo);
+  font: inherit;
+  font-weight: 600;
+  transform: rotate(45deg);
+  cursor: pointer;
+}
+.khatm-num {
+  transform: rotate(-45deg);
+  line-height: 1;
+}
+.khatm-cell.is-done {
+  background: var(--indigo);
+  color: var(--cotton);
+}
+.khatm-cell.is-today {
+  outline: 2px solid var(--indigo);
+  outline-offset: 4px;
+}
+.khatm-cell:focus-visible {
+  outline: 3px solid var(--indigo-deep);
+  outline-offset: 4px;
+}
+.khatm-cell[aria-expanded="true"] {
+  box-shadow: 0 0 0 4px var(--indigo-wash);
+}
+.khatm-end {
+  display: grid;
+  gap: 8px;
+}
+
+@media (min-width: 720px) {
+  .khatm-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+.khatm-start-label {
+  font-weight: 600;
+}
+.khatm-start-note {
+  margin: 0;
+  font-size: 0.95rem;
+}
+.khatm-opening {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+.khatm-opening-ar {
+  font-size: 1.35rem;
+  line-height: 1.8;
+}
+@media (min-width: 720px) {
+  .khatm-grid {
+    max-width: 520px;
+  }
+}
+/* Label, date, note and button stacked, each its own width. */
+.khatm-start {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}

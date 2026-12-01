@@ -1,3 +1,5 @@
+import type { KhatmPlan } from "./khatm";
+
 // ============================================================================
 // DATA CONTRACT — the single source of truth for all bundled data shapes.
 // The data-pipeline and content agents PRODUCE these; the UI agents CONSUME them.
@@ -125,6 +127,8 @@ export interface LocalProgress {
   sessionProgress: Record<string, { step: number; completedAt?: number }>;
   surahTadabbur: Record<string, { ayah: number; updatedAt: number }>;
   lastRead: { surah: number; ayah: number; at: number } | null;
+  /** The Khatm plan, ended ones included so the end syncs. */
+  khatm: KhatmPlan | null;
 }
 
 /** One juz or hizb: an inclusive verse-key range. */

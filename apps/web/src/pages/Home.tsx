@@ -37,6 +37,7 @@ import {
 } from "../components/Adire";
 import CircleCount from "../components/CircleCount";
 import FollowUpCard from "../components/FollowUpCard";
+import KhatmCard from "../components/KhatmCard";
 import WeekRhythm from "../components/WeekRhythm";
 import { usePrefersReducedMotion } from "../lib/usePrefersReducedMotion";
 import {
@@ -395,6 +396,8 @@ export default function Home() {
       )}
 
       <FollowUpCard surahNames={surahNames} />
+
+      <KhatmCard />
 
       <WeekRhythm />
 

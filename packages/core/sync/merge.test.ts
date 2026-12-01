@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 
+import { setDone, startPlan } from "../khatm";
 import type { JournalEntry, LocalProgress } from "../types";
 import {
   adoptEntries,
@@ -113,8 +114,48 @@ describe(adoptEntries, () => {
   });
 });
 
+describe("mergeProgress and the Khatm plan", () => {
+  const empty: LocalProgress = {
+    khatm: null,
+    lastRead: null,
+    sessionProgress: {},
+    surahTadabbur: {},
+    visits: [],
+  };
+
+  it("keeps a plan only one side has, and merges marks when both do", () => {
+    const plan = startPlan("2027-02-08", 1);
+    expect(mergeProgress({ ...empty, khatm: plan }, empty).khatm).toStrictEqual(
+      plan
+    );
+    expect(mergeProgress(empty, { ...empty, khatm: plan }).khatm).toStrictEqual(
+      plan
+    );
+    const phone = setDone(plan, 1, true, 5);
+    const web = setDone(plan, 2, true, 6);
+    const merged = mergeProgress(
+      { ...empty, khatm: phone },
+      { ...empty, khatm: web }
+    );
+    expect(Object.keys(merged.khatm?.juz ?? {}).sort()).toStrictEqual([
+      "1",
+      "2",
+    ]);
+  });
+
+  it("treats a remote row from before Khatm as having no plan", () => {
+    const plan = startPlan("2027-02-08", 1);
+    const old = { ...empty } as Partial<LocalProgress>;
+    delete old.khatm;
+    expect(
+      mergeProgress({ ...empty, khatm: plan }, old as LocalProgress).khatm
+    ).toStrictEqual(plan);
+  });
+});
+
 describe(mergeProgress, () => {
   const base: LocalProgress = {
+    khatm: null,
     lastRead: { at: 100, ayah: 5, surah: 2 },
     sessionProgress: { s1: { step: 2 } },
     surahTadabbur: { "2": { ayah: 10, updatedAt: 100 } },

@@ -1,6 +1,7 @@
 // Pure merge logic for local-first sync. Every merge is commutative and
 // idempotent: journal = union by id with soft-delete tombstones winning;
 // progress = per-key max / earliest-completion / latest-read / set-union.
+import { mergeKhatm } from "../khatm";
 import type { JournalEntry, JournalTombstone, LocalProgress } from "../types";
 
 export interface RemoteJournalRow {
@@ -222,5 +223,11 @@ export function mergeProgress(
         : remote.lastRead
       : local.lastRead
     : remote.lastRead;
-  return { lastRead, sessionProgress, surahTadabbur, visits };
+  return {
+    khatm: mergeKhatm(local.khatm ?? null, remote.khatm ?? null),
+    lastRead,
+    sessionProgress,
+    surahTadabbur,
+    visits,
+  };
 }

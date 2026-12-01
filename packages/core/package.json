@@ -22,6 +22,7 @@
     "./installId": "./installId.ts",
     "./journal": "./journal.ts",
     "./journalGroups": "./journalGroups.ts",
+    "./khatm": "./khatm.ts",
     "./progress": "./progress.ts",
     "./streakLine": "./streakLine.ts",
     "./tafsirCredit": "./tafsirCredit.ts",

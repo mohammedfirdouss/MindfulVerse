@@ -5,6 +5,7 @@ import {
 } from "../followUps";
 import { randomId } from "../installId";
 import { getEntries, getTombstones, replaceAll } from "../journal";
+import { parseKhatm } from "../khatm";
 import {
   getLocalProgress,
   replaceLocalProgress,
@@ -307,7 +308,7 @@ export async function syncNow(): Promise<void> {
     // --- progress ---
     const { data: remoteProgress, error: progErr } = await insforge.database
       .from("progress")
-      .select("visits, session_progress, surah_tadabbur, last_read")
+      .select("visits, session_progress, surah_tadabbur, last_read, khatm")
       .eq("user_id", userId)
       .maybeSingle();
     if (progErr) {
@@ -316,6 +317,7 @@ export async function syncNow(): Promise<void> {
     }
     const remoteLp: LocalProgress | null = remoteProgress
       ? {
+          khatm: parseKhatm(remoteProgress.khatm),
           lastRead: remoteProgress.last_read ?? null,
           sessionProgress: remoteProgress.session_progress ?? {},
           surahTadabbur: remoteProgress.surah_tadabbur ?? {},
@@ -325,6 +327,7 @@ export async function syncNow(): Promise<void> {
     const mergedProgress = mergeProgress(getLocalProgress(), remoteLp);
     replaceLocalProgress(mergedProgress);
     const row = {
+      khatm: mergedProgress.khatm,
       last_read: mergedProgress.lastRead,
       session_progress: mergedProgress.sessionProgress,
       surah_tadabbur: mergedProgress.surahTadabbur,

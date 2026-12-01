@@ -1,4 +1,5 @@
 import { loadDivisions, loadSurahs } from "@mindfulverse/core/data";
+import { getKhatm } from "@mindfulverse/core/khatm";
 import { getLastRead } from "@mindfulverse/core/progress";
 import {
   arabicSurahName,
@@ -85,6 +86,9 @@ export default function Reader() {
         <p className="reader-links">
           <Link to="/search">Search the translation</Link>
           <Link to="/topics">Find verses by topic</Link>
+          <Link to="/khatm">
+            {getKhatm() ? "Your Khatm plan" : "Start a Khatm plan"}
+          </Link>
         </p>
       </header>
 

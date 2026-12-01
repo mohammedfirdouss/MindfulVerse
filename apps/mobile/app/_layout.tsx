@@ -122,6 +122,7 @@ function RootNavigator() {
         <Stack.Screen name="checkin" options={{ title: "Check-in" }} />
         <Stack.Screen name="circle/[surah]" options={{ headerShown: false }} />
         <Stack.Screen name="circles/index" options={{ title: "Circles" }} />
+        <Stack.Screen name="khatm" options={{ title: "Khatm plan" }} />
       </Stack>
     </>
   );
