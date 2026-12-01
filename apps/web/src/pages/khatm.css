@@ -84,7 +84,10 @@
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+  /* Five to a row on a phone, six on a wide screen: the 30 juz always end on
+     a full row, with room around each diamond. */
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  max-width: 680px;
   gap: 22px 8px;
   padding: 10px 0;
   justify-items: center;
@@ -124,5 +127,40 @@
 }
 .khatm-end {
   display: grid;
+  gap: 8px;
+}
+
+@media (min-width: 720px) {
+  .khatm-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+.khatm-start-label {
+  font-weight: 600;
+}
+.khatm-start-note {
+  margin: 0;
+  font-size: 0.95rem;
+}
+.khatm-opening {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+.khatm-opening-ar {
+  font-size: 1.35rem;
+  line-height: 1.8;
+}
+@media (min-width: 720px) {
+  .khatm-grid {
+    max-width: 520px;
+  }
+}
+/* Label, date, note and button stacked, each its own width. */
+.khatm-start {
+  display: grid;
+  justify-items: start;
   gap: 8px;
 }
