@@ -37,6 +37,7 @@ Quran.com is where you read. **MindfulVerse is where you sit with one surah, wri
 | What | For | Note |
 | --- | --- | --- |
 | New theme sessions | Readers not ready for a whole surah | Paused (29 November). The Tadabbur page now shows 4 themes and folds the rest. Decide after the day-7 numbers whether themes earn more writing or go |
+| A dua for this feeling | Check-in | Under a feeling's verses, the matching dua from Hisn al-Muslim with its recitation, via OpenDua (opendua.org; text and audio CC BY 4.0, bundle a few, no live API). Check the chosen duas and their sources with a scholar first. After the Ramadan launch |
 | Hausa and Yoruba | The Nigerian base | Next after the launch test. Needs a licensed translation first |
 | Scholar-reviewed feelings | Everyone | A named scholar reviews new feelings and verse pairings |
 | Arabic tafsirs (Sa'di, Ibn Uthaymeen) | Arabic readers | Data in hand |
