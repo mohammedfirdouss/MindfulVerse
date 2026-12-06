@@ -1,8 +1,9 @@
 import { contentsSections, filterSurahs } from "@mindfulverse/core/contents";
+import { PASSAGE_CREDIT } from "@mindfulverse/core/surahInBrief";
+import { passageRange } from "@mindfulverse/core/surahReflection";
 import type { SurahMeta, Theme } from "@mindfulverse/core/types";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { PASSAGE_CREDIT, passageRange } from "./PassageMap";
 import Sheet from "./Sheet";
 
 export type ContentsTarget =
