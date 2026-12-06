@@ -153,12 +153,12 @@ const tabs = [
   { Icon: PersonIcon, label: "Account", phone: true, to: "/account" },
 ];
 
-/** A section can own a second route prefix: surah tadabbur lives under
- *  /tadabbur but belongs to the Tadabbur item, which links to /sessions. */
 /** Pages of lists and choices, which use the extra room on a wide screen.
  *  Reading pages keep a comfortable line length. */
 const WIDE_PATHS = new Set(["/", "/read", "/sessions", "/topics", "/circles"]);
 
+/** A section can own a second route prefix: surah tadabbur lives under
+ *  /tadabbur but belongs to the Tadabbur item, which links to /sessions. */
 function ownsPath(also: string | undefined, pathname: string): boolean {
   return (
     also !== undefined && (pathname === also || pathname.startsWith(`${also}/`))
@@ -186,15 +186,13 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const [collapsed, setCollapsed] = useState<boolean>(readCollapsed);
 
   function toggleCollapsed() {
-    setCollapsed((c) => {
-      const next = !c;
-      try {
-        localStorage.setItem(COLLAPSE_KEY, next ? "1" : "0");
-      } catch {
-        /* private mode — non-fatal */
-      }
-      return next;
-    });
+    const next = !collapsed;
+    setCollapsed(next);
+    try {
+      localStorage.setItem(COLLAPSE_KEY, next ? "1" : "0");
+    } catch {
+      /* private mode — non-fatal */
+    }
   }
 
   return (

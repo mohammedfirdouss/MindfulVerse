@@ -28,23 +28,10 @@
   display: grid;
   gap: 12px;
 }
-.circle-link {
-  margin: 0;
-  font-size: 0.92rem;
-  color: var(--indigo);
-  overflow-wrap: anywhere;
-  user-select: all;
-}
 .circle-list {
   list-style: none;
   margin: 0;
   padding: 0;
-}
-.circle-item {
-  display: grid;
-  gap: 10px;
-  padding: 16px 0;
-  border-top: 1px solid var(--line);
 }
 .circle-item-name {
   font-size: 1.1rem;
@@ -52,13 +39,6 @@
   margin: 0;
 }
 .circle-item-line {
-  margin: 0;
-}
-.circle-joined {
-  display: grid;
-  gap: 10px;
-}
-.circle-joined .eyebrow {
   margin: 0;
 }
 .circle-quiet {
@@ -75,13 +55,6 @@
 }
 .circle-quiet-danger {
   color: var(--kola);
-}
-.circles-heading-first {
-  margin-top: 8px;
-}
-.circle-together {
-  display: grid;
-  gap: 10px;
 }
 .circle-theme {
   margin: 0;

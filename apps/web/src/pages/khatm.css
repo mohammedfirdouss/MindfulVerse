@@ -78,11 +78,10 @@
   color: var(--ink);
   font: inherit;
 }
-/* Thirty juz as small adire diamonds, six to a row on a phone. */
+/* Thirty juz as small adire diamonds. */
 .khatm-grid {
   list-style: none;
   margin: 0;
-  padding: 0;
   display: grid;
   /* Five to a row on a phone, six on a wide screen: the 30 juz always end on
      a full row, with room around each diamond. */
@@ -133,6 +132,7 @@
 @media (min-width: 720px) {
   .khatm-grid {
     grid-template-columns: repeat(6, minmax(0, 1fr));
+    max-width: 520px;
   }
 }
 .khatm-start-label {
@@ -152,11 +152,6 @@
 .khatm-opening-ar {
   font-size: 1.35rem;
   line-height: 1.8;
-}
-@media (min-width: 720px) {
-  .khatm-grid {
-    max-width: 520px;
-  }
 }
 /* Label, date, note and button stacked, each its own width. */
 .khatm-start {

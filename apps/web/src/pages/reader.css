@@ -297,6 +297,8 @@
   width: 120px;
   flex: none;
   font-size: 1.05rem;
+  -moz-appearance: textfield;
+  appearance: textfield;
 }
 .jump-row .btn {
   padding: 10px 22px;
@@ -311,10 +313,6 @@
   margin: 0;
 }
 
-.jump-row .field-input {
-  -moz-appearance: textfield;
-  appearance: textfield;
-}
 .jump-row .field-input::-webkit-outer-spin-button,
 .jump-row .field-input::-webkit-inner-spin-button {
   -webkit-appearance: none;
