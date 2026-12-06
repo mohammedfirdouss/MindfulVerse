@@ -448,6 +448,30 @@ describe("writes during a running pass", () => {
     expect(isDirty()).toBeFalsy();
   });
 
+  it("still runs the extra pass when the running pass ends early on a push failure", async () => {
+    onDirty(() => {});
+    const existing = addEntry({ body: "b", prompt: "p" });
+    foreignIds = new Set([existing.id]);
+    authCalls = 0;
+    duringPush = () => {
+      duringPush = null;
+      addEntry({ body: "late", prompt: "p" });
+      void syncNow();
+    };
+
+    await syncNow();
+    await settle();
+
+    // The rerun re-keys every local entry for this account, so match by body.
+    expect(authCalls).toBe(2);
+    expect(inserted.map((r) => r.body)).toStrictEqual(
+      expect.arrayContaining(["b", "late"])
+    );
+    expect(inserted).toHaveLength(2);
+    expect(getSyncStatus()).toBe("synced");
+    expect(isDirty()).toBeFalsy();
+  });
+
   it("keeps the dirty flag for a write made after the pass started", async () => {
     onDirty(() => {});
     duringPush = () => {

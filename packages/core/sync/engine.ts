@@ -205,7 +205,20 @@ export async function syncNow(): Promise<void> {
     return;
   }
   inFlight = true;
-  rerunRequested = false;
+  try {
+    // A loop rather than a check after the pass: the pass ends through early
+    // returns (push failed, signed out, ...) that must not skip the rerun.
+    do {
+      rerunRequested = false;
+      await runPass();
+    } while (rerunRequested);
+  } finally {
+    inFlight = false;
+  }
+}
+
+/** One sync pass. Only syncNow() calls this, with inFlight already set. */
+async function runPass(): Promise<void> {
   const startGeneration = dirtyGeneration();
   try {
     if (!getTriggers().isOnline()) {
@@ -372,12 +385,6 @@ export async function syncNow(): Promise<void> {
     setStatus("synced");
   } catch {
     setStatus(getTriggers().isOnline() ? "error" : "offline");
-  } finally {
-    inFlight = false;
-  }
-  if (rerunRequested) {
-    rerunRequested = false;
-    await syncNow();
   }
 }
 
