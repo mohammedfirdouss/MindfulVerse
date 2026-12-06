@@ -6,7 +6,6 @@ import {
 } from "@mindfulverse/core/circles";
 import type { Circle } from "@mindfulverse/core/circles";
 import { getCircleSurah } from "@mindfulverse/core/circleSurah";
-import { todayVerseKey } from "@mindfulverse/core/dailyVerse";
 import { loadAyahsByKeys, loadSurahs } from "@mindfulverse/core/data";
 import { checkedInToday, getEntries } from "@mindfulverse/core/journal";
 import {
@@ -16,7 +15,6 @@ import {
   latestSurahTadabbur,
 } from "@mindfulverse/core/progress";
 import { getSizeKey, scaleFor } from "@mindfulverse/core/readingPrefs";
-import { useAccount } from "@mindfulverse/core/sync/auth";
 import { onSyncStatus } from "@mindfulverse/core/sync/engine";
 import type { Ayah, SurahMeta } from "@mindfulverse/core/types";
 import {
@@ -57,6 +55,7 @@ import { space, useTheme } from "../../src/theme";
 import { ArabicText, Button, Card, DyeRule, Screen, Text } from "../../src/ui";
 import { useReducedMotion } from "../../src/ui/FadeRise";
 import { ReadIcon, TadabburIcon } from "../../src/ui/icons";
+import { useVerseOfTheDay } from "../../src/useVerseOfTheDay";
 
 const circleRefresh = createThrottle();
 
@@ -92,15 +91,15 @@ function readLocal(): Local {
 
 export default function Home() {
   const { colors } = useTheme();
-  const { user, loading: accountLoading } = useAccount();
-  const accountId = user?.id ?? null;
   const reduce = useReducedMotion();
   const [local, setLocal] = useState<Local>(readLocal);
   const [joined, setJoined] = useState<Circle | null>(getJoinedCircle);
   const [joinedCount, setJoinedCount] = useState(
     () => getJoinedCircles().length
   );
-  const [verseKey, setVerseKey] = useState<string | null>(null);
+  // Rechecked on focus and on return from the background, so the day can
+  // turn while the app sits open.
+  const verseKey = useVerseOfTheDay();
   const [hero, setHero] = useState<Ayah | null>(null);
   const [heroError, setHeroError] = useState(false);
   const [surahs, setSurahs] = useState<Map<number, SurahMeta>>(new Map());
@@ -141,12 +140,7 @@ export default function Home() {
       if (joinedCode && circleRefresh.due(joinedCode, Date.now())) {
         void refreshJoinedCircle();
       }
-      // The day can turn while the app sits in the background. Each person
-      // has their own verse; wait for the account so it doesn't flip.
-      if (!accountLoading) {
-        void todayVerseKey(accountId).then(setVerseKey);
-      }
-    }, [accountId, accountLoading])
+    }, [])
   );
 
   useEffect(() => {
