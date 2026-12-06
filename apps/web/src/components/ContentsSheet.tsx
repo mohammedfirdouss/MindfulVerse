@@ -1,8 +1,4 @@
-import {
-  coveredPassages,
-  surahPassages,
-} from "@mindfulverse/core/circlePortion";
-import type { Passage } from "@mindfulverse/core/circlePortion";
+import { contentsSections, filterSurahs } from "@mindfulverse/core/contents";
 import { PASSAGE_CREDIT } from "@mindfulverse/core/surahInBrief";
 import { passageRange } from "@mindfulverse/core/surahReflection";
 import type { SurahMeta, Theme } from "@mindfulverse/core/types";
@@ -13,24 +9,6 @@ import Sheet from "./Sheet";
 export type ContentsTarget =
   | { kind: "intro"; surah: number }
   | { kind: "verse"; surah: number; verse: number };
-
-/** Lowercase, no diacritics or punctuation: "Al-Fatiha" matches "fatiha". */
-function fold(s: string): string {
-  return s
-    .normalize("NFD")
-    .replaceAll(/\p{M}/gu, "")
-    .replaceAll(/[^\p{L}\p{N}]/gu, "")
-    .toLowerCase();
-}
-
-/** Every passage of a surah, untitled stretches included; one whole-surah
- *  section when the source gives it no passages. */
-function sectionsFor(themes: Theme[], surah: SurahMeta): Passage[] {
-  const own = surahPassages(themes, surah.number);
-  return own.length > 0
-    ? coveredPassages(own, surah.ayahCount)
-    : [{ from: 1, theme: "", to: surah.ayahCount }];
-}
 
 /** Surahs on the left, the chosen surah's sections on the right: its
  *  introduction, then its titled passages. Choosing a section goes there. */
@@ -51,19 +29,14 @@ export default function ContentsSheet({
   const [query, setQuery] = useState("");
   const chosenRef = useRef<HTMLButtonElement>(null);
 
-  const shownSurahs = useMemo(() => {
-    const q = fold(query.trim());
-    if (!q) {
-      return surahs;
-    }
-    return surahs.filter(
-      (s) => String(s.number).startsWith(q) || fold(s.name).includes(q)
-    );
-  }, [surahs, query]);
+  const shownSurahs = useMemo(
+    () => filterSurahs(surahs, query),
+    [surahs, query]
+  );
 
   const surah = surahs.find((s) => s.number === chosen);
   const sections = useMemo(
-    () => (surah ? sectionsFor(themes, surah) : []),
+    () => (surah ? contentsSections(themes, surah) : []),
     [themes, surah]
   );
 

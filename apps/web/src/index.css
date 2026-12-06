@@ -1,10 +1,4 @@
-/* ============================================================================
-   MindfulVerse — visual identity: West African indigo.
-   Built in Nigeria and proud of it: adire indigo-dye blues on raw cotton,
-   one accent (the indigo), cool undyed-cotton grounds, bold Sahelian geometry.
-   Arabic in KFGQPC Uthmanic Hafs; interface in Outfit, long reading in Literata.
-   Kola appears only for errors and destructive actions.
-   ============================================================================ */
+/* Adire indigo on cotton. Kola only for errors and destructive actions. */
 :root {
   color-scheme: light; /* light-only: native controls stay light in dark-mode OSes */
   --cotton: #f4f5f8; /* raw cotton ground */
@@ -916,10 +910,7 @@ select.field-input:disabled {
   white-space: nowrap;
 }
 
-/* ============================================================================
-   Adire language, shared with the mobile app (apps/mobile/src/ui/adire.tsx):
-   dyed cloth for the verse that matters, diamond numerals, dye-rules.
-   ============================================================================ */
+/* Adire shapes, shared with apps/mobile/src/ui/adire.tsx. */
 .cloth {
   background:
     var(--cloth-motif) 0 0 / 44px 44px,

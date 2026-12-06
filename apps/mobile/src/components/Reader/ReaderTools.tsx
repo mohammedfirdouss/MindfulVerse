@@ -16,7 +16,7 @@ import { JumpToVerse } from "./JumpToVerse";
 import { ReadingControls } from "./ReadingControls";
 import { Segmented } from "./Segmented";
 
-export type ReaderPanel = "display" | "jump" | null;
+export type ReaderPanel = "contents" | "display" | "jump" | null;
 
 export function ReaderToolbar({
   onOpen,
