@@ -49,13 +49,16 @@
 .home-lead-actions,
 .home-lead-suggestions {
   margin-top: 20px;
-  margin-bottom: 0;
-  padding: 0;
-  list-style: none;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  gap: 10px 18px;
+}
+.home-lead-suggestions {
   gap: 10px;
+  margin-bottom: 0;
+  padding: 0;
+  list-style: none;
 }
 .home-lead-quiet {
   display: inline-flex;

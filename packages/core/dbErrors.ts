@@ -19,6 +19,10 @@ export function isDuplicateKeyError(error: unknown): boolean {
   if (code === "23505" || code === "409") {
     return true;
   }
+  // Another specific code (a foreign key, a check, a retry) is never a duplicate.
+  if (code !== "") {
+    return false;
+  }
   if (e.statusCode === 409 || e.status === 409) {
     return true;
   }

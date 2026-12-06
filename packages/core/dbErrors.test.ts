@@ -20,6 +20,13 @@ describe(isDuplicateKeyError, () => {
 
   it("is false for other errors and for non-errors", () => {
     expect(isDuplicateKeyError({ code: "42501" })).toBeFalsy();
+    expect(isDuplicateKeyError({ code: "23503", status: 409 })).toBeFalsy();
+    expect(
+      isDuplicateKeyError({ code: "40001", message: "serialization conflict" })
+    ).toBeFalsy();
+    expect(
+      isDuplicateKeyError({ code: "P0001", message: "Circle already exists" })
+    ).toBeFalsy();
     expect(isDuplicateKeyError({ message: "network down" })).toBeFalsy();
     expect(isDuplicateKeyError({ statusCode: 500 })).toBeFalsy();
     expect(isDuplicateKeyError(null)).toBeFalsy();
