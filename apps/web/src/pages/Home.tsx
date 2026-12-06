@@ -37,6 +37,7 @@ import CircleCount from "../components/CircleCount";
 import FollowUpCard from "../components/FollowUpCard";
 import KhatmCard from "../components/KhatmCard";
 import WeekRhythm from "../components/WeekRhythm";
+import { onConnectionOrTabBack, retryWhenBack } from "../lib/retryWhenBack";
 import { usePrefersReducedMotion } from "../lib/usePrefersReducedMotion";
 import { useVerseOfTheDay } from "../lib/useVerseOfTheDay";
 import {
@@ -247,7 +248,12 @@ function SurahLead({
 
 export default function Home() {
   const verseKey = useVerseOfTheDay();
-  const [hero, setHero] = useState<Ayah | null>(null);
+  const [loadedHero, setHero] = useState<{ ayah: Ayah; key: string } | null>(
+    null
+  );
+  // Only today's verse shows as today's: yesterday's waits out of sight while
+  // the new one loads.
+  const hero = loadedHero?.key === verseKey ? loadedHero.ayah : null;
   const [surahs, setSurahs] = useState<Map<number, SurahMeta>>(new Map());
   const [mounted, setMounted] = useState(false);
   // Re-render when a sync lands, so the streak counts days from every device.
@@ -309,17 +315,13 @@ export default function Home() {
     if (!verseKey) {
       return;
     }
-    let active = true;
-    loadAyahsByKeys([verseKey])
-      .then((a) => {
-        if (active) {
-          setHero(a[0] ?? null);
-        }
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
+    // Offline after midnight the new day's surah is often not cached yet, so
+    // try again when the connection or the tab comes back.
+    return retryWhenBack(
+      () => loadAyahsByKeys([verseKey]),
+      (a) => setHero(a[0] ? { ayah: a[0], key: verseKey } : null),
+      onConnectionOrTabBack
+    );
   }, [verseKey]);
 
   // Reveal the page straight away; only the verse waits for the account.
