@@ -2,6 +2,7 @@ import {
   loadSurahAyahs,
   loadSurahs,
   loadTafsirIndex,
+  loadThemes,
 } from "@mindfulverse/core/data";
 import { recordLastRead } from "@mindfulverse/core/progress";
 import {
@@ -12,7 +13,7 @@ import {
   scaleFor,
 } from "@mindfulverse/core/readingPrefs";
 import type { ReadView } from "@mindfulverse/core/readingPrefs";
-import type { Ayah, SurahMeta } from "@mindfulverse/core/types";
+import type { Ayah, SurahMeta, Theme } from "@mindfulverse/core/types";
 // Surah reader — port of apps/web/src/pages/Surah.tsx.
 // Translation view: one FlatList row per ayah. Reading view (Arabic only,
 // flowing): rows are paragraphs of a few ayahs (src/components/Reader/chunks).
@@ -24,6 +25,7 @@ import { ActivityIndicator, FlatList, View } from "react-native";
 import type { ListRenderItem, ListViewToken } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { ActionLink } from "../../src/components/Reader/ActionLink";
 import { chunkAyahs, rowIndexFor } from "../../src/components/Reader/chunks";
 import type { ReadingChunk } from "../../src/components/Reader/chunks";
 import {
@@ -32,6 +34,8 @@ import {
   showsBasmalah,
 } from "../../src/components/Reader/commentary";
 import type { TafsirIndex } from "../../src/components/Reader/commentary";
+import { ContentsSheet } from "../../src/components/Reader/ContentsSheet";
+import type { ContentsTarget } from "../../src/components/Reader/ContentsSheet";
 import {
   createLastReadScheduler,
   topmostRow,
@@ -66,6 +70,8 @@ type Row =
     };
 
 const FLASH_MS = 1600;
+// The sheet slides away in about 300 ms.
+const SHEET_CLOSE_MS = 350;
 // RN 0.86 requires exactly one threshold; 1% keeps the old "any part visible" behaviour.
 const VIEWABILITY = {
   itemVisiblePercentThreshold: 1,
@@ -95,6 +101,9 @@ function SurahReader({ surah }: { surah: string }) {
   const [selected, setSelected] = useState<Ayah | null>(null);
   const [flashKey, setFlashKey] = useState<string | null>(null);
   const [panel, setPanel] = useState<ReaderPanel>(null);
+  // Titled passages (for Contents) are a help, never a blocker.
+  const [allSurahs, setAllSurahs] = useState<SurahMeta[]>([]);
+  const [allThemes, setAllThemes] = useState<Theme[]>([]);
   const tafsir = useTafsir();
   const scale = scaleFor(sizeKey);
 
@@ -122,6 +131,7 @@ function SurahReader({ surah }: { surah: string }) {
         setAyahs(ayahData);
         setIndex(indexData);
         setMeta(surahList.find((s) => s.number === surahNumber));
+        setAllSurahs(surahList);
         setStatus("ready");
       })
       .catch(() => {
@@ -133,6 +143,22 @@ function SurahReader({ surah }: { surah: string }) {
       active = false;
     };
   }, [surahNumber]);
+
+  useEffect(() => {
+    let active = true;
+    loadThemes()
+      .then((t) => {
+        if (active) {
+          setAllThemes(t);
+        }
+      })
+      .catch(() => {
+        // Contents still lists surahs; sections fall back to the whole surah.
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const chunks = useMemo(() => chunkAyahs(ayahs), [ayahs]);
   const rows = useMemo<Row[]>(
@@ -155,7 +181,6 @@ function SurahReader({ surah }: { surah: string }) {
     [view, chunks, ayahs]
   );
 
-  // ---- last-read tracking -------------------------------------------------
   const [scheduler] = useState(() =>
     createLastReadScheduler((a) => recordLastRead(surahNumber, a))
   );
@@ -175,7 +200,6 @@ function SurahReader({ surah }: { surah: string }) {
     }
   ).current;
 
-  // ---- scrolling to a verse -------------------------------------------------
   const listRef = useRef<FlatList<Row>>(null);
   const rowsRef = useRef(rows);
   rowsRef.current = rows;
@@ -285,12 +309,33 @@ function SurahReader({ surah }: { surah: string }) {
     }
   }, [view, later, scrollToAyah]);
 
+  const goFromContents = useCallback(
+    (target: ContentsTarget) => {
+      setPanel(null);
+      if (target.kind === "intro") {
+        router.push({
+          params: { surah: String(target.surah) },
+          pathname: "/tadabbur/[surah]",
+        });
+      } else if (target.surah === surahNumber) {
+        // Jump once the sheet has closed: closing hands focus back to the
+        // Contents link in the list header, which would scroll to the top.
+        later(() => goToVerse(target.verse), SHEET_CLOSE_MS);
+      } else {
+        router.push({
+          params: { surah: String(target.surah), v: String(target.verse) },
+          pathname: "/read/[surah]",
+        });
+      }
+    },
+    [surahNumber, goToVerse, later]
+  );
+
   const chooseSize = useCallback((k: string) => {
     setSizeKey(k);
     saveSizeKey(k);
   }, []);
 
-  // ---- rendering ------------------------------------------------------------
   const activeKey = selected?.verseKey ?? flashKey;
   const activeAyah = activeKey ? Number(activeKey.split(":")[1]) : null;
 
@@ -330,6 +375,15 @@ function SurahReader({ surah }: { surah: string }) {
           ayahCount={meta?.ayahCount}
         />
         <ReaderToolbar onOpen={setPanel} view={view} onView={chooseView} />
+        {allSurahs.length > 0 ? (
+          <View style={{ alignItems: "flex-start", paddingVertical: 6 }}>
+            <ActionLink
+              title="Contents"
+              accessibilityLabel="Contents: go to a surah or passage"
+              onPress={() => setPanel("contents")}
+            />
+          </View>
+        ) : null}
         {showsBasmalah(surahNumber) ? (
           <View style={{ paddingTop: 6 }}>
             <DyeRule />
@@ -343,7 +397,7 @@ function SurahReader({ surah }: { surah: string }) {
         ) : null}
       </View>
     ),
-    [meta, surahNumber, scale, view, chooseView]
+    [meta, surahNumber, scale, view, chooseView, allSurahs.length]
   );
 
   const footer = useMemo(
@@ -447,6 +501,15 @@ function SurahReader({ surah }: { surah: string }) {
           onClose={() => setPanel(null)}
           sizeKey={sizeKey}
           onSize={chooseSize}
+        />
+      ) : null}
+      {panel === "contents" ? (
+        <ContentsSheet
+          surahs={allSurahs}
+          themes={allThemes}
+          current={surahNumber}
+          onGo={goFromContents}
+          onClose={() => setPanel(null)}
         />
       ) : null}
       {panel === "jump" ? (
