@@ -55,6 +55,7 @@ import IntroSections from "../components/IntroSections";
 import SurahInBrief from "../components/SurahInBrief";
 import SurahReflection from "../components/SurahReflection";
 import { coveringAyah } from "../lib/tafsirCovering";
+import { usePrefersReducedMotion } from "../lib/usePrefersReducedMotion";
 
 import "./checkin.css";
 import "./tadabbur.css";
@@ -62,14 +63,6 @@ import "./surah-journal.css";
 
 // Motion helpers — transform + opacity only, under 400ms (same approach as
 // SessionPlayer). Reduced motion: content simply appears.
-
-function prefersReducedMotion(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  );
-}
 
 function FadeRise({
   show,
@@ -678,7 +671,7 @@ function SurahTadabburPage() {
   const [drafts, setDrafts] = useState<Record<string, ReflectionDraft>>(() =>
     validSurah ? loadTadabburDrafts(surahNumber) : {}
   );
-  const reduce = useMemo(prefersReducedMotion, []);
+  const reduce = usePrefersReducedMotion();
   // Re-read on every phase change so returning to the about screen offers the
   // latest resume point, not the one from when the page opened.
   const saved = useMemo(
@@ -756,7 +749,7 @@ function SurahTadabburPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, params, ayahs.length]);
 
-  // Remember the furthest verse pondered (recordSurahTadabbur never regresses).
+  // Remember this verse: the furthest ayah never regresses, the time always moves.
   useEffect(() => {
     if (status !== "ready" || phase < 0 || ayahs.length === 0) {
       return;

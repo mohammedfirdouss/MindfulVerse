@@ -6,7 +6,7 @@ import type { JournalEntry } from "@mindfulverse/core/types";
 
 export interface ExportItem {
   entry: JournalEntry;
-  /** "Al-Baqarah · 2:255" when the entry was written about a verse. */
+  /** "Al-Baqarah 2:255" when the entry was written about a verse. */
   verseLabel?: string;
   /** The verse's English translation, verbatim. */
   translation?: string;

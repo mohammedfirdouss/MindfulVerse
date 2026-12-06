@@ -6,6 +6,7 @@ import {
   EMPTY_SURAH_REFLECTION,
   hasSurahReflection,
   passageLine,
+  passageRange,
   surahReflectionBody,
   surahReflectionEntry,
 } from "./surahReflection";
@@ -48,6 +49,11 @@ describe("surah reflection", () => {
 
   it("names an untitled passage by its range only", () => {
     expect(passageLine(passages[1])).toBe("Verses 6 to 7");
+  });
+
+  it("names one verse or a span of verses", () => {
+    expect(passageRange({ from: 7, theme: "", to: 7 })).toBe("Verse 7");
+    expect(passageRange({ from: 7, theme: "", to: 12 })).toBe("Verses 7 to 12");
   });
 
   it("files under the surah on its page and in the journal", () => {

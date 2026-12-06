@@ -218,3 +218,25 @@ export async function todayVerseKey(
 ): Promise<string> {
   return verseKeyFor(localDayIndex(), accountId || deviceSeed());
 }
+
+/** Hands today's verse key to onKey now, and again each time the app comes
+ *  back to the front (onResume calls refresh), so a screen left open past
+ *  midnight moves on to the new day's verse. onResume subscribes refresh and
+ *  returns its unsubscribe. Returns a function that stops watching. */
+export function watchTodayVerseKey(
+  accountId: string | null | undefined,
+  onKey: (key: string) => void,
+  onResume: (refresh: () => void) => () => void
+): () => void {
+  let alive = true;
+  const refresh = () => {
+    // oxlint-disable-next-line promise/catch-or-return -- todayVerseKey is pure hashing and cannot reject
+    todayVerseKey(accountId).then((key) => alive && onKey(key));
+  };
+  refresh();
+  const unsubscribe = onResume(refresh);
+  return () => {
+    alive = false;
+    unsubscribe();
+  };
+}

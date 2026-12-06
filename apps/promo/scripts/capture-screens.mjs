@@ -194,7 +194,6 @@ async function scrollTo(page, locator, offset = 90) {
   const { ctx, page } = await phone(seed, today(21, 40));
   await page.goto(`${BASE}/tadabbur/93`);
   await settle(page, 1200);
-  await shot(page, "tadabbur-intro");
   await page.getByRole("button", { name: "Begin pondering" }).first().click();
   await settle(page, 1200);
   await shot(page, "tadabbur-question");

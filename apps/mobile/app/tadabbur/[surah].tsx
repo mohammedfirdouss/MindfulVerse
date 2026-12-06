@@ -238,7 +238,7 @@ function TadabburPage() {
     }
   }, [status, params.v, count, begin]);
 
-  // Remember the furthest verse pondered (recordSurahTadabbur never regresses).
+  // Remember this verse: the furthest ayah never regresses, the time always moves.
   useEffect(() => {
     if (status !== "ready" || phase < 0 || count === 0) {
       return;

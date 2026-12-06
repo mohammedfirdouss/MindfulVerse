@@ -1,5 +1,4 @@
 import { track } from "@mindfulverse/core/analytics";
-import { todayVerseKey } from "@mindfulverse/core/dailyVerse";
 import {
   loadAyahsByKeys,
   loadEmotions,
@@ -12,7 +11,6 @@ import {
 } from "@mindfulverse/core/feelingMatch";
 import { addEntry, checkedInToday } from "@mindfulverse/core/journal";
 import { getSizeKey, scaleFor } from "@mindfulverse/core/readingPrefs";
-import { useAccount } from "@mindfulverse/core/sync/auth";
 import type { Ayah, EmotionEntry } from "@mindfulverse/core/types";
 // Daily check-in (web: apps/web/src/pages/CheckIn.tsx). Pushed from Home and
 // the target of the daily-verse / welcome push (data.url "/checkin"), so it
@@ -20,13 +18,7 @@ import type { Ayah, EmotionEntry } from "@mindfulverse/core/types";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useHeaderHeight } from "expo-router/react-navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  AppState,
-  KeyboardAvoidingView,
-  Pressable,
-  TextInput,
-  View,
-} from "react-native";
+import { KeyboardAvoidingView, Pressable, TextInput, View } from "react-native";
 
 import { AyahView } from "../src/components/CheckIn/AyahView";
 import { readDraft, writeDraft } from "../src/components/CheckIn/draft";
@@ -52,6 +44,7 @@ import {
   useOnCloth,
 } from "../src/ui";
 import { useReducedMotion } from "../src/ui/FadeRise";
+import { useVerseOfTheDay } from "../src/useVerseOfTheDay";
 
 const VERSE_PROMPT = "What stays with you from this verse?";
 
@@ -69,31 +62,14 @@ export default function CheckIn() {
   const [scale, setScale] = useState(() => scaleFor(getSizeKey()));
 
   // Shared with the Home hero — one verse of the day across the app.
-  const [dailyKey, setDailyKey] = useState<string | null>(null);
-  const { user, loading: accountLoading } = useAccount();
-  const accountId = user?.id ?? null;
-  // Each person has their own verse; wait for the account so it doesn't flip.
-  const refreshKey = useCallback(() => {
-    if (!accountLoading) {
-      void todayVerseKey(accountId).then(setDailyKey);
-    }
-  }, [accountId, accountLoading]);
+  // An app left open past midnight greets the new day's verse rather than tag
+  // a fresh reflection with yesterday's.
+  const dailyKey = useVerseOfTheDay();
   useFocusEffect(
     useCallback(() => {
-      refreshKey();
       setScale(scaleFor(getSizeKey()));
-    }, [refreshKey])
+    }, [])
   );
-  // An app left open past midnight should greet the new day's verse, not tag
-  // a fresh reflection with yesterday's (web: visibilitychange).
-  useEffect(() => {
-    const sub = AppState.addEventListener("change", (s) => {
-      if (s === "active") {
-        refreshKey();
-      }
-    });
-    return () => sub.remove();
-  }, [refreshKey]);
 
   const [surahNames, setSurahNames] = useState<Map<number, string>>(new Map());
   useEffect(() => {

@@ -147,15 +147,19 @@ function readSurahTadabbur(): SurahTadabburMap {
   }
 }
 
-/** Record the furthest ayah pondered in a surah (never regresses). */
+/**
+ * Record a visit to an ayah of a surah. The ayah keeps the furthest reached
+ * (never regresses); updatedAt always moves, so the surah becomes the latest.
+ */
 export function recordSurahTadabbur(surah: number, ayah: number): void {
   const map = readSurahTadabbur();
   const prev = map[String(surah)];
-  if (!prev || ayah > prev.ayah) {
-    map[String(surah)] = { ayah, updatedAt: Date.now() };
-    if (safeSet(SURAH_TADABBUR_KEY, map)) {
-      markProgressDirty();
-    }
+  map[String(surah)] = {
+    ayah: prev ? Math.max(prev.ayah, ayah) : ayah,
+    updatedAt: Date.now(),
+  };
+  if (safeSet(SURAH_TADABBUR_KEY, map)) {
+    markProgressDirty();
   }
 }
 

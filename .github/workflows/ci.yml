@@ -60,4 +60,4 @@ jobs:
 
       - name: Build web
         if: ${{ !cancelled() }}
-        run: npm run build
+        run: npm run build -w @mindfulverse/web

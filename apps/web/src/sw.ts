@@ -10,12 +10,13 @@ import {
 import { registerRoute, NavigationRoute } from "workbox-routing";
 import { StaleWhileRevalidate } from "workbox-strategies";
 
+import { openNotificationUrl } from "./lib/notificationClick";
+
 declare let self: ServiceWorkerGlobalScope;
 
 precacheAndRoute(self.__WB_MANIFEST);
 cleanupOutdatedCaches();
 self.skipWaiting();
-self.addEventListener("activate", () => void self.clients.claim());
 
 // SPA fallback: any navigation (deep link, reload of /read/2 or /checkin) is
 // answered from the precached index.html, so routing works offline. This is
@@ -28,6 +29,7 @@ registerRoute(
       /^\/assets\//u,
       /^\/fonts\//u,
       /^\/(?:robots\.txt|sitemap\.xml)$/u,
+      /^\/\.well-known\//u,
     ],
   })
 );
@@ -37,7 +39,10 @@ registerRoute(
 // It used to be CacheFirst, which never checked again: renaming the cache was
 // the only way to ship new data, it was missed, and returning devices kept
 // the October check-in feelings and missed the word meanings. v3 drops what
-// those devices hold.
+// those devices hold. public/data holds 578 files (five per surah plus the
+// indexes, about 19 MB), so the limit leaves room for every one of them and
+// for growth; at 500 a wide reader had older surahs evicted and lost them
+// offline.
 registerRoute(
   ({ url }) => url.pathname.startsWith("/data/"),
   new StaleWhileRevalidate({
@@ -45,15 +50,20 @@ registerRoute(
     plugins: [
       new ExpirationPlugin({
         maxAgeSeconds: 60 * 60 * 24 * 365,
-        maxEntries: 500,
+        maxEntries: 1000,
       }),
     ],
   })
 );
 
+// Take control of open pages at once and drop the old /data caches.
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    Promise.all([caches.delete("quran-data"), caches.delete("quran-data-v2")])
+    Promise.all([
+      self.clients.claim(),
+      caches.delete("quran-data"),
+      caches.delete("quran-data-v2"),
+    ])
   );
 });
 
@@ -79,16 +89,5 @@ self.addEventListener("push", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const url: string = event.notification.data?.url ?? "/checkin";
-  event.waitUntil(
-    self.clients
-      .matchAll({ includeUncontrolled: true, type: "window" })
-      .then(async (clients) => {
-        const existing = clients.find((c) => "focus" in c);
-        if (existing) {
-          await existing.navigate(url);
-          return existing.focus();
-        }
-        return self.clients.openWindow(url);
-      })
-  );
+  event.waitUntil(openNotificationUrl(self.clients, url));
 });

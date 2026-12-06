@@ -9,9 +9,8 @@ import {
   surahInBrief,
 } from "@mindfulverse/core/surahInBrief";
 import type { BriefPassage } from "@mindfulverse/core/surahInBrief";
+import { passageRange } from "@mindfulverse/core/surahReflection";
 import { useEffect, useState } from "react";
-
-import { passageRange } from "./PassageMap";
 
 /** The whole surah in short explanations, passage by passage, every passage
  *  folded. A help, never a blocker: hidden if its data can't load. */

@@ -1,3 +1,4 @@
+import { isDuplicateKeyError } from "../dbErrors";
 import {
   loadFollowUpState,
   remapFollowUpIds,
@@ -11,7 +12,7 @@ import {
   replaceLocalProgress,
   clearLocalProgress,
 } from "../progress";
-import { isDirty, clearDirty, onDirty } from "../syncFlags";
+import { isDirty, clearDirty, dirtyGeneration, onDirty } from "../syncFlags";
 import type { LocalProgress } from "../types";
 // Local-first sync: pull remote → merge (commutative, from merge.ts) → write
 // merged state locally → push the diff. Runs on sign-in, foreground, reconnect
@@ -116,7 +117,7 @@ function clearAdopt(): void {
 
 /** True when this device already holds a *different* account's data. */
 export function ownerMismatch(stored: string | null, current: string): boolean {
-  return stored !== null && stored !== undefined && stored !== current;
+  return stored !== null && stored !== current;
 }
 
 let status: SyncStatus = "idle";
@@ -168,6 +169,9 @@ export function makeDebounced(fn: () => void, ms: number): () => void {
 }
 
 let inFlight = false;
+// Set when syncNow() is called while a pass is running: that call may carry a
+// write the running pass has already read past, so one more pass follows.
+let rerunRequested = false;
 // Set when a pass finds nobody signed in. Passive triggers (focus, reconnect,
 // the debounced dirty sync) skip while it's set so a signed-out user doesn't
 // hammer /auth on every tab focus or scroll pause; an explicit syncNow()
@@ -177,30 +181,30 @@ let knownSignedOut = false;
 const PULL_PAGE_SIZE = 1000;
 const PUSH_BATCH_SIZE = 100;
 
-/** A primary-key collision. Only harmless when the id is in this account. */
-function isDuplicateKey(err: unknown): boolean {
-  const e = err as {
-    code?: string | number;
-    statusCode?: number;
-    message?: string;
-  } | null;
-  const code = String(e?.code ?? "");
-  if (code === "23505" || code === "409" || e?.statusCode === 409) {
-    return true;
-  }
-  return /duplicate key|already exists|unique constraint|conflict/iu.test(
-    e?.message ?? ""
-  );
-}
-
 export async function syncNow(): Promise<void> {
   // Cleared before the auth check: an explicit call (sign-in, "Sync now") is
   // always allowed to re-test whether somebody is signed in.
   knownSignedOut = false;
   if (inFlight) {
+    rerunRequested = true;
     return;
   }
   inFlight = true;
+  try {
+    // A loop rather than a check after the pass: the pass ends through early
+    // returns (push failed, signed out, ...) that must not skip the rerun.
+    do {
+      rerunRequested = false;
+      await runPass();
+    } while (rerunRequested);
+  } finally {
+    inFlight = false;
+  }
+}
+
+/** One sync pass. Only syncNow() calls this, with inFlight already set. */
+async function runPass(): Promise<void> {
+  const startGeneration = dirtyGeneration();
   try {
     if (!getTriggers().isOnline()) {
       setStatus("offline");
@@ -282,7 +286,8 @@ export async function syncNow(): Promise<void> {
         if (!rowErr) {
           continue;
         }
-        const duplicate = isDuplicateKey(rowErr);
+        // A primary-key collision. Only harmless when the id is in this account.
+        const duplicate = isDuplicateKeyError(rowErr);
         if (duplicate && remoteIds.has(row.id)) {
           continue; // already in this account
         }
@@ -362,12 +367,10 @@ export async function syncNow(): Promise<void> {
     }
 
     setSyncOwner(userId);
-    clearDirty();
+    clearDirty(startGeneration);
     setStatus("synced");
   } catch {
     setStatus(getTriggers().isOnline() ? "error" : "offline");
-  } finally {
-    inFlight = false;
   }
 }
 

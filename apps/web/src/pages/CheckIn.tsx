@@ -1,5 +1,4 @@
 import { track } from "@mindfulverse/core/analytics";
-import { todayVerseKey } from "@mindfulverse/core/dailyVerse";
 import {
   loadAyahsByKeys,
   loadEmotions,
@@ -11,13 +10,14 @@ import {
   matchFeelings,
 } from "@mindfulverse/core/feelingMatch";
 import { addEntry, checkedInToday } from "@mindfulverse/core/journal";
-import { useAccount } from "@mindfulverse/core/sync/auth";
 import type { Ayah, EmotionEntry } from "@mindfulverse/core/types";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 
 import { DyeRule } from "../components/Adire";
 import { shareVerse } from "../lib/share";
+import { usePrefersReducedMotion } from "../lib/usePrefersReducedMotion";
+import { useVerseOfTheDay } from "../lib/useVerseOfTheDay";
 
 import "./checkin.css";
 
@@ -50,13 +50,6 @@ function writeDraft(v: string): void {
 // under prefers-reduced-motion. Kept under 240ms so each step feels immediate.
 const STAGGER_MS = 40;
 const MAX_STAGGER_MS = 120;
-
-function prefersReducedMotion(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  );
-}
 
 function revealStyle(
   index: number,
@@ -122,33 +115,9 @@ const MATCH_DEBOUNCE_MS = 250;
 
 export default function CheckIn() {
   // Shared with the Home hero — one verse of the day across the app.
-  const [dailyKey, setDailyKey] = useState<string | null>(null);
-  const { user, loading: accountLoading } = useAccount();
-  const accountId = user?.id ?? null;
-  useEffect(() => {
-    // Each person has their own verse; wait for the account so it doesn't flip.
-    if (accountLoading) {
-      return;
-    }
-    let alive = true;
-    const refresh = () => {
-      // oxlint-disable-next-line promise/catch-or-return -- todayVerseKey is pure hashing and cannot reject
-      todayVerseKey(accountId).then((k) => alive && setDailyKey(k));
-    };
-    refresh();
-    // A tab left open past midnight should greet the new day's verse, not
-    // tag a fresh reflection with yesterday's.
-    const onVisible = () => {
-      if (document.visibilityState === "visible") {
-        refresh();
-      }
-    };
-    document.addEventListener("visibilitychange", onVisible);
-    return () => {
-      alive = false;
-      document.removeEventListener("visibilitychange", onVisible);
-    };
-  }, [accountId, accountLoading]);
+  // A tab left open past midnight greets the new day's verse rather than tag
+  // a fresh reflection with yesterday's.
+  const dailyKey = useVerseOfTheDay();
 
   useEffect(() => {
     document.title = "Daily check-in | MindfulVerse";
@@ -168,7 +137,7 @@ export default function CheckIn() {
     };
   }, []);
 
-  const reduced = useMemo(() => prefersReducedMotion(), []);
+  const reduced = usePrefersReducedMotion();
 
   // Verse of the day.
   const [dailyAyah, setDailyAyah] = useState<Ayah | null>(null);

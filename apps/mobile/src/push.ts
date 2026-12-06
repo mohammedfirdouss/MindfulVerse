@@ -1,3 +1,4 @@
+import { isDuplicateKeyError } from "@mindfulverse/core/dbErrors";
 import { insforge } from "@mindfulverse/core/sync/insforge";
 // Daily-reminder registration for native, mirroring apps/web/src/lib/push.ts
 // (same function names and results) over the Phase 3 contract:
@@ -161,7 +162,7 @@ export async function enableReminder(time: string): Promise<EnableResult> {
       { endpoint: token, platform: "expo", reminder_time: time, timezone },
     ]);
   if (error) {
-    const pkConflict = (error as { code?: string }).code === "23505";
+    const pkConflict = isDuplicateKeyError(error);
     return {
       error: pkConflict
         ? "This phone still has a reminder from another account. Sign in to that account and turn it off, then try again."
