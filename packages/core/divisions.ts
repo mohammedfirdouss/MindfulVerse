@@ -21,7 +21,6 @@ function divisionOf(list: Division[], key: string): number | null {
 }
 
 export const juzOf = (key: string, d: Divisions) => divisionOf(d.juz, key);
-export const hizbOf = (key: string, d: Divisions) => divisionOf(d.hizb, key);
 
 export interface Span {
   surah: number;
