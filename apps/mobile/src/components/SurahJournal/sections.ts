@@ -78,7 +78,7 @@ export function exportBaseName(surahName: string): string {
   return `mindfulverse-${slug}`;
 }
 
-/** "A week on: Did it — note", as the web page shows a follow-up. */
+/** "A week on: Did it. note", as the web page shows a follow-up. */
 export function followUpLine(
   answer: string | null,
   note: string,
@@ -87,7 +87,7 @@ export function followUpLine(
   if (!answer) {
     return `A week on: ${body}`;
   }
-  return `A week on: ${answer}${note ? ` — ${note}` : ""}`;
+  return `A week on: ${answer}${note ? `. ${note}` : ""}`;
 }
 
 /** The plain-text export under the page's own title: mobile's journalText

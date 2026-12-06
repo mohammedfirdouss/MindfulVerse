@@ -65,7 +65,7 @@ function EmptyJournal() {
                 params: { surah: String(deeper.surah), v: String(deeper.ayah) },
                 pathname: "/tadabbur/[surah]",
               })
-            : router.push("/sessions")
+            : router.push("/tadabbur")
         }
       />
     </View>
