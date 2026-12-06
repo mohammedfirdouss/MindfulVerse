@@ -21,14 +21,14 @@ Quran.com is where you read. **MindfulVerse is where you sit with one surah, wri
 
 1. **Get the testers.** 31 so far (28 November); the aim is 50 from real study circles. This is the actual bottleneck.
 2. **Read the first clean numbers.** Only real visits count since 22 November (#74), so day-7 return for real testers can be read from early December.
-3. **Ship the Android build** with the latest changes, then Play closed testing. Android has none of the work since 22 November yet (reflection redesign, typed feelings, the surah in brief, the shorter theme list). Update the Play Console Data safety form for the feelings cloud first.
+3. **Ship the Android build to Play closed testing.** A preview build with everything up to 1 December is ready to install (APK, built 1 December). Next: the Play closed test (12 or more testers for 14 days). Update the Play Console Data safety form for the feelings cloud first.
 
 ## Next, in order
 
 | # | What | Why | Uses | Effort |
 | --- | --- | --- | --- | --- |
-| 1 | **Khatm plan** | Finish the Qur'an in 30 days (a juz a day) or 7 days (a manzil a day), with a gentle daily marker. Ramadan starts around 8 February | Juz (shipped) and manzil (in QUL) | Low |
-| 2 | **More topics** | The index shows 499 named topics. About 840 have 2 or more verses; the rest were left out for having more than 15, which a topic page needs a way to handle | Topics | Low |
+| 1 | **Promote the Khatm plan for Ramadan** | The 30-day plan shipped (#101). Ramadan starts around 8 February, so promote it in January | Khatm plan (shipped) | Not code |
+| 2 | **7-day khatm** | A manzil a day, as a second plan length | Manzil (in QUL) | Low |
 | 3 | **Related wording** | Verses with near-identical wording, labelled "similar wording", not "similar meaning" | Similar ayahs (1,162 entries) | Low |
 | 4 | **Contents on Android** | The web reader's Contents (surahs beside each surah's introduction and passages), on the app | Ayah themes (shipped) | Low |
 
@@ -55,7 +55,8 @@ Quran.com is where you read. **MindfulVerse is where you sit with one surah, wri
 | Surah info (English) | Used: surah introductions |
 | Word by word | Used: Deeper look, with Dr Shehnaz's permission |
 | Ayah themes | Used: Verses by topic page, Circles portions, the reader's Contents, and the surah in brief and whole-surah reflection in Tadabbur (1,049 passages; the file lists each twice). 36 verses have no passage in the source (2:134, 40:61, 54:45 to 55, 55:56 to 78); they show as "No title in the source" |
-| Topics | Partly used: 499 shown. The file has 2,512 rows, but only about 840 are named topics with 2 or more verses |
+| Topics | Used: 720 named topics of up to 50 verses, shown fifteen at a time (#102). The file has 2,512 rows; about 840 are named topics with 2 or more verses, and the rest have over 50 verses or none |
+| Juz | Used: reader and the 30-day Khatm plan |
 | Manzil | Not used. **Next: 7-day khatm** |
 | Similar ayahs | Not used. **Next: related wording** |
 | Ruku | Not used. Ayah themes split surahs more finely and have titles, so they come first |
@@ -89,4 +90,11 @@ Quran.com is where you read. **MindfulVerse is where you sit with one surah, wri
   - **Contents in the reader** (#94, web): surahs beside each surah's introduction and passages, to jump anywhere.
   - **A shorter theme list** (#93, #96): four themes show and the rest fold away; "Last step" instead of "Step 3 of 3"; no step count on themes not yet started.
   - **Removed:** the Stats page (#95). Verses by topic moved to /topics; old links redirect.
+- **29 November to 1 December 2026 (web and Android):**
+  - **Khatm plan** (#101): the Qur'an in 30 days, a juz a day, following the calendar. You tap Done yourself; missed juz wait under "Also waiting", with no red and no "behind". Start on any day, such as the first of Ramadan. Synced with an account.
+  - **More topics** (#102): 720 topics instead of 499, now including topics of up to 50 verses, shown fifteen at a time.
+  - **Search by Arabic names** (#99): Musa also finds Moses, and about 50 other names.
+  - **Circles fixes** (#100): old links keep working, owners can leave, and only same-surah reflections count.
+  - **Feedback** now goes to mindfulverse.app@gmail.com (#103).
+  - **Housekeeping:** unused helpers removed and safe npm audit fixes (#98); Expo packages updated to SDK 58's versions (#104).
 - **Dropped:** subscriptions. MindfulVerse stays free.
