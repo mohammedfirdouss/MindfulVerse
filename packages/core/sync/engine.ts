@@ -65,7 +65,7 @@ export type SyncStatus =
   | "signed-out"
   | "switched-account";
 
-// --- account ownership of the local store -------------------------------
+// Account ownership of the local store.
 // localStorage carries no identity of its own. Without a marker, signing out
 // as A and in as B would push A's journal into B's account (and pull B's onto
 // A's device). We stamp the owning user id on every successful pass and refuse

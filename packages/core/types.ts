@@ -1,10 +1,6 @@
 import type { KhatmPlan } from "./khatm";
 
-// ============================================================================
-// DATA CONTRACT — the single source of truth for all bundled data shapes.
-// The data-pipeline and content agents PRODUCE these; the UI agents CONSUME them.
-// Do not change a shape without updating both sides.
-// ============================================================================
+// The shapes of all bundled data. Change a shape here and in the data build together.
 
 /** "surah:ayah", e.g. "2:255". */
 export type VerseKey = string;
