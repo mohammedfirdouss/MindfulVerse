@@ -13,5 +13,5 @@
     "noFallthroughCasesInSwitch": true,
     "outDir": "./.ts-out-sw"
   },
-  "include": ["src/sw.ts"]
+  "include": ["src/sw.ts", "src/lib/notificationClick.ts"]
 }
