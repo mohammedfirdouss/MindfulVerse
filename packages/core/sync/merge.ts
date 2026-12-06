@@ -182,16 +182,7 @@ export function pruneTombstones(
   });
 }
 
-type TadabburMark = LocalProgress["surahTadabbur"][string];
 type LastRead = NonNullable<LocalProgress["lastRead"]>;
-
-/** The further verse wins; on the same verse, the later write. */
-function laterTadabbur(a: TadabburMark, b: TadabburMark): TadabburMark {
-  if (a.ayah !== b.ayah) {
-    return a.ayah > b.ayah ? a : b;
-  }
-  return a.updatedAt >= b.updatedAt ? a : b;
-}
 
 /** The later read wins; a tie goes to the larger surah, then the larger
  *  ayah, so the result is the same whichever side is local. */
@@ -237,7 +228,14 @@ export function mergeProgress(
   ])) {
     const a = local.surahTadabbur[key];
     const b = remote.surahTadabbur[key];
-    surahTadabbur[key] = a && b ? laterTadabbur(a, b) : (a ?? b);
+    // Furthest ayah and latest visit, each kept on its own.
+    surahTadabbur[key] =
+      a && b
+        ? {
+            ayah: Math.max(a.ayah, b.ayah),
+            updatedAt: Math.max(a.updatedAt, b.updatedAt),
+          }
+        : (a ?? b);
   }
   const lastRead =
     local.lastRead && remote.lastRead

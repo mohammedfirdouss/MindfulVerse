@@ -1,10 +1,11 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   DAILY_VERSES,
   localDayIndex,
   verseKeyFor,
   verseOffset,
+  watchTodayVerseKey,
 } from "./dailyVerse";
 
 const n = DAILY_VERSES.length;
@@ -102,4 +103,52 @@ describe(localDayIndex, () => {
       expect(changes).toBe(RUN_DAYS);
     }
   );
+});
+
+describe(watchTodayVerseKey, () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** Stands in for visibilitychange (web) or AppState (Android). */
+  const resumable = () => {
+    let resume: (() => void) | null = null;
+    const onResume = (refresh: () => void) => {
+      resume = refresh;
+      return () => {
+        resume = null;
+      };
+    };
+    return { fire: () => resume?.(), onResume };
+  };
+
+  it("moves on to the new day's verse when the app comes back after midnight", async () => {
+    vi.useFakeTimers();
+    const lateNight = new Date(2027, 0, 1, 23, 59);
+    vi.setSystemTime(lateNight);
+    const keys: string[] = [];
+    const app = resumable();
+    const stop = watchTodayVerseKey("abc", (k) => keys.push(k), app.onResume);
+    await vi.waitFor(() => expect(keys).toHaveLength(1));
+    expect(keys[0]).toBe(verseKeyFor(localDayIndex(lateNight), "abc"));
+
+    const nextMorning = new Date(2027, 0, 2, 7, 0);
+    vi.setSystemTime(nextMorning);
+    app.fire();
+    await vi.waitFor(() => expect(keys).toHaveLength(2));
+    expect(keys[1]).toBe(verseKeyFor(localDayIndex(nextMorning), "abc"));
+    expect(keys[1]).not.toBe(keys[0]);
+    stop();
+  });
+
+  it("stops listening and drops a late answer once stopped", async () => {
+    const keys: string[] = [];
+    const app = resumable();
+    const stop = watchTodayVerseKey("abc", (k) => keys.push(k), app.onResume);
+    stop();
+    app.fire();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(keys).toHaveLength(0);
+  });
 });

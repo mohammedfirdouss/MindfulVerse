@@ -27,6 +27,8 @@ import {
   clearLocalProgress,
   getLastRead,
   getLocalProgress,
+  getSurahTadabbur,
+  latestSurahTadabbur,
   recordLastRead,
   recordSessionComplete,
   recordSessionStep,
@@ -58,6 +60,30 @@ describe(recordLastRead, () => {
     vi.useRealTimers();
     expect(store.get("mindfulverse.lastRead.v1")).toBe(before);
     expect(isDirty()).toBeFalsy();
+  });
+});
+
+describe(latestSurahTadabbur, () => {
+  it("follows the surah pondered most recently, even an earlier ayah", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(1000);
+    recordSurahTadabbur(2, 10);
+    vi.setSystemTime(2000);
+    recordSurahTadabbur(3, 7);
+    vi.setSystemTime(3000);
+    recordSurahTadabbur(2, 4);
+    vi.useRealTimers();
+    expect(latestSurahTadabbur()).toStrictEqual({ ayah: 10, surah: 2 });
+  });
+
+  it("keeps the furthest ayah while refreshing the time", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(1000);
+    recordSurahTadabbur(2, 10);
+    vi.setSystemTime(2000);
+    recordSurahTadabbur(2, 4);
+    vi.useRealTimers();
+    expect(getSurahTadabbur(2)).toStrictEqual({ ayah: 10, updatedAt: 2000 });
   });
 });
 

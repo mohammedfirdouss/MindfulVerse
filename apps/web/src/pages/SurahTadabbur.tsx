@@ -749,7 +749,7 @@ function SurahTadabburPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, params, ayahs.length]);
 
-  // Remember the furthest verse pondered (recordSurahTadabbur never regresses).
+  // Remember this verse: the furthest ayah never regresses, the time always moves.
   useEffect(() => {
     if (status !== "ready" || phase < 0 || ayahs.length === 0) {
       return;

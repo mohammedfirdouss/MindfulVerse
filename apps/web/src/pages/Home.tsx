@@ -7,7 +7,6 @@ import {
 } from "@mindfulverse/core/circles";
 import type { Circle } from "@mindfulverse/core/circles";
 import { getCircleSurah, STARTER_SURAHS } from "@mindfulverse/core/circleSurah";
-import { todayVerseKey } from "@mindfulverse/core/dailyVerse";
 import { loadAyahsByKeys, loadSurahs } from "@mindfulverse/core/data";
 import { checkedInToday } from "@mindfulverse/core/journal";
 import {
@@ -17,7 +16,6 @@ import {
   latestSurahTadabbur,
 } from "@mindfulverse/core/progress";
 import { streakLine } from "@mindfulverse/core/streakLine";
-import { useAccount } from "@mindfulverse/core/sync/auth";
 import { onSyncStatus } from "@mindfulverse/core/sync/engine";
 import { TRANSLATION_SOURCE_URL } from "@mindfulverse/core/translation";
 import type { Ayah, SurahMeta } from "@mindfulverse/core/types";
@@ -39,7 +37,9 @@ import CircleCount from "../components/CircleCount";
 import FollowUpCard from "../components/FollowUpCard";
 import KhatmCard from "../components/KhatmCard";
 import WeekRhythm from "../components/WeekRhythm";
+import { onConnectionOrTabBack, retryWhenBack } from "../lib/retryWhenBack";
 import { usePrefersReducedMotion } from "../lib/usePrefersReducedMotion";
+import { useVerseOfTheDay } from "../lib/useVerseOfTheDay";
 import {
   chooseLead,
   circleBeginAction,
@@ -247,9 +247,13 @@ function SurahLead({
 }
 
 export default function Home() {
-  const { user, loading: accountLoading } = useAccount();
-  const accountId = user?.id ?? null;
-  const [hero, setHero] = useState<Ayah | null>(null);
+  const verseKey = useVerseOfTheDay();
+  const [loadedHero, setHero] = useState<{ ayah: Ayah; key: string } | null>(
+    null
+  );
+  // Only today's verse shows as today's: yesterday's waits out of sight while
+  // the new one loads.
+  const hero = loadedHero?.key === verseKey ? loadedHero.ayah : null;
   const [surahs, setSurahs] = useState<Map<number, SurahMeta>>(new Map());
   const [mounted, setMounted] = useState(false);
   // Re-render when a sync lands, so the streak counts days from every device.
@@ -307,24 +311,18 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    let active = true;
     // Today's verse — from anywhere in the Qur'an, same as the check-in page.
-    // Each person has their own; wait for the account so it doesn't flip.
-    if (accountLoading) {
+    if (!verseKey) {
       return;
     }
-    todayVerseKey(accountId)
-      .then((key) => loadAyahsByKeys([key]))
-      .then((a) => {
-        if (active) {
-          setHero(a[0] ?? null);
-        }
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [accountId, accountLoading]);
+    // Offline after midnight the new day's surah is often not cached yet, so
+    // try again when the connection or the tab comes back.
+    return retryWhenBack(
+      () => loadAyahsByKeys([verseKey]),
+      (a) => setHero(a[0] ? { ayah: a[0], key: verseKey } : null),
+      onConnectionOrTabBack
+    );
+  }, [verseKey]);
 
   // Reveal the page straight away; only the verse waits for the account.
   useEffect(() => {
