@@ -1,6 +1,8 @@
 // Pure helpers for the Khatm screens: stepping the start day, where a juz
 // begins, and the card's lines. The plan's rules live in core (khatm.ts).
 import {
+  isDone,
+  isFinished,
   KHATM_DAYS,
   planDay,
   todayJuz,
@@ -60,7 +62,7 @@ export function cardState(plan: KhatmPlan | null, day: string): CardState {
   if (!plan) {
     return { kind: "none" };
   }
-  if (Object.values(plan.juz).filter((j) => j.done).length >= KHATM_DAYS) {
+  if (isFinished(plan)) {
     return { kind: "finished" };
   }
   const d = planDay(plan, day);
@@ -71,7 +73,7 @@ export function cardState(plan: KhatmPlan | null, day: string): CardState {
   return {
     day: d,
     kind: "active",
-    today: t !== null && plan.juz[String(t)]?.done !== true ? t : null,
+    today: t !== null && !isDone(plan, t) ? t : null,
     waiting: waitingJuz(plan, day),
   };
 }
