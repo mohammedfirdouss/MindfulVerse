@@ -1,3 +1,4 @@
+import { isDuplicateKeyError } from "../dbErrors";
 import {
   loadFollowUpState,
   remapFollowUpIds,
@@ -116,7 +117,7 @@ function clearAdopt(): void {
 
 /** True when this device already holds a *different* account's data. */
 export function ownerMismatch(stored: string | null, current: string): boolean {
-  return stored !== null && stored !== undefined && stored !== current;
+  return stored !== null && stored !== current;
 }
 
 let status: SyncStatus = "idle";
@@ -179,22 +180,6 @@ let knownSignedOut = false;
 
 const PULL_PAGE_SIZE = 1000;
 const PUSH_BATCH_SIZE = 100;
-
-/** A primary-key collision. Only harmless when the id is in this account. */
-function isDuplicateKey(err: unknown): boolean {
-  const e = err as {
-    code?: string | number;
-    statusCode?: number;
-    message?: string;
-  } | null;
-  const code = String(e?.code ?? "");
-  if (code === "23505" || code === "409" || e?.statusCode === 409) {
-    return true;
-  }
-  return /duplicate key|already exists|unique constraint|conflict/iu.test(
-    e?.message ?? ""
-  );
-}
 
 export async function syncNow(): Promise<void> {
   // Cleared before the auth check: an explicit call (sign-in, "Sync now") is
@@ -301,7 +286,8 @@ async function runPass(): Promise<void> {
         if (!rowErr) {
           continue;
         }
-        const duplicate = isDuplicateKey(rowErr);
+        // A primary-key collision. Only harmless when the id is in this account.
+        const duplicate = isDuplicateKeyError(rowErr);
         if (duplicate && remoteIds.has(row.id)) {
           continue; // already in this account
         }

@@ -17,7 +17,6 @@ declare let self: ServiceWorkerGlobalScope;
 precacheAndRoute(self.__WB_MANIFEST);
 cleanupOutdatedCaches();
 self.skipWaiting();
-self.addEventListener("activate", () => void self.clients.claim());
 
 // SPA fallback: any navigation (deep link, reload of /read/2 or /checkin) is
 // answered from the precached index.html, so routing works offline. This is
@@ -30,6 +29,7 @@ registerRoute(
       /^\/assets\//u,
       /^\/fonts\//u,
       /^\/(?:robots\.txt|sitemap\.xml)$/u,
+      /^\/\.well-known\//u,
     ],
   })
 );
@@ -56,9 +56,14 @@ registerRoute(
   })
 );
 
+// Take control of open pages at once and drop the old /data caches.
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    Promise.all([caches.delete("quran-data"), caches.delete("quran-data-v2")])
+    Promise.all([
+      self.clients.claim(),
+      caches.delete("quran-data"),
+      caches.delete("quran-data-v2"),
+    ])
   );
 });
 

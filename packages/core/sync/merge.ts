@@ -182,6 +182,20 @@ export function pruneTombstones(
   });
 }
 
+type LastRead = NonNullable<LocalProgress["lastRead"]>;
+
+/** The later read wins; a tie goes to the larger surah, then the larger
+ *  ayah, so the result is the same whichever side is local. */
+function laterRead(a: LastRead, b: LastRead): LastRead {
+  if (a.at !== b.at) {
+    return a.at > b.at ? a : b;
+  }
+  if (a.surah !== b.surah) {
+    return a.surah > b.surah ? a : b;
+  }
+  return a.ayah >= b.ayah ? a : b;
+}
+
 export function mergeProgress(
   local: LocalProgress,
   remote: LocalProgress | null
@@ -223,13 +237,10 @@ export function mergeProgress(
           }
         : (a ?? b);
   }
-  const lastRead = local.lastRead
-    ? remote.lastRead
-      ? local.lastRead.at >= remote.lastRead.at
-        ? local.lastRead
-        : remote.lastRead
-      : local.lastRead
-    : remote.lastRead;
+  const lastRead =
+    local.lastRead && remote.lastRead
+      ? laterRead(local.lastRead, remote.lastRead)
+      : (local.lastRead ?? remote.lastRead);
   return {
     khatm: mergeKhatm(local.khatm ?? null, remote.khatm ?? null),
     lastRead,

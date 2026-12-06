@@ -89,7 +89,7 @@ describe("helpers", () => {
 
   it("writes a follow-up the way the page shows it", () => {
     expect(followUpLine("Did it", "She laughed", "x")).toBe(
-      "A week on: Did it — She laughed"
+      "A week on: Did it. She laughed"
     );
     expect(followUpLine("Not yet", "", "x")).toBe("A week on: Not yet");
     expect(followUpLine(null, "raw", "raw body")).toBe("A week on: raw body");

@@ -3,12 +3,6 @@
   background: var(--cotton-raised);
   border: 1px solid var(--line);
 }
-.tad-about-clamp > p:last-child {
-  display: -webkit-box;
-  -webkit-line-clamp: 4;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
 .tad-reflect .dye-rule {
   margin: 6px 0 4px;
 }
@@ -268,15 +262,13 @@
   cursor: pointer;
   font-weight: 500;
   color: var(--ink-soft);
+  position: relative;
+  padding-right: 28px;
+  list-style: none;
 }
 .theme-done > summary:focus-visible {
   outline: 2px solid var(--indigo);
   outline-offset: 2px;
-}
-.theme-done > summary {
-  position: relative;
-  padding-right: 28px;
-  list-style: none;
 }
 .theme-done > summary::-webkit-details-marker {
   display: none;
@@ -326,30 +318,6 @@
 }
 
 /* The whole-surah reflection. */
-.sr-passages {
-  border: 0;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 2px;
-}
-.sr-passages legend {
-  padding: 0;
-  margin-bottom: 6px;
-}
-.sr-option {
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  min-height: 44px;
-  padding: 8px 0;
-  line-height: 1.4;
-  cursor: pointer;
-}
-.sr-option input {
-  margin-top: 3px;
-  accent-color: var(--indigo);
-}
 /* A select, not a text box: one line high, not the textarea's 112 px. */
 .tad-input.sr-select {
   min-height: 48px;

@@ -151,6 +151,35 @@ describe("mergeProgress and the Khatm plan", () => {
       mergeProgress({ ...empty, khatm: plan }, old as LocalProgress).khatm
     ).toStrictEqual(plan);
   });
+
+  it("keeps the later tadabbur mark when both sides are on the same verse", () => {
+    const older = {
+      ...empty,
+      surahTadabbur: { "2": { ayah: 7, updatedAt: 1 } },
+    };
+    const newer = {
+      ...empty,
+      surahTadabbur: { "2": { ayah: 7, updatedAt: 9 } },
+    };
+    expect(mergeProgress(older, newer).surahTadabbur["2"]).toStrictEqual({
+      ayah: 7,
+      updatedAt: 9,
+    });
+    expect(mergeProgress(newer, older).surahTadabbur["2"]).toStrictEqual({
+      ayah: 7,
+      updatedAt: 9,
+    });
+  });
+
+  it("settles a last-read tie the same way from either side", () => {
+    const a = { ...empty, lastRead: { at: 50, ayah: 3, surah: 2 } };
+    const b = { ...empty, lastRead: { at: 50, ayah: 1, surah: 18 } };
+    const c = { ...empty, lastRead: { at: 50, ayah: 9, surah: 18 } };
+    expect(mergeProgress(a, b).lastRead).toStrictEqual(b.lastRead);
+    expect(mergeProgress(b, a).lastRead).toStrictEqual(b.lastRead);
+    expect(mergeProgress(b, c).lastRead).toStrictEqual(c.lastRead);
+    expect(mergeProgress(c, b).lastRead).toStrictEqual(c.lastRead);
+  });
 });
 
 describe(mergeProgress, () => {

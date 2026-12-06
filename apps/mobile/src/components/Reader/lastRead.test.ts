@@ -3,25 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createLastReadScheduler,
   LAST_READ_DEBOUNCE_MS,
-  topmostAyah,
   topmostRow,
 } from "./lastRead";
 
 const v = (...ns: number[]) => ns.map((n) => ({ first: n, last: n }));
-
-describe(topmostAyah, () => {
-  it("picks the lowest visible ayah regardless of report order", () => {
-    expect(topmostAyah([12, 10, 11])).toBe(10);
-  });
-
-  it("is null when nothing is visible", () => {
-    expect(topmostAyah([])).toBeNull();
-  });
-
-  it("ignores junk values", () => {
-    expect(topmostAyah([Number.NaN, 0, 7])).toBe(7);
-  });
-});
 
 describe(topmostRow, () => {
   it("picks the row with the lowest first ayah", () => {

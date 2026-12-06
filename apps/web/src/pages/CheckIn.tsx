@@ -16,6 +16,7 @@ import type { CSSProperties, ReactNode } from "react";
 
 import { DyeRule } from "../components/Adire";
 import { shareVerse } from "../lib/share";
+import { usePrefersReducedMotion } from "../lib/usePrefersReducedMotion";
 import { useVerseOfTheDay } from "../lib/useVerseOfTheDay";
 
 import "./checkin.css";
@@ -49,13 +50,6 @@ function writeDraft(v: string): void {
 // under prefers-reduced-motion. Kept under 240ms so each step feels immediate.
 const STAGGER_MS = 40;
 const MAX_STAGGER_MS = 120;
-
-function prefersReducedMotion(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  );
-}
 
 function revealStyle(
   index: number,
@@ -143,7 +137,7 @@ export default function CheckIn() {
     };
   }, []);
 
-  const reduced = useMemo(() => prefersReducedMotion(), []);
+  const reduced = usePrefersReducedMotion();
 
   // Verse of the day.
   const [dailyAyah, setDailyAyah] = useState<Ayah | null>(null);

@@ -107,6 +107,7 @@ export interface JournalEntry {
       | "session"
       | "checkin"
       | "tadabbur"
+      // Legacy: only old entries carry "free"; nothing writes it now.
       | "free"
       | "intention"
       | "followup"

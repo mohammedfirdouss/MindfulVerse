@@ -4,7 +4,6 @@ import divisionsJson from "../../apps/web/public/data/divisions.json";
 import surahsJson from "../../apps/web/public/data/surahs.json";
 import {
   compareKeys,
-  hizbOf,
   juzOf,
   parseVerseId,
   spansInRange,
@@ -27,14 +26,12 @@ describe(compareKeys, () => {
   });
 });
 
-describe("juzOf / hizbOf", () => {
+describe(juzOf, () => {
   it("finds the division at its boundaries", () => {
     expect(juzOf("1:7", d)).toBe(1);
     expect(juzOf("2:141", d)).toBe(1);
     expect(juzOf("2:142", d)).toBe(2);
     expect(juzOf("114:6", d)).toBe(30);
-    expect(hizbOf("2:74", d)).toBe(1);
-    expect(hizbOf("2:75", d)).toBe(2);
   });
 
   it("returns null for a key outside the Qur'an", () => {

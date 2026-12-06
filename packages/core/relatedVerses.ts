@@ -3,10 +3,7 @@
 import type { VerseKey, VerseTopic } from "./types";
 
 /** A topic the verse belongs to, with the other verses under it. */
-export interface RelatedTopic {
-  name: string;
-  verses: VerseKey[];
-}
+export type RelatedTopic = VerseTopic;
 
 export const MAX_RELATED_TOPICS = 2;
 

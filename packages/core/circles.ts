@@ -7,6 +7,7 @@
 // counted by install id alone. A device can be in up to three circles; the
 // first is the one Home leads with. All of it is cached so Home works offline.
 import { clearCircleSurah, parseSurahNumber } from "./circleSurah";
+import { isDuplicateKeyError } from "./dbErrors";
 import { getInstallId, localDay } from "./installId";
 import { onEntryAdded } from "./journal";
 import { insforge } from "./sync/insforge";
@@ -259,11 +260,6 @@ function errorCode(err: unknown): string {
   return String(e?.code ?? e?.statusCode ?? e?.status ?? "");
 }
 
-function isDuplicate(err: unknown): boolean {
-  const code = errorCode(err);
-  return code === "23505" || code === "409";
-}
-
 const SIGNED_OUT_CODES = new Set([
   "42501",
   "PGRST301",
@@ -359,7 +355,7 @@ export async function createCircle(
         }
         return result;
       }
-      if (!isDuplicate(error)) {
+      if (!isDuplicateKeyError(error)) {
         return fail(toCircleError(error));
       }
     }
@@ -1001,7 +997,7 @@ export async function recordCircleReflection(
         day,
         install_id: getInstallId(),
       });
-      if (!error || isDuplicate(error)) {
+      if (!error || isDuplicateKeyError(error)) {
         sent.add(key);
       }
     }

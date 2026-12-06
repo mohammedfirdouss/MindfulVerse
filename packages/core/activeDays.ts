@@ -3,6 +3,7 @@
 // the InsForge `active_days` table.
 // Nothing else leaves the device. Never throws and never blocks startup.
 import { getJoinedCircle } from "./circles";
+import { isDuplicateKeyError } from "./dbErrors";
 import { getInstallId, localDay } from "./installId";
 import { insforge } from "./sync/insforge";
 
@@ -21,12 +22,6 @@ export interface ActiveDayRow {
 export type SendActiveDay = (row: ActiveDayRow) => Promise<unknown>;
 
 const LAST_DAY_KEY = "mindfulverse.activeDay.v1";
-
-function isDuplicate(err: unknown): boolean {
-  const e = err as { code?: string | number; statusCode?: number } | null;
-  const code = String(e?.code ?? "");
-  return code === "23505" || code === "409" || e?.statusCode === 409;
-}
 
 const sendToInsforge: SendActiveDay = async (row) => {
   const { error } = await insforge.database.from("active_days").insert([row]);
@@ -57,7 +52,7 @@ export async function recordActiveDay(
       install_id: getInstallId(),
       platform,
     });
-    if (!error || isDuplicate(error)) {
+    if (!error || isDuplicateKeyError(error)) {
       localStorage.setItem(LAST_DAY_KEY, day);
     }
     return true;

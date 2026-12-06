@@ -108,8 +108,6 @@ export const QUESTIONS = Object.freeze([
   { key: "research", label: PROMPTS.research },
 ] as const);
 
-export type QuestionKey = (typeof QUESTIONS)[number]["key"];
-
 /** Accessible label for the step diamonds. */
 export function questionStepLabel(step: number): string {
   return `Question ${step + 1} of ${QUESTIONS.length}`;
