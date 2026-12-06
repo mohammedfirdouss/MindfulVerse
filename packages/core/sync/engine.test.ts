@@ -98,6 +98,7 @@ import {
 } from "../followUps";
 import { addEntry, deleteEntry, getEntries, getTombstones } from "../journal";
 import { recordVisit, recordLastRead, getLocalProgress } from "../progress";
+import { isDirty, onDirty } from "../syncFlags";
 import { formatTadabburBody } from "../tadabburBody";
 import {
   makeDebounced,
@@ -426,5 +427,36 @@ describe("tombstone pruning", () => {
 
     expect(getTombstones().map((t) => t.id)).toStrictEqual([entry.id]);
     expect(getEntries()).toStrictEqual([]);
+  });
+});
+
+describe("writes during a running pass", () => {
+  it("runs one more pass when syncNow is called mid-pass, so the write is pushed", async () => {
+    onDirty(() => {});
+    const written: string[] = [];
+    duringPush = () => {
+      duringPush = null;
+      written.push(addEntry({ body: "late", prompt: "p" }).id);
+      void syncNow(); // what the debounced dirty sync does
+    };
+
+    await syncNow();
+    await settle();
+
+    expect(written).toHaveLength(1);
+    expect(inserted.map((r) => r.id)).toContain(written[0]);
+    expect(isDirty()).toBeFalsy();
+  });
+
+  it("keeps the dirty flag for a write made after the pass started", async () => {
+    onDirty(() => {});
+    duringPush = () => {
+      duringPush = null;
+      addEntry({ body: "late", prompt: "p" });
+    };
+
+    await syncNow();
+
+    expect(isDirty()).toBeTruthy();
   });
 });

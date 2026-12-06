@@ -11,7 +11,7 @@ import {
   replaceLocalProgress,
   clearLocalProgress,
 } from "../progress";
-import { isDirty, clearDirty, onDirty } from "../syncFlags";
+import { isDirty, clearDirty, dirtyGeneration, onDirty } from "../syncFlags";
 import type { LocalProgress } from "../types";
 // Local-first sync: pull remote → merge (commutative, from merge.ts) → write
 // merged state locally → push the diff. Runs on sign-in, foreground, reconnect
@@ -168,6 +168,9 @@ export function makeDebounced(fn: () => void, ms: number): () => void {
 }
 
 let inFlight = false;
+// Set when syncNow() is called while a pass is running: that call may carry a
+// write the running pass has already read past, so one more pass follows.
+let rerunRequested = false;
 // Set when a pass finds nobody signed in. Passive triggers (focus, reconnect,
 // the debounced dirty sync) skip while it's set so a signed-out user doesn't
 // hammer /auth on every tab focus or scroll pause; an explicit syncNow()
@@ -198,9 +201,12 @@ export async function syncNow(): Promise<void> {
   // always allowed to re-test whether somebody is signed in.
   knownSignedOut = false;
   if (inFlight) {
+    rerunRequested = true;
     return;
   }
   inFlight = true;
+  rerunRequested = false;
+  const startGeneration = dirtyGeneration();
   try {
     if (!getTriggers().isOnline()) {
       setStatus("offline");
@@ -362,12 +368,16 @@ export async function syncNow(): Promise<void> {
     }
 
     setSyncOwner(userId);
-    clearDirty();
+    clearDirty(startGeneration);
     setStatus("synced");
   } catch {
     setStatus(getTriggers().isOnline() ? "error" : "offline");
   } finally {
     inFlight = false;
+  }
+  if (rerunRequested) {
+    rerunRequested = false;
+    await syncNow();
   }
 }
 
