@@ -214,7 +214,14 @@ export function mergeProgress(
   ])) {
     const a = local.surahTadabbur[key];
     const b = remote.surahTadabbur[key];
-    surahTadabbur[key] = a && b ? (a.ayah >= b.ayah ? a : b) : (a ?? b);
+    // Furthest ayah and latest visit, each kept on its own.
+    surahTadabbur[key] =
+      a && b
+        ? {
+            ayah: Math.max(a.ayah, b.ayah),
+            updatedAt: Math.max(a.updatedAt, b.updatedAt),
+          }
+        : (a ?? b);
   }
   const lastRead = local.lastRead
     ? remote.lastRead

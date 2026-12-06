@@ -205,9 +205,28 @@ describe(mergeProgress, () => {
       },
     };
     const m = mergeProgress(base, remote);
-    expect(m.surahTadabbur["2"]).toStrictEqual({ ayah: 20, updatedAt: 90 });
+    expect(m.surahTadabbur["2"]).toStrictEqual({ ayah: 20, updatedAt: 100 });
     expect(m.surahTadabbur["3"]).toStrictEqual({ ayah: 1, updatedAt: 1 });
     expect(m.lastRead).toStrictEqual({ at: 200, ayah: 1, surah: 4 });
+  });
+
+  it("keeps the furthest ayah and the latest time per surah", () => {
+    const local = {
+      ...base,
+      surahTadabbur: { "2": { ayah: 4, updatedAt: 300 } },
+    };
+    const remote = {
+      ...base,
+      surahTadabbur: { "2": { ayah: 20, updatedAt: 90 } },
+    };
+    expect(mergeProgress(local, remote).surahTadabbur["2"]).toStrictEqual({
+      ayah: 20,
+      updatedAt: 300,
+    });
+    expect(mergeProgress(remote, local).surahTadabbur["2"]).toStrictEqual({
+      ayah: 20,
+      updatedAt: 300,
+    });
   });
 });
 
