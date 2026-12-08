@@ -29,6 +29,11 @@ export const query = async <Row>(
   return rows as Row[];
 };
 
+// A stolen or signed-out token works for 15 minutes elsewhere. The apps ask for a
+// new one before each call, so nothing older is needed here.
+const MAX_TOKEN_AGE_S = 60;
+const CLOCK_TOLERANCE_S = 5;
+
 /** The signed-in reader's id. Neon also signs tokens for signed-out visitors;
  *  those, and anything we can't verify, give null or throw. */
 export const userIdFromToken = async (
@@ -39,7 +44,9 @@ export const userIdFromToken = async (
   const { payload } = await jwtVerify(token, getKey, {
     algorithms: ["EdDSA"],
     audience: new URL(authUrl).origin,
+    clockTolerance: CLOCK_TOLERANCE_S,
     issuer: [authUrl, new URL(authUrl).origin],
+    maxTokenAge: MAX_TOKEN_AGE_S,
     requiredClaims: ["exp"],
   });
   return payload.role === "authenticated" && payload.sub ? payload.sub : null;

@@ -7,7 +7,7 @@ import {
 } from "@neon/neon-js";
 import { createAuthClient } from "@neon/neon-js/auth";
 
-import { fetchWithTimeout, REQUEST_TIMEOUT_MS } from "./fetchWithTimeout";
+import { fetchWithTimeout, timeoutSignal } from "./fetchWithTimeout";
 import { functionUrl } from "./functionUrl";
 import { NETWORK_ERROR, problemFrom } from "./neonErrors";
 
@@ -24,7 +24,12 @@ const auth =
   AUTH_URL && DATA_URL
     ? createAuthClient(AUTH_URL, {
         adapter: BetterAuthVanillaAdapter({
-          fetchOptions: { timeout: REQUEST_TIMEOUT_MS },
+          fetchOptions: {
+            // The library's own timeout stops once the headers arrive.
+            onRequest: (request) => {
+              request.signal = timeoutSignal(request.signal);
+            },
+          },
         }),
       })
     : null;
@@ -57,11 +62,16 @@ function setSignedIn(next: boolean): void {
   }
 }
 
-async function session() {
+// Skips the session Neon's library remembers.
+const ASK_SERVER = { headers: { "X-Force-Fetch": "true" } };
+
+async function session({ fresh = false } = {}) {
   if (!(auth && signedIn)) {
     return null;
   }
-  const { data, error } = await auth.getSession();
+  const { data, error } = await auth.getSession(
+    fresh ? { fetchOptions: ASK_SERVER } : undefined
+  );
   if (error) {
     throw new Error(error.message ?? NETWORK_ERROR);
   }
@@ -109,7 +119,8 @@ export const neonBackend: Backend = {
     return error;
   },
   invoke: async (name, body) => {
-    const token = (await session())?.session.token;
+    // The functions take only a token issued just now.
+    const token = (await session({ fresh: true }))?.session.token;
     const url = functionUrl(name);
     if (!(token && url)) {
       return { error: new Error(NOT_SET_UP) };

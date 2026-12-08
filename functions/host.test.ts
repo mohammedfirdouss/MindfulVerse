@@ -14,7 +14,13 @@ describe(userIdFromToken, () => {
       keys: [await exportJWK(ours.publicKey)],
     });
     const sign = async (
-      over: { aud?: string; exp?: string; iss?: string; role?: string } = {},
+      over: {
+        aud?: string;
+        exp?: string;
+        iat?: string;
+        iss?: string;
+        role?: string;
+      } = {},
       key = ours.privateKey
     ) =>
       await new SignJWT({ role: over.role ?? "authenticated" })
@@ -22,6 +28,7 @@ describe(userIdFromToken, () => {
         .setSubject("user-1")
         .setIssuer(over.iss ?? ORIGIN)
         .setAudience(over.aud ?? ORIGIN)
+        .setIssuedAt(over.iat ?? "0s")
         .setExpirationTime(over.exp ?? "15m")
         .sign(key);
     return { getKey, sign, theirs };
@@ -45,6 +52,7 @@ describe(userIdFromToken, () => {
     const { getKey, sign, theirs } = await setUp();
     const refused = [
       [await sign({ exp: "-1m" }), /"exp"/u],
+      [await sign({ iat: "-2m" }), /"iat"/u],
       [await sign({}, theirs.privateKey), /signature/u],
       [await sign({ iss: "https://other.example" }), /"iss"/u],
       [await sign({ aud: "https://other.example" }), /"aud"/u],
