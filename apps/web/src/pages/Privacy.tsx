@@ -16,7 +16,7 @@ export default function Privacy() {
     <article className="stack privacy">
       <header>
         <h1>Privacy</h1>
-        <p className="soft">Last updated 27 November 2026</p>
+        <p className="soft">Last updated 8 December 2026</p>
       </header>
 
       <p>
@@ -67,11 +67,16 @@ export default function Privacy() {
         follow you to another device. When you sign in, we store:
       </p>
       <ul>
-        <li>your email address and sign-in details (or your Google sign-in)</li>
+        <li>your email address and sign-in details</li>
+        <li>
+          if you use Google to sign in, the name and profile picture on your
+          Google account
+        </li>
+        <li>the IP address and the browser or device of each sign-in</li>
         <li>your journal entries</li>
         <li>
           your progress: the days you opened the app, where you are in each
-          surah and session, and the last verse you read
+          surah and session, the last verse you read, and your khatm plan
         </li>
         <li>
           if you turn on the daily reminder, the time and time zone for it and
@@ -87,20 +92,30 @@ export default function Privacy() {
         fix a problem you ask us to fix.
       </p>
 
+      <p>
+        If you ask for a <Link to="/developers">developer key</Link>, we store
+        your site’s name and address, and a contact email if you give one.
+      </p>
+
       <h2>Who helps run the app</h2>
       <ul>
         <li>
-          <strong>InsForge</strong> stores accounts and synced data, and sends
-          reminders.
+          <strong>Neon</strong>, owned by Databricks, stores accounts and synced
+          data, and sends reminders.
+        </li>
+        <li>
+          <strong>Resend</strong> sends the emails with your sign-up and
+          password codes, so it handles your email address.
         </li>
         <li>
           <strong>Vercel</strong> hosts the website and counts page views.
         </li>
         <li>
-          <strong>Expo</strong> delivers reminders to the Android app.
+          <strong>Expo</strong> delivers reminders to the Android app. On the
+          website, your browser’s own notification service does.
         </li>
         <li>
-          <strong>Google</strong> handles sign-in, only if you choose “Sign in
+          <strong>Google</strong> handles sign-in, only if you choose “Continue
           with Google”.
         </li>
       </ul>
