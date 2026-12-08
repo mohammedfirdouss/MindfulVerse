@@ -37,4 +37,23 @@ describe(fetchWithTimeout, () => {
     expect(outcome.status).toBe("rejected");
     expect(send.mock.calls[0]?.[1]?.method).toBe("POST");
   });
+
+  it("also ends a reply that stalls halfway", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", async (_input: unknown, init?: RequestInit) => {
+      const body = new ReadableStream({
+        start: (stream) => {
+          init?.signal?.addEventListener("abort", () =>
+            stream.error(new Error("aborted"))
+          );
+        },
+      });
+      return new Response(body);
+    });
+    const reply = await fetchWithTimeout("https://x.test");
+    const settled = Promise.allSettled([reply.text()]);
+    await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS);
+    const [outcome] = await settled;
+    expect(outcome.status).toBe("rejected");
+  });
 });

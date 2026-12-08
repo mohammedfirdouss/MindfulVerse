@@ -18,6 +18,10 @@ const HTTP_NO_CONTENT = 204;
 const HTTP_UNAUTHORIZED = 401;
 const HTTP_METHOD_NOT_ALLOWED = 405;
 const HTTP_SERVER_ERROR = 500;
+// A stolen or signed-out token works for 15 minutes elsewhere. Deleting can't be
+// undone, so it takes one issued just now.
+const MAX_TOKEN_AGE_S = 60;
+const CLOCK_TOLERANCE_S = 5;
 const BEARER_PATTERN = /^Bearer\s+(?<token>\S+)$/u;
 
 // No cookies are involved: only a request that carries the user's own token
@@ -103,7 +107,9 @@ export const userIdFromToken = async (
   const { payload } = await jwtVerify(token, getKey, {
     algorithms: ["EdDSA"],
     audience: new URL(authUrl).origin,
+    clockTolerance: CLOCK_TOLERANCE_S,
     issuer: [authUrl, new URL(authUrl).origin],
+    maxTokenAge: MAX_TOKEN_AGE_S,
     requiredClaims: ["exp"],
   });
   return payload.role === "authenticated" && payload.sub ? payload.sub : null;
