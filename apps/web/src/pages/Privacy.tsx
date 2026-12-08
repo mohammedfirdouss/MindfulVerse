@@ -94,7 +94,9 @@ export default function Privacy() {
 
       <p>
         If you ask for a <Link to="/developers">developer key</Link>, we store
-        your site’s name and address, and a contact email if you give one.
+        your site’s name and address, and a contact email if you give one. We
+        also store your IP address, to limit how many keys one person can ask
+        for.
       </p>
 
       <h2>Who helps run the app</h2>
@@ -130,8 +132,10 @@ export default function Privacy() {
           <strong>Your account:</strong> sign in, open{" "}
           <Link to="/account">Account</Link> and choose Delete account. This
           deletes your email and sign-in, your synced journal and progress, your
-          reminders and the circles you started, straight away. It can’t be
-          undone.
+          reminders and the circles you started from the app straight away. It
+          can’t be undone. Copies in our private backups are deleted within 35
+          days. If we ever have to restore a backup, we delete your account
+          again.
         </li>
         <li>
           <strong>This device:</strong> clear the site’s data in your browser,
