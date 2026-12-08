@@ -78,8 +78,8 @@ export type SyncStatus =
 // Account ownership of the local store.
 // localStorage carries no identity of its own. Without a marker, signing out
 // as A and in as B would push A's journal into B's account (and pull B's onto
-// A's device). We stamp the owning user id on every successful pass and refuse
-// to sync when it disagrees, until the user picks a resolution.
+// A's device). We stamp the owning user id before a pass saves anything here and
+// refuse to sync when it disagrees, until the user picks a resolution.
 const OWNER_KEY = "mindfulverse.sync.owner.v1";
 
 export function getSyncOwner(): string | null {
@@ -259,6 +259,12 @@ async function runPass(): Promise<void> {
         break;
       }
     }
+    // The account can change during any request.
+    if (ownerMismatch(getSyncOwner(), userId)) {
+      setStatus("switched-account");
+      return;
+    }
+    setSyncOwner(userId);
     let localEntries = getEntries();
     if (adoptPendingFor(userId)) {
       const adopted = adoptEntries(localEntries, remoteRows, randomId);
@@ -274,7 +280,12 @@ async function runPass(): Promise<void> {
     const remoteIds = new Set(remoteRows.map((r) => r.id));
 
     let pushFailed = false;
-    const toInsert = merged.toInsert.map(entryToRow);
+    // Requests go out as whoever is signed in by then. Naming the owner makes
+    // the database refuse the row if that is someone else.
+    const toInsert = merged.toInsert.map((e) => ({
+      ...entryToRow(e),
+      user_id: userId,
+    }));
     for (let i = 0; i < toInsert.length; i += PUSH_BATCH_SIZE) {
       const batch = toInsert.slice(i, i + PUSH_BATCH_SIZE);
       const { error } = await backend.database
@@ -325,6 +336,10 @@ async function runPass(): Promise<void> {
       setStatus("error");
       return;
     }
+    if (ownerMismatch(getSyncOwner(), userId)) {
+      setStatus("switched-account");
+      return;
+    }
     const remoteLp: LocalProgress | null = remoteProgress
       ? {
           khatm: parseKhatm(remoteProgress.khatm),
@@ -350,7 +365,9 @@ async function runPass(): Promise<void> {
           .from("progress")
           .update(row)
           .eq("user_id", userId)
-      : await backend.database.from("progress").insert([row]);
+      : await backend.database
+          .from("progress")
+          .insert([{ ...row, user_id: userId }]);
     if (error) {
       setStatus("error");
       return;
@@ -358,6 +375,11 @@ async function runPass(): Promise<void> {
 
     if (pushFailed) {
       setStatus("error");
+      return;
+    }
+
+    if (ownerMismatch(getSyncOwner(), userId)) {
+      setStatus("switched-account");
       return;
     }
 
@@ -373,7 +395,6 @@ async function runPass(): Promise<void> {
       replaceAll(getEntries(), keptTombstones);
     }
 
-    setSyncOwner(userId);
     clearDirty(startGeneration);
     setStatus("synced");
   } catch {

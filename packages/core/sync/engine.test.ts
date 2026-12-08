@@ -18,6 +18,8 @@ let authCalls = 0;
 let serverDown = false;
 /** Runs while the pass awaits the progress pull, i.e. mid-push. */
 let duringPush: (() => void) | null = null;
+/** Runs once the journal pull has its rows, before the pass sees them. */
+let duringPull: (() => void) | null = null;
 
 interface Row {
   id: string;
@@ -27,6 +29,7 @@ interface Row {
   context_ref: string | null;
   created_at: number;
   deleted_at?: number | null;
+  user_id?: string;
 }
 /** What the signed-in account already holds remotely. */
 let remoteJournal: Row[] = [];
@@ -41,6 +44,11 @@ let progressWrites = 0;
 /** The account's progress row, and the last one the engine wrote to it. */
 let remoteProgress: Record<string, unknown> | null = null;
 let writtenProgress: unknown = null;
+
+const NOT_YOURS = { code: "42501", message: "row-level security" };
+/** Like the database: a row without an owner goes to whoever is signed in. */
+const refused = (rows: { user_id?: string }[]): boolean =>
+  rows.some((r) => (r.user_id ?? currentUserId) !== currentUserId);
 
 const DUPLICATE = { code: "23505", message: "duplicate key value" };
 
@@ -65,10 +73,15 @@ function query(table: string): Record<string, unknown> {
   chain.range = (from: number, to: number) => {
     if (table === "journal_entries") {
       result = { data: remoteJournal.slice(from, to + 1), error: null };
+      duringPull?.();
     }
     return chain;
   };
   chain.insert = (rows: Row[]) => {
+    if (refused(rows)) {
+      result = { data: null, error: NOT_YOURS };
+      return chain;
+    }
     if (table === "progress") {
       progressWrites++;
     }
@@ -155,6 +168,7 @@ beforeEach(() => {
   currentUserId = "user-b";
   serverDown = false;
   duringPush = null;
+  duringPull = null;
   remoteJournal = [];
   foreignIds = new Set();
   inserted = [];
@@ -705,5 +719,65 @@ describe("a damaged owner stamp", () => {
     await syncNow();
     expect(getSyncStatus()).toBe("switched-account");
     expect(inserted).toStrictEqual([]);
+  });
+});
+
+describe("switching accounts while a pass is running", () => {
+  const theirs: Row = {
+    body: "already in A",
+    context_kind: null,
+    context_ref: null,
+    created_at: 1,
+    deleted_at: null,
+    id: "a-1",
+    prompt: "",
+  };
+  const switchToB = () => {
+    duringPull = null;
+    currentUserId = "user-b";
+    remoteJournal = [];
+    void syncNow();
+  };
+
+  it("never uploads one person's writing or progress to the other", async () => {
+    store.set(OWNER_KEY, "user-a");
+    currentUserId = "user-a";
+    addEntry({ body: "A's unsynced words", prompt: "" });
+    duringPull = switchToB;
+    await syncNow();
+    expect(inserted).toStrictEqual([]);
+    expect(progressWrites).toBe(0);
+    expect(getSyncOwner()).toBe("user-a");
+    expect(getSyncStatus()).toBe("switched-account");
+    expect(getEntries()).toHaveLength(1);
+  });
+
+  it("holds on a first sync too, before the device had an owner", async () => {
+    currentUserId = "user-a";
+    remoteJournal = [theirs];
+    duringPull = switchToB;
+    await syncNow();
+    expect(inserted).toStrictEqual([]);
+    expect(progressWrites).toBe(0);
+    expect(getSyncOwner()).toBe("user-a");
+    expect(getSyncStatus()).toBe("switched-account");
+  });
+
+  it('brings nothing back after "Start fresh"', async () => {
+    store.set(OWNER_KEY, "user-a");
+    currentUserId = "user-a";
+    remoteJournal = [theirs];
+    let fresh: Promise<void> | undefined;
+    // The new owner is stamped while the old pass still waits for its rows.
+    duringPull = () => {
+      switchToB();
+      store.set(OWNER_KEY, "user-b");
+      fresh = resolveOwnerMismatch("fresh");
+    };
+    await syncNow();
+    await fresh;
+    expect(inserted).toStrictEqual([]);
+    expect(getEntries()).toStrictEqual([]);
+    expect(getSyncOwner()).toBe("user-b");
   });
 });
