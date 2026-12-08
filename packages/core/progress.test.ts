@@ -27,6 +27,7 @@ import {
   clearLocalProgress,
   getLastRead,
   getLocalProgress,
+  getSessionProgress,
   getSurahTadabbur,
   latestSurahTadabbur,
   recordLastRead,
@@ -84,6 +85,14 @@ describe(latestSurahTadabbur, () => {
     recordSurahTadabbur(2, 4);
     vi.useRealTimers();
     expect(getSurahTadabbur(2)).toStrictEqual({ ayah: 10, updatedAt: 2000 });
+  });
+});
+
+describe(recordSessionStep, () => {
+  it("keeps the furthest step when going back", () => {
+    recordSessionStep("s", 3);
+    recordSessionStep("s", 1);
+    expect(getSessionProgress("s")).toStrictEqual({ step: 3 });
   });
 });
 

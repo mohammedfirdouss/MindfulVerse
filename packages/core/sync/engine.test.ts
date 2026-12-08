@@ -29,6 +29,10 @@ let remoteJournal: Row[] = [];
 let foreignIds = new Set<string>();
 /** Rows accepted by journal_entries inserts, in order. */
 let inserted: Row[] = [];
+/** When set, reading the account's progress row fails. */
+let progressReadFails = false;
+/** Inserts and updates sent to the progress table. */
+let progressWrites = 0;
 
 const DUPLICATE = { code: "23505", message: "duplicate key value" };
 
@@ -40,16 +44,25 @@ function query(table: string): Record<string, unknown> {
     then: (resolve: (v: { data: unknown; error: unknown }) => unknown) =>
       resolve(result),
   };
-  for (const m of ["select", "eq", "order", "update", "delete", "limit"]) {
+  for (const m of ["select", "eq", "order", "delete", "limit"]) {
     chain[m] = () => chain;
   }
-  chain.range = (from: number) => {
-    if (table === "journal_entries" && from === 0) {
-      result = { data: remoteJournal, error: null };
+  chain.update = () => {
+    if (table === "progress") {
+      progressWrites++;
+    }
+    return chain;
+  };
+  chain.range = (from: number, to: number) => {
+    if (table === "journal_entries") {
+      result = { data: remoteJournal.slice(from, to + 1), error: null };
     }
     return chain;
   };
   chain.insert = (rows: Row[]) => {
+    if (table === "progress") {
+      progressWrites++;
+    }
     if (table === "journal_entries") {
       const taken = new Set([
         ...foreignIds,
@@ -66,9 +79,12 @@ function query(table: string): Record<string, unknown> {
   };
   chain.maybeSingle = () => ({
     // oxlint-disable-next-line unicorn/no-thenable -- stands in for the SDK's awaitable builder
-    then: (resolve: (v: { data: null; error: null }) => unknown) => {
+    then: (resolve: (v: { data: null; error: unknown }) => unknown) => {
       duringPush?.();
-      return resolve({ data: null, error: null });
+      return resolve({
+        data: null,
+        error: progressReadFails ? { message: "read failed" } : null,
+      });
     },
   });
   return chain;
@@ -134,6 +150,8 @@ beforeEach(() => {
   remoteJournal = [];
   foreignIds = new Set();
   inserted = [];
+  progressReadFails = false;
+  progressWrites = 0;
 });
 
 describe(makeDebounced, () => {
@@ -482,5 +500,79 @@ describe("writes during a running pass", () => {
     await syncNow();
 
     expect(isDirty()).toBeTruthy();
+  });
+});
+
+describe("long journals", () => {
+  it("pulls every page, not just the first", async () => {
+    remoteJournal = Array.from({ length: 2001 }, (_, i) => ({
+      body: "b",
+      context_kind: null,
+      context_ref: null,
+      created_at: i,
+      deleted_at: null,
+      id: `r${i}`,
+      prompt: "p",
+    }));
+    await syncNow();
+    expect(getSyncStatus()).toBe("synced");
+    expect(getEntries()).toHaveLength(2001);
+  });
+
+  it("pushes every entry across batches, once each", async () => {
+    const ids = Array.from(
+      { length: 250 },
+      () => addEntry({ body: "b", prompt: "p" }).id
+    );
+    await syncNow();
+    expect(inserted).toHaveLength(250);
+    expect(new Set(inserted.map((r) => r.id))).toStrictEqual(new Set(ids));
+  });
+});
+
+describe("a failed progress read", () => {
+  it("reports an error and never writes over the account's progress", async () => {
+    recordVisit();
+    progressReadFails = true;
+    await syncNow();
+    expect(getSyncStatus()).toBe("error");
+    expect(progressWrites).toBe(0);
+    expect(isDirty()).toBeTruthy();
+
+    progressReadFails = false;
+    await syncNow();
+    expect(getSyncStatus()).toBe("synced");
+    expect(progressWrites).toBe(1);
+  });
+});
+
+describe("a damaged journal and sync", () => {
+  const KEY = "mindfulverse.journal.v1";
+  const ASIDE = "mindfulverse.journal.unreadable.v1";
+
+  it("restores from the account and keeps the damaged copy", async () => {
+    remoteJournal = [
+      {
+        body: "backed up",
+        context_kind: null,
+        context_ref: null,
+        created_at: 1,
+        deleted_at: null,
+        id: "r",
+        prompt: "p",
+      },
+    ];
+    store.set(KEY, "[broken");
+    await syncNow();
+    expect(getEntries().map((e) => e.body)).toStrictEqual(["backed up"]);
+    expect(store.get(ASIDE)).toBe("[broken");
+  });
+
+  it('"fresh" leaves nothing of the previous account behind', async () => {
+    store.set(OWNER_KEY, "user-a");
+    store.set(KEY, "[broken");
+    store.set(ASIDE, "[older");
+    await resolveOwnerMismatch("fresh");
+    expect([...store.values()].join(" ")).not.toMatch(/broken|older/u);
   });
 });

@@ -46,7 +46,7 @@ export interface SurahMeta {
  *  as a map keyed by ayah number (string). Text is cleaned, verbatim (no rewriting). */
 export type SurahTafsir = Record<string, string>;
 
-/** A surah's introduction (Ibn Kathir). Served from /data/info/{n}.json. */
+/** A surah's introduction (Maududi's Tafhim al-Qur'an). Served from /data/info/{n}.json. */
 export interface SurahInfo {
   surah: number;
   name: string;

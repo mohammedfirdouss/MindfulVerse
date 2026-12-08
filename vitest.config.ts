@@ -1,7 +1,7 @@
 import { defineConfig } from "vitest/config";
 
-// One vitest run for the whole repo: the shared core, the web app, and the
-// InsForge edge-function logic. Playwright specs (apps/web/e2e) run via
+// One vitest run for the whole repo: the shared core, the apps, the InsForge
+// edge-function logic and the bundled Qur'an data. Playwright specs (apps/web/e2e) run via
 // `npm run test:e2e`, not vitest — the include globs keep the runners apart.
 export default defineConfig({
   test: {
@@ -10,6 +10,7 @@ export default defineConfig({
       "packages/*/**/*.test.{ts,tsx}",
       "apps/*/src/**/*.test.{ts,tsx}",
       "functions/**/*.test.ts",
+      "scripts/**/*.test.mjs",
     ],
   },
 });

@@ -54,6 +54,14 @@ jobs:
         if: ${{ !cancelled() }}
         run: npm run typecheck -w @mindfulverse/mobile
 
+      - name: Typecheck edge functions
+        if: ${{ !cancelled() }}
+        run: npm run typecheck:functions
+
+      - name: Typecheck promo
+        if: ${{ !cancelled() }}
+        run: npm run typecheck:promo
+
       - name: Test
         if: ${{ !cancelled() }}
         run: npm test

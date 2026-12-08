@@ -18,11 +18,13 @@ vi.stubGlobal("localStorage", {
 
 import {
   addEntry,
+  clearJournal,
   deleteEntry,
   getEntries,
   getTombstones,
   JOURNAL_SAVED_EVENT,
   onEntryAdded,
+  replaceAll,
 } from "./journal";
 
 const UUID_PATTERN =
@@ -97,5 +99,102 @@ describe(deleteEntry, () => {
     expect(() => deleteEntry(entry.id)).toThrow("quota exceeded");
     expect(getEntries().map((e) => e.id)).toStrictEqual([entry.id]);
     expect(getTombstones()).toStrictEqual([]);
+  });
+});
+
+describe("a journal that cannot be read", () => {
+  const KEY = "mindfulverse.journal.v1";
+  const ASIDE = "mindfulverse.journal.unreadable.v1";
+  const CUT_OFF = '[{"id":"a","createdAt":1,"prompt":"p","body":"years of wr';
+
+  it.each([CUT_OFF, "null", "{}", '"text"'])("reads %s as empty", (raw) => {
+    store.set(KEY, raw);
+    expect(getEntries()).toStrictEqual([]);
+    expect(store.get(KEY)).toBe(raw);
+  });
+
+  it("sets the old text aside before a new entry replaces it", () => {
+    store.set(KEY, CUT_OFF);
+    const entry = addEntry({ body: "new", prompt: "p" });
+    expect(store.get(ASIDE)).toBe(CUT_OFF);
+    expect(getEntries().map((e) => e.id)).toStrictEqual([entry.id]);
+  });
+
+  it("sets it aside before sync writes too", () => {
+    store.set(KEY, CUT_OFF);
+    replaceAll([], []);
+    expect(store.get(ASIDE)).toBe(CUT_OFF);
+  });
+
+  it("leaves the journal alone when the copy cannot be kept", () => {
+    store.set(KEY, CUT_OFF);
+    failKey = ASIDE;
+    expect(() => addEntry({ body: "new", prompt: "p" })).toThrow(
+      "quota exceeded"
+    );
+    expect(store.get(KEY)).toBe(CUT_OFF);
+  });
+
+  it("keeps every damaged copy, and the same one only once", () => {
+    for (const raw of [CUT_OFF, "[broken", CUT_OFF]) {
+      store.set(KEY, raw);
+      addEntry({ body: "new", prompt: "p" });
+    }
+    expect(store.get(ASIDE)).toBe(CUT_OFF);
+    expect(store.get(`${ASIDE}.2`)).toBe("[broken");
+    expect(store.has(`${ASIDE}.3`)).toBeFalsy();
+  });
+
+  it("still shows the good entries beside a damaged one", () => {
+    const good = { body: "kept", createdAt: 2, id: "good", prompt: "p" };
+    const raw = JSON.stringify([null, { body: "no id" }, good]);
+    store.set(KEY, raw);
+    expect(getEntries()).toStrictEqual([good]);
+    addEntry({ body: "new", prompt: "p" });
+    expect(getEntries()).toHaveLength(2);
+    expect(store.get(ASIDE)).toBe(raw);
+  });
+
+  it.each([
+    { kind: "tadabbur", ref: 5 },
+    { kind: "session", ref: {} },
+    { ref: "1:1" },
+    "text",
+  ])("keeps the words of an entry with a damaged context: %j", (context) => {
+    const words = { body: "kept", createdAt: 2, id: "good", prompt: "p" };
+    const raw = JSON.stringify([{ ...words, context }]);
+    store.set(KEY, raw);
+    expect(getEntries()).toStrictEqual([words]);
+    addEntry({ body: "new", prompt: "p" });
+    expect(store.get(ASIDE)).toBe(raw);
+  });
+
+  it("sets nothing aside for a healthy journal", () => {
+    addEntry({ body: "one", prompt: "p" });
+    addEntry({ body: "two", prompt: "p" });
+    expect([...store.keys()].filter((k) => k.startsWith(ASIDE))).toStrictEqual(
+      []
+    );
+  });
+
+  it("removes the copies when the journal is cleared", () => {
+    for (const raw of [CUT_OFF, "[broken"]) {
+      store.set(KEY, raw);
+      addEntry({ body: "new", prompt: "p" });
+    }
+    clearJournal();
+    expect(
+      [...store.keys()].filter((k) => k.startsWith("mindfulverse.journal"))
+    ).toStrictEqual([]);
+  });
+
+  it("ignores damaged deletion markers", () => {
+    store.set("mindfulverse.journal.deleted.v1", "null");
+    expect(getTombstones()).toStrictEqual([]);
+    store.set(
+      "mindfulverse.journal.deleted.v1",
+      JSON.stringify([null, { deletedAt: 1, id: "x" }])
+    );
+    expect(getTombstones()).toStrictEqual([{ deletedAt: 1, id: "x" }]);
   });
 });

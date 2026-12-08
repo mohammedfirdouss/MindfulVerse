@@ -13,6 +13,13 @@
 // using the new address first) never duplicates or brings back a deleted
 // entry. The old address keeps its copy untouched.
 
+import {
+  keepIfUnreadable,
+  parseEntries,
+  setAside,
+  UNREADABLE_KEY,
+} from "@mindfulverse/core/journal";
+
 export const OLD_HOST = "mindfulverse.vercel.app";
 export const NEW_ORIGIN = "https://mindfulverse.app";
 export const STORE_PREFIX = "mindfulverse.";
@@ -141,7 +148,8 @@ function unionBy(
 export function mergeStores(current: Store, incoming: Store): Store {
   const writes: Store = {};
   for (const [key, value] of Object.entries(incoming)) {
-    if (current[key] === undefined) {
+    // Kept copies of a damaged journal are added by moveToNewAddress.
+    if (current[key] === undefined && !key.startsWith(UNREADABLE_KEY)) {
       writes[key] = value;
     }
   }
@@ -157,8 +165,8 @@ export function mergeStores(current: Store, incoming: Store): Store {
   }
   if (incoming[JOURNAL_KEY] !== undefined) {
     const entries = unionBy(
-      parseArray(current[JOURNAL_KEY]),
-      parseArray(incoming[JOURNAL_KEY]),
+      parseEntries(current[JOURNAL_KEY]).entries,
+      parseEntries(incoming[JOURNAL_KEY]).entries,
       "id"
     ).filter((e) => !deleted.has(idOf(e, "id")));
     writes[JOURNAL_KEY] = JSON.stringify(entries);
@@ -272,6 +280,13 @@ export async function moveToNewAddress(): Promise<boolean> {
       const current = readStore();
       const { merge, markMoved } = acceptPayload(referrerHost(), current);
       if (merge) {
+        keepIfUnreadable(current[JOURNAL_KEY]);
+        keepIfUnreadable(incoming[JOURNAL_KEY]);
+        for (const [key, value] of Object.entries(incoming)) {
+          if (key.startsWith(UNREADABLE_KEY)) {
+            setAside(value);
+          }
+        }
         for (const [key, value] of Object.entries(
           mergeStores(current, incoming)
         )) {
