@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 
 import { surahNameInTime, verseShareText, verseUrl } from "./shareText";
@@ -27,12 +29,63 @@ describe(verseShareText, () => {
     expect(verseShareText(ayah)).toContain("\n\nQur’an 94:5, translated by");
   });
 
-  it("never changes the translation", () => {
-    // Some verses open a quotation that a later verse closes.
-    const translation = "He said, “My Lord—put my heart at peace for me";
-    expect(verseShareText({ ...ayah, translation })).toContain(
-      `\n\n${translation}\n\n`
+  const shared = (translation: string) =>
+    verseShareText({ ...ayah, translation }).split("\n\n")[1];
+
+  it("closes a quotation that a later verse closes", () => {
+    expect(shared("He said, “My Lord, put my heart at peace for me")).toBe(
+      "He said, “My Lord, put my heart at peace for me”"
     );
+  });
+
+  it("opens a quotation that an earlier verse opened", () => {
+    expect(shared("You are always watching over us.”")).toBe(
+      "“You are always watching over us.”"
+    );
+  });
+
+  it("opens one that ends with the wrong mark, as 26:17 does", () => {
+    expect(shared("Let the Children of Israel go with us.'“")).toBe(
+      "“Let the Children of Israel go with us.'“"
+    );
+  });
+
+  it("leaves a finished quotation alone", () => {
+    for (const whole of [
+      "He said, “I am with you.” Then he left.",
+      "They said, “The people say, `We believe.'“",
+      "Say, travel through the earth.”",
+      "So with hardship comes ease.",
+    ]) {
+      expect(shared(whole)).toBe(whole);
+    }
+  });
+
+  it("changes no verse except for a quote mark at either end", () => {
+    const odd: string[] = [];
+    for (let surah = 1; surah <= 114; surah++) {
+      const verses: { ayah: number; translation: string }[] = JSON.parse(
+        readFileSync(
+          new URL(
+            `../../apps/web/public/data/quran/${surah}.json`,
+            import.meta.url
+          ),
+          "utf-8"
+        )
+      );
+      for (const { ayah: n, translation } of verses) {
+        const allowed = [
+          translation,
+          `${translation}”`,
+          `“${translation}`,
+          `“${translation}”`,
+        ];
+        if (!allowed.includes(shared(translation) ?? "")) {
+          odd.push(`${surah}:${n}`);
+        }
+      }
+    }
+    expect(odd).toStrictEqual([]);
   });
 
   it("links straight to the verse", () => {
