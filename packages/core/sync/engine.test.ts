@@ -1,5 +1,5 @@
 // Account-owner guard. Runs in the "node" env with the same localStorage stub
-// pattern as syncFlags.test.ts, plus a thenable stub for the InsForge client.
+// pattern as syncFlags.test.ts, plus a thenable stub for the backend.
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 const store = new Map<string, string>();
@@ -15,6 +15,7 @@ vi.stubGlobal("localStorage", {
 
 let currentUserId: string | null = "user-b";
 let authCalls = 0;
+let serverDown = false;
 /** Runs while the pass awaits the progress pull, i.e. mid-push. */
 let duringPush: (() => void) | null = null;
 
@@ -99,16 +100,14 @@ function query(table: string): Record<string, unknown> {
 }
 
 // Partial fakes: `as never` lets the typed vi.mock accept them.
-vi.mock(import("./insforge"), () => ({
-  insforge: {
-    auth: {
-      getCurrentUser: async () => {
-        authCalls++;
-        return {
-          data: currentUserId ? { user: { id: currentUserId } } : null,
-          error: null,
-        };
-      },
+vi.mock(import("./backend"), () => ({
+  backend: {
+    currentUser: async () => {
+      authCalls++;
+      if (serverDown) {
+        throw new TypeError("Failed to fetch");
+      }
+      return currentUserId ? { email: "", id: currentUserId } : null;
     },
     database: { from: (table: string) => query(table) },
   } as never,
@@ -154,6 +153,7 @@ const settle = () => new Promise((r) => setTimeout(r, 0));
 beforeEach(() => {
   store.clear();
   currentUserId = "user-b";
+  serverDown = false;
   duringPush = null;
   remoteJournal = [];
   foreignIds = new Set();
@@ -375,6 +375,37 @@ describe("push duplicate keys", () => {
     addEntry({ body: "b", prompt: "p" });
     await resolveOwnerMismatch("fresh");
     expect(getSyncStatus()).toBe("signed-out");
+    expect(getEntries()).toHaveLength(1);
+    expect(getSyncOwner()).toBe("user-a");
+  });
+});
+
+describe("when the server can't be reached", () => {
+  it("keeps syncing on later writes instead of acting signed out", async () => {
+    serverDown = true;
+    await syncNow();
+    expect(getSyncStatus()).toBe("error");
+    serverDown = false;
+
+    initSync();
+    await settle();
+    serverDown = true;
+    await syncNow();
+    serverDown = false;
+    vi.useFakeTimers();
+    authCalls = 0;
+    addEntry({ body: "b", prompt: "p" });
+    await vi.advanceTimersByTimeAsync(DIRTY_DEBOUNCE_MS);
+    vi.useRealTimers();
+    expect(authCalls).toBe(1);
+    expect(getSyncStatus()).toBe("synced");
+  });
+
+  it("clears nothing when someone chooses to start fresh", async () => {
+    store.set(OWNER_KEY, "user-a");
+    addEntry({ body: "b", prompt: "p" });
+    serverDown = true;
+    await resolveOwnerMismatch("fresh");
     expect(getEntries()).toHaveLength(1);
     expect(getSyncOwner()).toBe("user-a");
   });

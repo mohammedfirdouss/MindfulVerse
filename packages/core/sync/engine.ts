@@ -28,8 +28,7 @@ import type { LocalProgress } from "../types";
 // merged state locally → push the diff. Runs on sign-in, foreground, reconnect
 // (via the host's SyncTriggers), and debounced after local writes. Failures set status and retry on the next
 // trigger — they never surface as exceptions to callers.
-import { getCurrentUser, SYNC_OWNER_KEY } from "./currentUser";
-import { insforge } from "./insforge";
+import { backend } from "./backend";
 import {
   adoptEntries,
   mergeJournal,
@@ -81,7 +80,7 @@ export type SyncStatus =
 // as A and in as B would push A's journal into B's account (and pull B's onto
 // A's device). We stamp the owning user id on every successful pass and refuse
 // to sync when it disagrees, until the user picks a resolution.
-const OWNER_KEY = SYNC_OWNER_KEY;
+const OWNER_KEY = "mindfulverse.sync.owner.v1";
 
 export function getSyncOwner(): string | null {
   try {
@@ -220,12 +219,8 @@ async function runPass(): Promise<void> {
       setStatus("offline");
       return;
     }
-    const { data: userData, error: authErr } = await getCurrentUser();
-    const userId = userData?.user?.id;
-    // An auth error here is indistinguishable from signed-out (a cold load
-    // while logged out can surface as a refresh 401) — both mean "cannot
-    // sync as a user".
-    if (authErr || !userId) {
+    const userId = (await backend.currentUser())?.id;
+    if (!userId) {
       knownSignedOut = true;
       setStatus("signed-out");
       return;
@@ -246,7 +241,7 @@ async function runPass(): Promise<void> {
     // re-push rows forever.
     const remoteRows: RemoteJournalRow[] = [];
     for (let from = 0; ; from += PULL_PAGE_SIZE) {
-      const { data: page, error: pullErr } = await insforge.database
+      const { data: page, error: pullErr } = await backend.database
         .from("journal_entries")
         .select(
           "id, prompt, body, context_kind, context_ref, created_at, deleted_at"
@@ -282,7 +277,7 @@ async function runPass(): Promise<void> {
     const toInsert = merged.toInsert.map(entryToRow);
     for (let i = 0; i < toInsert.length; i += PUSH_BATCH_SIZE) {
       const batch = toInsert.slice(i, i + PUSH_BATCH_SIZE);
-      const { error } = await insforge.database
+      const { error } = await backend.database
         .from("journal_entries")
         .insert(batch);
       if (!error) {
@@ -290,7 +285,7 @@ async function runPass(): Promise<void> {
       }
       // One bad row must not sink the batch: retry row-by-row.
       for (const row of batch) {
-        const { error: rowErr } = await insforge.database
+        const { error: rowErr } = await backend.database
           .from("journal_entries")
           .insert([row]);
         if (!rowErr) {
@@ -311,7 +306,7 @@ async function runPass(): Promise<void> {
     }
     for (const id of merged.toDelete) {
       const tomb = merged.tombstones.find((t) => t.id === id);
-      const { error } = await insforge.database
+      const { error } = await backend.database
         .from("journal_entries")
         .update({ deleted_at: tomb?.deletedAt ?? Date.now() })
         .eq("id", id);
@@ -321,7 +316,7 @@ async function runPass(): Promise<void> {
     }
 
     // --- progress ---
-    const { data: remoteProgress, error: progErr } = await insforge.database
+    const { data: remoteProgress, error: progErr } = await backend.database
       .from("progress")
       .select("visits, session_progress, surah_tadabbur, last_read, khatm")
       .eq("user_id", userId)
@@ -351,11 +346,11 @@ async function runPass(): Promise<void> {
       visits: mergedProgress.visits,
     };
     const { error } = remoteProgress
-      ? await insforge.database
+      ? await backend.database
           .from("progress")
           .update(row)
           .eq("user_id", userId)
-      : await insforge.database.from("progress").insert([row]);
+      : await backend.database.from("progress").insert([row]);
     if (error) {
       setStatus("error");
       return;
@@ -397,9 +392,14 @@ async function runPass(): Promise<void> {
 export async function resolveOwnerMismatch(
   choice: "merge" | "fresh"
 ): Promise<void> {
-  const { data, error } = await getCurrentUser();
-  const userId = data?.user?.id;
-  if (error || !userId) {
+  let userId: string | undefined;
+  try {
+    userId = (await backend.currentUser())?.id;
+  } catch {
+    // Out of reach: change nothing, so the person can choose again.
+    return;
+  }
+  if (!userId) {
     knownSignedOut = true;
     setStatus("signed-out");
     return;
