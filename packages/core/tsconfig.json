@@ -6,6 +6,10 @@
     "target": "ES2022",
     "lib": ["ES2022"],
     "types": [],
+    // The InsForge SDK's types are written for zod 3, but package.json installs
+    // zod 4 for its security fix. Without its zod 3 types the SDK's user and
+    // sign-in types all become `any`. For tsc only, here and in the apps.
+    "paths": { "zod": ["../../node_modules/zod/v3/index.d.ts"] },
     "module": "ESNext",
     "moduleResolution": "bundler",
     "allowImportingTsExtensions": true,
