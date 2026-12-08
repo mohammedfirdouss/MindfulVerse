@@ -5,7 +5,6 @@ import { VitePWA } from "vite-plugin-pwa";
 // Offline-first PWA. Quran data lives in /public/data and is fetched at runtime,
 // then cached by the service worker so the app works fully offline after first load.
 export default defineConfig({
-  // .env / .env.local stay at the repo root (shared with the InsForge CLI setup).
   // The PDF export (pdf-lib and its fonts) is one large chunk, loaded only
   // when someone exports their journal. Everything else is well under this.
   build: {
@@ -14,6 +13,14 @@ export default defineConfig({
     target: ["es2020", "edge88", "firefox78", "chrome87", "safari14"],
   },
   envDir: "../..", // resolved against this app root
+  // Only these Neon names, in full: the same file holds the database password.
+  envPrefix: [
+    "VITE_",
+    "NEON_AUTH_BASE_URL",
+    "NEON_BRANCH_ID",
+    "NEON_DATA_API_URL",
+    "NEON_FUNCTION_HOST_SUFFIX",
+  ],
   plugins: [
     react(),
     VitePWA({

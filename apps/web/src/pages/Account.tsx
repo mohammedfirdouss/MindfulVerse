@@ -1,6 +1,7 @@
 import { track } from "@mindfulverse/core/analytics";
 import { leaveCircle } from "@mindfulverse/core/circles";
 import { useAccount } from "@mindfulverse/core/sync/auth";
+import { backend } from "@mindfulverse/core/sync/backend";
 import { deleteAccount } from "@mindfulverse/core/sync/deleteAccount";
 import {
   getSyncStatus,
@@ -10,7 +11,6 @@ import {
   syncNow,
 } from "@mindfulverse/core/sync/engine";
 import type { SyncStatus } from "@mindfulverse/core/sync/engine";
-import { insforge } from "@mindfulverse/core/sync/insforge";
 // /account — optional identity. The whole app works signed-out; an account
 // only backs up your journal and progress across devices.
 import { useEffect, useRef, useState } from "react";
@@ -26,9 +26,20 @@ import {
 } from "../lib/push";
 import { getTheme, setTheme } from "../lib/theme";
 import type { Theme } from "../lib/theme";
+import {
+  confirmEmail,
+  forgetSession,
+  resetPassword,
+  sendPasswordCode,
+  signIn,
+  signInWithGoogle,
+  signOut as endSession,
+  signUp,
+} from "../platform/neon";
+import type { SignInOutcome } from "../platform/neon";
 
-const NETWORK_ERROR =
-  "Couldn't reach the server. Check your connection and try again.";
+const MIN_PASSWORD_LENGTH = 8;
+type Mode = "signin" | "signup" | "reset";
 
 function notificationsBlocked(): boolean {
   return "Notification" in window && Notification.permission === "denied";
@@ -60,14 +71,14 @@ function GoogleMark() {
 export default function Account() {
   const { user, loading, refresh } = useAccount();
   const [status, setStatus] = useState<SyncStatus>(getSyncStatus());
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const [mode, setMode] = useState<Mode>("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [otp, setOtp] = useState("");
   const [pendingVerification, setPendingVerification] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [oauthProviders, setOauthProviders] = useState<string[]>([]);
+  const [resetCodeSent, setResetCodeSent] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const [reminderOn, setReminderOn] = useState(false);
@@ -98,14 +109,6 @@ export default function Account() {
       }),
     []
   );
-
-  useEffect(() => {
-    // Enabled providers come from backend metadata; render only what exists.
-    insforge.auth
-      .getPublicAuthConfig()
-      .then(({ data }) => setOauthProviders(data?.oAuthProviders ?? []))
-      .catch(() => setOauthProviders([]));
-  }, []);
 
   useEffect(() => {
     if (!user || pushSupport() !== "ok") {
@@ -195,80 +198,98 @@ export default function Account() {
       : "Signed in.";
   }
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
+  function switchMode(next: Mode) {
+    setMode(next);
+    setPassword("");
+    setOtp("");
+    setResetCodeSent(false);
+    setError(null);
+    setNotice(null);
+  }
+
+  async function finishSignIn(type: "account_signin" | "account_signup") {
+    track({ method: "password", type });
+    setPendingVerification(false);
+    setMode("signin");
+    setResetCodeSent(false);
+    setOtp("");
+    setPassword("");
+    await refresh();
+    await syncNow();
+    setNotice(signedInNotice());
+  }
+
+  async function submitForm(send: () => Promise<string | null>) {
     setError(null);
     setBusy(true);
     try {
-      if (mode === "signup") {
-        const { data, error: failure } = await insforge.auth.signUp({
-          email,
-          password,
-        });
-        if (failure) {
-          setNotice(null);
-          return setError(failure.message);
-        }
-        if (data?.requireEmailVerification) {
-          setPendingVerification(true);
-          setNotice("Check your email for a 6-digit code.");
-          return;
-        }
-        track({ method: "password", type: "account_signup" });
-      } else {
-        const { error: failure } = await insforge.auth.signInWithPassword({
-          email,
-          password,
-        });
-        if (failure) {
-          setNotice(null);
-          return setError(failure.message);
-        }
-        track({ method: "password", type: "account_signin" });
+      const problem = await send();
+      if (problem) {
+        setNotice(null);
+        setError(problem);
       }
-      await refresh();
-      await syncNow();
-      setNotice(signedInNotice());
-    } catch {
-      setNotice(null);
-      setError(NETWORK_ERROR);
     } finally {
       setBusy(false);
     }
   }
 
-  async function submitCode(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    setBusy(true);
-    try {
-      const { error: failure } = await insforge.auth.verifyEmail({
-        email,
-        otp,
-      });
-      if (failure) {
-        setNotice(null);
-        return setError(failure.message);
-      }
-      track({ method: "password", type: "account_signup" });
-      setPendingVerification(false);
-      setOtp("");
-      await refresh();
-      await syncNow();
-      setNotice(signedInNotice());
-    } catch {
-      setNotice(null);
-      setError(NETWORK_ERROR);
-    } finally {
-      setBusy(false);
+  async function settle(
+    { needsCode, problem }: SignInOutcome,
+    type: "account_signin" | "account_signup"
+  ): Promise<string | null> {
+    if (problem) {
+      return problem;
     }
+    if (needsCode) {
+      setOtp("");
+      setPendingVerification(true);
+      setNotice("Check your email for a 6-digit code.");
+    } else {
+      await finishSignIn(type);
+    }
+    return null;
+  }
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    void submitForm(async () => {
+      if (mode === "signup") {
+        return await settle(await signUp(email, password), "account_signup");
+      }
+      if (mode === "signin") {
+        return await settle(await signIn(email, password), "account_signin");
+      }
+      if (resetCodeSent) {
+        return await settle(
+          await resetPassword(email, otp, password),
+          "account_signin"
+        );
+      }
+      const problem = await sendPasswordCode(email);
+      if (!problem) {
+        setResetCodeSent(true);
+        setNotice(
+          "If that email has an account, we’ve sent it a 6-digit code."
+        );
+      }
+      return problem;
+    });
+  }
+
+  function submitCode(e: React.FormEvent) {
+    e.preventDefault();
+    void submitForm(async () => {
+      const problem = await confirmEmail(email, otp);
+      if (!problem) {
+        await finishSignIn("account_signup");
+      }
+      return problem;
+    });
   }
 
   async function google() {
     track({ method: "google", type: "account_signin" });
-    await insforge.auth.signInWithOAuth("google", {
-      redirectTo: `${window.location.origin}/account`,
-    });
+    await submitForm(signInWithGoogle);
   }
 
   async function resolveSwitch(choice: "merge" | "fresh") {
@@ -294,18 +315,28 @@ export default function Account() {
     }
   }
 
-  async function signOut() {
-    // Drop the push subscription first: once signed out, RLS no longer lets us
-    // delete our own row, and it would keep receiving reminders.
+  // Drop the push subscription first: once signed out, RLS no longer lets us
+  // delete our own row, and it would keep receiving reminders.
+  async function dropReminder() {
     try {
       await disableReminder();
+      setReminderOn(false);
     } catch {
-      /* best effort — sign-out must proceed regardless */
+      /* best effort: signing out must proceed regardless */
     }
-    await insforge.auth.signOut();
-    track({ type: "account_signout" });
-    await refresh();
-    setNotice("Signed out. Your entries stay on this device.");
+  }
+
+  async function signOut() {
+    await dropReminder();
+    await submitForm(async () => {
+      const problem = await endSession();
+      if (!problem) {
+        track({ type: "account_signout" });
+        await refresh();
+        setNotice("Signed out. Your entries stay on this device.");
+      }
+      return problem;
+    });
   }
 
   async function deleteMyData() {
@@ -324,17 +355,17 @@ export default function Account() {
       // Only sign out once every delete succeeded — signing out on a partial
       // failure would strand data the user believes is gone.
       const [circles, ...rest] = await Promise.all([
-        insforge.database
+        backend.database
           .from("circles")
           .delete()
           .eq("owner_id", user.id)
           .select("code"),
-        insforge.database
+        backend.database
           .from("journal_entries")
           .delete()
           .eq("user_id", user.id),
-        insforge.database.from("progress").delete().eq("user_id", user.id),
-        insforge.database
+        backend.database.from("progress").delete().eq("user_id", user.id),
+        backend.database
           .from("push_subscriptions")
           .delete()
           .eq("user_id", user.id),
@@ -358,7 +389,10 @@ export default function Account() {
         return;
       }
       setError(null);
-      await signOut();
+      await dropReminder();
+      await forgetSession();
+      track({ type: "account_signout" });
+      await refresh();
       setNotice("Your account is deleted. Entries on this device stay here.");
     } finally {
       setBusy(false);
@@ -388,7 +422,9 @@ export default function Account() {
             ? "Your account"
             : mode === "signup"
               ? "Create account"
-              : "Sign in"}
+              : mode === "reset"
+                ? "Set a new password"
+                : "Sign in"}
         </h1>
       </header>
 
@@ -676,23 +712,49 @@ export default function Account() {
                     required
                   />
                 </label>
-                <label className="field" htmlFor="account-password">
-                  <span className="field-label">Password</span>
-                  <input
-                    id="account-password"
-                    className="field-input"
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    autoComplete={
-                      mode === "signup" ? "new-password" : "current-password"
-                    }
-                    placeholder={
-                      mode === "signup" ? "At least 6 characters" : ""
-                    }
-                    required
-                  />
-                </label>
+                {mode === "reset" && resetCodeSent && (
+                  <label className="field otp" htmlFor="account-reset-code">
+                    <span className="field-label">Code from the email</span>
+                    <input
+                      id="account-reset-code"
+                      className="field-input"
+                      value={otp}
+                      onChange={(e) => setOtp(e.target.value)}
+                      autoComplete="one-time-code"
+                      inputMode="numeric"
+                      pattern="[0-9]{6}"
+                      maxLength={6}
+                      placeholder="123456"
+                      required
+                    />
+                  </label>
+                )}
+                {(mode !== "reset" || resetCodeSent) && (
+                  <label className="field" htmlFor="account-password">
+                    <span className="field-label">
+                      {mode === "reset" ? "New password" : "Password"}
+                    </span>
+                    <input
+                      id="account-password"
+                      className="field-input"
+                      type="password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      autoComplete={
+                        mode === "signin" ? "current-password" : "new-password"
+                      }
+                      minLength={
+                        mode === "signin" ? undefined : MIN_PASSWORD_LENGTH
+                      }
+                      placeholder={
+                        mode === "signin"
+                          ? ""
+                          : `At least ${MIN_PASSWORD_LENGTH} characters`
+                      }
+                      required
+                    />
+                  </label>
+                )}
                 {error && (
                   <p className="form-error" role="alert" aria-live="assertive">
                     {error}
@@ -708,8 +770,30 @@ export default function Account() {
                     ? "Please wait…"
                     : mode === "signup"
                       ? "Create account"
-                      : "Sign in"}
+                      : mode === "signin"
+                        ? "Sign in"
+                        : resetCodeSent
+                          ? "Save and sign in"
+                          : "Email me a code"}
                 </button>
+                {mode === "signin" && (
+                  <p
+                    className="soft"
+                    style={{
+                      fontSize: ".95rem",
+                      margin: "4px 0 0",
+                      textAlign: "center",
+                    }}
+                  >
+                    <button
+                      type="button"
+                      className="link-btn"
+                      onClick={() => switchMode("reset")}
+                    >
+                      Forgot your password?
+                    </button>
+                  </p>
+                )}
                 <p
                   className="soft"
                   style={{
@@ -724,24 +808,20 @@ export default function Account() {
                       <button
                         type="button"
                         className="link-btn"
-                        onClick={() => {
-                          setMode("signup");
-                          setError(null);
-                        }}
+                        onClick={() => switchMode("signup")}
                       >
                         Create an account
                       </button>
                     </>
                   ) : (
                     <>
-                      Already have an account?{" "}
+                      {mode === "signup"
+                        ? "Already have an account?"
+                        : "Remembered it?"}{" "}
                       <button
                         type="button"
                         className="link-btn"
-                        onClick={() => {
-                          setMode("signin");
-                          setError(null);
-                        }}
+                        onClick={() => switchMode("signin")}
                       >
                         Sign in
                       </button>
@@ -750,7 +830,7 @@ export default function Account() {
                 </p>
               </form>
 
-              {oauthProviders.includes("google") && (
+              {mode !== "reset" && (
                 <>
                   <div className="or-divider">or</div>
                   <button

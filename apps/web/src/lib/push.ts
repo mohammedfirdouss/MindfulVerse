@@ -1,6 +1,6 @@
 // Web Push subscription management. A subscription row belongs to this
 // device+account pair; a user can hold one row per device.
-import { insforge } from "@mindfulverse/core/sync/insforge";
+import { backend } from "@mindfulverse/core/sync/backend";
 
 function urlBase64ToUint8Array(base64: string): Uint8Array {
   const padding = "=".repeat((4 - (base64.length % 4)) % 4);
@@ -32,7 +32,7 @@ export async function getReminder(): Promise<{ time: string } | null> {
   if (!sub) {
     return null;
   }
-  const { data } = await insforge.database
+  const { data } = await backend.database
     .from("push_subscriptions")
     .select("reminder_time")
     .eq("endpoint", sub.endpoint)
@@ -63,11 +63,11 @@ export async function enableReminder(time: string): Promise<EnableResult> {
   const json = sub.toJSON();
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   // endpoint is the PK: delete-then-insert acts as an upsert under RLS.
-  await insforge.database
+  await backend.database
     .from("push_subscriptions")
     .delete()
     .eq("endpoint", sub.endpoint);
-  const { error } = await insforge.database.from("push_subscriptions").insert([
+  const { error } = await backend.database.from("push_subscriptions").insert([
     {
       endpoint: sub.endpoint,
       keys: json.keys,
@@ -87,12 +87,9 @@ export async function enableReminder(time: string): Promise<EnableResult> {
   // a live end-to-end test. Best-effort: the subscription stands either way.
   let welcomed = false;
   try {
-    const { error: fnError } = await insforge.functions.invoke(
-      "send-reminders",
-      {
-        body: { endpoint: sub.endpoint },
-      }
-    );
+    const { error: fnError } = await backend.invoke("send-reminders", {
+      endpoint: sub.endpoint,
+    });
     welcomed = !fnError;
   } catch {
     /* welcome push is a bonus — never fail the toggle over it */
@@ -109,7 +106,7 @@ export async function updateReminderTime(
   if (!sub) {
     return { error: null };
   }
-  const { error } = await insforge.database
+  const { error } = await backend.database
     .from("push_subscriptions")
     .update({ reminder_time: time })
     .eq("endpoint", sub.endpoint);
@@ -121,7 +118,7 @@ export async function disableReminder(): Promise<void> {
   if (!sub) {
     return;
   }
-  await insforge.database
+  await backend.database
     .from("push_subscriptions")
     .delete()
     .eq("endpoint", sub.endpoint);
