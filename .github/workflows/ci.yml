@@ -1,9 +1,8 @@
 name: CI
 
 # Every check a contributor is asked to run before handing off, run for them.
-# The e2e suite (apps/web/e2e) is deliberately not here: it is env-gated on
-# E2E_EMAIL/E2E_PASSWORD against a real verified account, and skips without
-# them. See README.md, "Accounts & sync (v1)".
+# The account sync browser test is deliberately not here: it needs
+# E2E_EMAIL/E2E_PASSWORD for a real verified account.
 on:
   push:
     branches: [main]
@@ -27,10 +26,10 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -69,3 +68,64 @@ jobs:
       - name: Build web
         if: ${{ !cancelled() }}
         run: npm run build -w @mindfulverse/web && node scripts/check-web-build.mjs
+
+  web-e2e:
+    name: Web app in a browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # browsers.json names the exact Chromium build this Playwright needs.
+      - name: Cache Chromium
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('node_modules/playwright-core/browsers.json') }}
+
+      # Downloads nothing when the cache already has this build.
+      - name: Install Chromium
+        run: npx playwright install --with-deps --only-shell chromium
+
+      - name: Read, reflect and reopen offline
+        run: npm run test:e2e -w @mindfulverse/web -- --project=signed-out
+
+  android:
+    name: Android routes and bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      EXPO_NO_TELEMETRY: 1
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # The route types are generated and gitignored. Without them the plain
+      # mobile typecheck accepts any link.
+      - name: Check links between screens
+        run: npm run typecheck:routes -w @mindfulverse/mobile
+
+      - name: Export and check the bundle
+        if: ${{ !cancelled() }}
+        run: npm run export:android -w @mindfulverse/mobile && npm run check:bundle -w @mindfulverse/mobile

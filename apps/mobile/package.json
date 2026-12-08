@@ -12,6 +12,7 @@
     "sync-data": "node scripts/sync-data.mjs",
     "eas-build-post-install": "npm run sync-data",
     "typecheck": "tsc --noEmit",
+    "typecheck:routes": "expo customize tsconfig.json && test -f .expo/types/router.d.ts && npm run typecheck",
     "doctor": "expo-doctor"
   },
   "dependencies": {

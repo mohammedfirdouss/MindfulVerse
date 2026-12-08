@@ -1,0 +1,97 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
+import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { preview } from "vite";
+
+// The whole app without an account, in a browser that can only reach
+// localhost (see playwright.config.ts). It serves the build itself because
+// Playwright's setOffline leaves the service worker online: stopping the
+// server is what really takes the app offline.
+const WEB_ROOT = path.join(import.meta.dirname, "..");
+const FIRST_PORT = 4230;
+const SURAH = 112;
+const SURAH_DATA = `/data/quran/${SURAH}.json`;
+const REFLECTION = "A test reflection about patience.";
+
+const verses: { arabic: string; translation: string }[] = JSON.parse(
+  readFileSync(path.join(WEB_ROOT, "public", SURAH_DATA), "utf-8")
+);
+
+async function expectSurahToRead(page: Page) {
+  for (const { arabic, translation } of verses) {
+    await expect(page.getByText(arabic, { exact: true })).toBeVisible();
+    await expect(page.getByText(translation, { exact: true })).toBeVisible();
+  }
+}
+
+test("read, reflect and come back offline", async ({
+  context,
+  page,
+}, testInfo) => {
+  const port = FIRST_PORT + testInfo.parallelIndex;
+  const server = await preview({
+    preview: { host: "localhost", port, strictPort: true },
+    root: WEB_ROOT,
+  });
+  const app = `http://localhost:${port}`;
+
+  await page.goto(`${app}/read`);
+  await expect
+    .poll(
+      () => page.evaluate(() => Boolean(navigator.serviceWorker.controller)),
+      {
+        message: "the service worker should control the page",
+        timeout: 30_000,
+      }
+    )
+    .toBe(true);
+
+  await page.getByRole("link", { name: `Surah ${SURAH},` }).click();
+  await expectSurahToRead(page);
+
+  await page.goto(`${app}/checkin`);
+  await page
+    .getByRole("button", { name: "Just show me today’s verse" })
+    .click();
+  await page
+    .getByLabel("What stays with you from this verse?")
+    .fill(REFLECTION);
+  await page.getByRole("button", { name: "Keep in journal" }).click();
+  await expect(page.getByText("Kept in your journal")).toBeVisible();
+
+  await page.goto(`${app}/journal`);
+  await page.reload();
+  await expect(page.getByText(REFLECTION, { exact: true })).toBeVisible();
+
+  // The page can show a surah just before its offline copy is stored.
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          async (url) => Boolean(await caches.match(url)),
+          SURAH_DATA
+        ),
+      { message: "the surah should be stored for offline reading" }
+    )
+    .toBe(true);
+  await context.setOffline(true);
+  await server.close();
+  // A new address is never in the cache, so this fails only when the service
+  // worker is offline too.
+  const network = await page.evaluate(
+    (url) =>
+      fetch(url).then(
+        () => "online",
+        () => "offline"
+      ),
+    `${SURAH_DATA}?not-cached`
+  );
+  expect(network).toBe("offline");
+
+  await page.goto(`${app}/read/${SURAH}`);
+  await expectSurahToRead(page);
+  await page.goto(`${app}/journal`);
+  await expect(page.getByText(REFLECTION, { exact: true })).toBeVisible();
+});

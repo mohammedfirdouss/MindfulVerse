@@ -45,8 +45,17 @@ npx ultracite check                              # must be clean
 npm test                                         # vitest: core, web, mobile logic, functions, Qur'an data
 npm run build                                    # core typecheck + web build
 npm run typecheck -w @mindfulverse/mobile        # if you touched apps/mobile
+npm run typecheck:routes -w @mindfulverse/mobile # if you changed a screen or a link in apps/mobile
 npm run typecheck:functions                      # if you touched functions
 npm run typecheck:promo                          # if you touched apps/promo
+```
+
+CI also runs these two. Run them yourself if you touched the service worker, the journal or the mobile dependencies:
+
+```bash
+npx playwright install chromium                  # once, to get the test browser
+npm run test:e2e -w @mindfulverse/web -- --project=signed-out # builds the web app, then reads, reflects and reopens it offline
+npm run export:android -w @mindfulverse/mobile && npm run check:bundle -w @mindfulverse/mobile
 ```
 
 - **Review rules.** [`REVIEW.md`](REVIEW.md) lists what to check for each kind of change.
