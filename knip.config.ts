@@ -5,14 +5,12 @@ const config: KnipConfig = {
   ignoreExportsUsedInFile: true,
   workspaces: {
     ".": {
-      // Scripts are run by hand; functions are deployed one by one.
+      // Scripts are run by hand; neon.ts names the functions.
       entry: [
         "neon.ts",
         "scripts/*.mjs",
         "functions/{api-keys,daily-verse,delete-account,send-reminders}.ts",
       ],
-      // Deno's "npm:" imports are read as a package called npm.
-      ignoreDependencies: ["npm"],
     },
     "apps/mobile": {
       // Metro picks .web files itself. Its plugin is off because loading

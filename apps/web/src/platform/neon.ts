@@ -8,14 +8,11 @@ import {
 import { createAuthClient } from "@neon/neon-js/auth";
 
 import { fetchWithTimeout, REQUEST_TIMEOUT_MS } from "./fetchWithTimeout";
+import { functionUrl } from "./functionUrl";
 import { NETWORK_ERROR, problemFrom } from "./neonErrors";
 
-const {
-  NEON_AUTH_BASE_URL: AUTH_URL,
-  NEON_BRANCH_ID: BRANCH_ID,
-  NEON_DATA_API_URL: DATA_URL,
-  NEON_FUNCTION_HOST_SUFFIX: FUNCTION_HOST,
-} = import.meta.env;
+const { NEON_AUTH_BASE_URL: AUTH_URL, NEON_DATA_API_URL: DATA_URL } =
+  import.meta.env;
 
 const NOT_SET_UP = "Accounts aren't available right now.";
 // Neon adds this to the address when someone comes back from Google.
@@ -113,22 +110,18 @@ export const neonBackend: Backend = {
   },
   invoke: async (name, body) => {
     const token = (await session())?.session.token;
-    if (!(token && BRANCH_ID && FUNCTION_HOST)) {
+    const url = functionUrl(name);
+    if (!(token && url)) {
       return { error: new Error(NOT_SET_UP) };
     }
-    // Neon allows only letters and digits in a function's name.
-    const slug = name.replaceAll("-", "");
-    const res = await fetchWithTimeout(
-      `https://${BRANCH_ID}-${slug}${FUNCTION_HOST}`,
-      {
-        body: JSON.stringify(body ?? {}),
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
-        method: "POST",
-      }
-    );
+    const res = await fetchWithTimeout(url, {
+      body: JSON.stringify(body ?? {}),
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      method: "POST",
+    });
     return { error: res.ok ? null : new Error(`${name}: ${res.status}`) };
   },
 };

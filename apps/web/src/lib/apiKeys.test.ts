@@ -1,8 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { functionsBase, startVerification, verifyDomain } from "./apiKeys";
+import { functionUrl } from "../platform/functionUrl";
+import { startVerification, verifyDomain } from "./apiKeys";
 
-const BASE = "https://example.insforge.app";
+vi.mock(import("../platform/functionUrl"), () => ({ functionUrl: vi.fn() }));
+
+const API_URL = "https://br-test-apikeys.compute.example";
 
 const reply = (status: number, body: unknown) =>
   Response.json(body, { status });
@@ -14,13 +17,12 @@ describe("apiKeys", () => {
   const fetchMock = vi.fn<typeof fetch>();
 
   beforeEach(() => {
-    vi.stubEnv("VITE_INSFORGE_URL", BASE);
+    vi.mocked(functionUrl).mockReturnValue(API_URL);
     vi.stubGlobal("fetch", fetchMock);
   });
 
   afterEach(() => {
     fetchMock.mockReset();
-    vi.unstubAllEnvs();
     vi.unstubAllGlobals();
   });
 
@@ -40,7 +42,8 @@ describe("apiKeys", () => {
     };
     await expect(startVerification(input)).resolves.toStrictEqual(result);
     const [[url, init]] = fetchMock.mock.calls;
-    expect(url).toBe(`${BASE}/functions/api-keys`);
+    expect(functionUrl).toHaveBeenCalledWith("api-keys");
+    expect(url).toBe(API_URL);
     expect(init?.method).toBe("POST");
     expect(postedBody(init)).toStrictEqual({ action: "start", ...input });
   });
@@ -75,8 +78,11 @@ describe("apiKeys", () => {
     );
   });
 
-  it("falls back to a placeholder base when the env var is unset", () => {
-    vi.stubEnv("VITE_INSFORGE_URL", "");
-    expect(functionsBase()).toBe("https://YOUR-PROJECT.insforge.app");
+  it("says so, without a request, when the build has no server", async () => {
+    vi.mocked(functionUrl).mockReturnValue(null);
+    await expect(verifyDomain("a.com", "t")).rejects.toThrow(
+      /aren’t available/u
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

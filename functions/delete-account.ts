@@ -1,10 +1,7 @@
 // delete-account: deletes the signed-in caller's own account. The caller is
 // identified only by their access token. Deleting the account removes the journal,
 // progress, reminders and circles tied to it through ON DELETE CASCADE.
-import { attachDatabasePool } from "@neon/functions";
-import { createRemoteJWKSet, jwtVerify } from "jose";
-import type { JWTVerifyGetKey } from "jose";
-import { Pool } from "pg";
+import { query, signedInUserId } from "./host";
 
 export interface DeleteDeps {
   /** The user id behind this access token, or null when it is not valid. */
@@ -93,63 +90,20 @@ export const handleDeleteAccount = async (
   return withCors(Response.json({ deleted: true }, { status: HTTP_OK }));
 };
 
-/** The signed-in reader's id. Neon also signs tokens for signed-out visitors;
- *  those, and anything we can't verify, give null or throw. */
-export const userIdFromToken = async (
-  token: string,
-  getKey: JWTVerifyGetKey,
-  authUrl: string
-): Promise<string | null> => {
-  const { payload } = await jwtVerify(token, getKey, {
-    algorithms: ["EdDSA"],
-    audience: new URL(authUrl).origin,
-    issuer: [authUrl, new URL(authUrl).origin],
-    requiredClaims: ["exp"],
-  });
-  return payload.role === "authenticated" && payload.sub ? payload.sub : null;
-};
-
-const env = (name: string): string => {
-  const value = process.env[name];
-  if (!value) {
-    throw new Error(`${name} is not set`);
-  }
-  return value;
-};
-
-let pool: Pool | undefined;
-const database = (): Pool => {
-  if (!pool) {
-    pool = new Pool({ connectionString: env("DATABASE_URL"), max: 2 });
-    attachDatabasePool(pool);
-  }
-  return pool;
-};
-
-let keys: ReturnType<typeof createRemoteJWKSet> | undefined;
-
-// Runs on Neon, which sets these variables itself.
 export default {
   fetch: async (req: Request): Promise<Response> =>
     await handleDeleteAccount(req, {
       deleteUser: async (userId) => {
-        await database().query('DELETE FROM neon_auth."user" WHERE id = $1', [
-          userId,
-        ]);
+        await query('DELETE FROM neon_auth."user" WHERE id = $1', [userId]);
       },
-      userIdFor: async (accessToken) => {
-        keys ??= createRemoteJWKSet(new URL(env("NEON_AUTH_JWKS_URL")));
-        const userId = await userIdFromToken(
-          accessToken,
-          keys,
-          env("NEON_AUTH_BASE_URL")
-        );
+      userIdFor: async (token) => {
+        const userId = await signedInUserId(token);
         // A token outlives signing out by up to 15 minutes.
-        const { rowCount } = await database().query(
+        const sessions = await query(
           'SELECT 1 FROM neon_auth.session WHERE "userId" = $1 AND "expiresAt" > now() LIMIT 1',
           [userId]
         );
-        return rowCount ? userId : null;
+        return sessions.length > 0 ? userId : null;
       },
     }),
 };

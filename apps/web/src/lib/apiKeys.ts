@@ -1,6 +1,7 @@
-// Client for the api-keys edge function: prove you control a site, get a key.
+// Client for the api-keys function: prove you control a site, get a key.
+import { functionUrl } from "../platform/functionUrl";
 
-const PLACEHOLDER_BASE = "https://YOUR-PROJECT.insforge.app";
+const NOT_SET_UP = "Keys aren’t available right now.";
 const GENERIC_ERROR = "Something went wrong. Please try again.";
 const NETWORK_ERROR =
   "We couldn’t reach the server. Check your connection and try again.";
@@ -25,16 +26,14 @@ export interface VerifyResult {
   domain: string;
 }
 
-/** The project base URL, or a placeholder when it is not configured. */
-export const functionsBase = (): string => {
-  const base = import.meta.env.VITE_INSFORGE_URL;
-  return base ? base.replace(/\/+$/u, "") : PLACEHOLDER_BASE;
-};
-
 const call = async <T>(body: Record<string, unknown>): Promise<T> => {
+  const url = functionUrl("api-keys");
+  if (!url) {
+    throw new Error(NOT_SET_UP);
+  }
   let res: Response;
   try {
-    res = await fetch(`${functionsBase()}/functions/api-keys`, {
+    res = await fetch(url, {
       body: JSON.stringify(body),
       headers: { "Content-Type": "application/json" },
       method: "POST",

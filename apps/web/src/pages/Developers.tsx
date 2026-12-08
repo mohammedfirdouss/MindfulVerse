@@ -6,8 +6,9 @@ import {
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 
-import { functionsBase, startVerification, verifyDomain } from "../lib/apiKeys";
+import { startVerification, verifyDomain } from "../lib/apiKeys";
 import type { StartResult } from "../lib/apiKeys";
+import { functionUrl } from "../platform/functionUrl";
 
 import "./developers.css";
 import {
@@ -73,12 +74,12 @@ const CopyRow = ({ label, text, title }: CopyRowProps) => (
 );
 
 const curlExample = (base: string) =>
-  `curl "${base}/functions/daily-verse?tz=Africa/Lagos" \\
+  `curl "${base}?tz=Africa/Lagos" \\
   -H "Authorization: Bearer YOUR_KEY" \\
   -H "X-Seed: a-stable-id-for-this-reader"`;
 
 const fetchExample = (base: string) =>
-  `const res = await fetch("${base}/functions/daily-verse?tz=" + encodeURIComponent(tz), {
+  `const res = await fetch("${base}?tz=" + encodeURIComponent(tz), {
   headers: {
     Authorization: "Bearer YOUR_KEY",
     "X-Seed": readerId,
@@ -87,7 +88,7 @@ const fetchExample = (base: string) =>
 const verse = await res.json();`;
 
 export default function Developers() {
-  const base = functionsBase();
+  const base = functionUrl("daily-verse") ?? "https://YOUR-API-ADDRESS";
   const [siteName, setSiteName] = useState("");
   const [siteUrl, setSiteUrl] = useState("");
   const [contactEmail, setContactEmail] = useState("");
