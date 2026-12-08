@@ -4,6 +4,7 @@ import {
   loadEmotions,
   loadSurahs,
 } from "@mindfulverse/core/data";
+import { CHECKIN_DRAFT_KEY } from "@mindfulverse/core/drafts";
 import {
   FEELING_TEXT_MAX,
   FEELING_TEXT_MIN,
@@ -23,11 +24,9 @@ import "./checkin.css";
 
 const VERSE_PROMPT = "What stays with you from this verse?";
 // An unsaved reflection survives leaving the page (or the OS killing the PWA).
-const DRAFT_KEY = "mindfulverse.checkinDraft.v1";
-
 function readDraft(): string {
   try {
-    return localStorage.getItem(DRAFT_KEY) ?? "";
+    return localStorage.getItem(CHECKIN_DRAFT_KEY) ?? "";
   } catch {
     return "";
   }
@@ -36,9 +35,9 @@ function readDraft(): string {
 function writeDraft(v: string): void {
   try {
     if (v) {
-      localStorage.setItem(DRAFT_KEY, v);
+      localStorage.setItem(CHECKIN_DRAFT_KEY, v);
     } else {
-      localStorage.removeItem(DRAFT_KEY);
+      localStorage.removeItem(CHECKIN_DRAFT_KEY);
     }
   } catch {
     /* storage full or blocked — the draft is a convenience */

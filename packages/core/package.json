@@ -18,6 +18,7 @@
     "./data": "./data.ts",
     "./dbErrors": "./dbErrors.ts",
     "./divisions": "./divisions.ts",
+    "./drafts": "./drafts.ts",
     "./feelingCloud": "./feelingCloud.ts",
     "./feelingMatch": "./feelingMatch.ts",
     "./followUps": "./followUps.ts",
