@@ -265,6 +265,11 @@ async function runPass(): Promise<void> {
       return;
     }
     setSyncOwner(userId);
+    if (getSyncOwner() !== userId) {
+      // Not saved, so the next account couldn't tell whose data this is.
+      setStatus("error");
+      return;
+    }
     let localEntries = getEntries();
     if (adoptPendingFor(userId)) {
       const adopted = adoptEntries(localEntries, remoteRows, randomId);

@@ -780,4 +780,23 @@ describe("switching accounts while a pass is running", () => {
     expect(getEntries()).toStrictEqual([]);
     expect(getSyncOwner()).toBe("user-b");
   });
+
+  it("saves and uploads nothing when the owner can't be saved", async () => {
+    currentUserId = "user-a";
+    remoteJournal = [theirs];
+    addEntry({ body: "mine", prompt: "" });
+    const save = vi
+      .spyOn(localStorage, "setItem")
+      .mockImplementation((k: string, v: string) => {
+        if (k === OWNER_KEY) {
+          throw new Error("full");
+        }
+        store.set(k, v);
+      });
+    await syncNow();
+    save.mockRestore();
+    expect(getSyncStatus()).toBe("error");
+    expect(inserted).toStrictEqual([]);
+    expect(getEntries().map((e) => e.body)).toStrictEqual(["mine"]);
+  });
 });
