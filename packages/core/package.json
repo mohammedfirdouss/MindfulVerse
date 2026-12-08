@@ -47,6 +47,7 @@
     "./surahReflection": "./surahReflection.ts",
     "./surahJournal": "./surahJournal.ts",
     "./tadabburBody": "./tadabburBody.ts",
+    "./tadabburDrafts": "./tadabburDrafts.ts",
     "./translation": "./translation.ts",
     "./types": "./types.ts",
     "./wordByWord": "./wordByWord.ts"

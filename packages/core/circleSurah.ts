@@ -24,9 +24,10 @@ export function getCircleSurah(): CircleSurah | null {
     if (!raw) {
       return null;
     }
-    const parsed = JSON.parse(raw) as Partial<CircleSurah>;
+    const parsed = JSON.parse(raw) as { setAt?: unknown; surah?: unknown };
     const surah = parseSurahNumber(parsed.surah);
-    return surah === null ? null : { setAt: Number(parsed.setAt) || 0, surah };
+    const setAt = typeof parsed.setAt === "number" ? parsed.setAt : 0;
+    return surah === null ? null : { setAt, surah };
   } catch {
     return null;
   }

@@ -44,10 +44,15 @@ const FIRST_SEEN = "mindfulverse.firstSeen.v1";
 /** Only the newest events are kept, so the log cannot grow without bound. */
 export const MAX_EVENTS = 3000;
 
+// Any event type passes: the log still holds types the app no longer sends.
+function isStoredEvent(value: unknown): value is StoredEvent {
+  const s = value as { e?: { type?: unknown } | null; t?: unknown } | null;
+  return typeof s?.t === "number" && typeof s.e?.type === "string";
+}
+
 export function track(e: AnalyticsEvent): void {
   try {
-    const raw = localStorage.getItem(KEY);
-    const events: StoredEvent[] = raw ? JSON.parse(raw) : [];
+    const events = getEvents();
     events.push({ e, t: Date.now() });
     localStorage.setItem(KEY, JSON.stringify(events.slice(-MAX_EVENTS)));
     onTrack?.(e);
@@ -58,8 +63,8 @@ export function track(e: AnalyticsEvent): void {
 
 export function getEvents(): StoredEvent[] {
   try {
-    const raw = localStorage.getItem(KEY);
-    return raw ? (JSON.parse(raw) as StoredEvent[]) : [];
+    const value: unknown = JSON.parse(localStorage.getItem(KEY) ?? "[]");
+    return Array.isArray(value) ? value.filter(isStoredEvent) : [];
   } catch {
     return [];
   }

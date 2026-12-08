@@ -7,7 +7,6 @@ import {
   loadSurahs,
   loadTafsirIndex,
 } from "@mindfulverse/core/data";
-import { TADABBUR_DRAFTS_PREFIX } from "@mindfulverse/core/drafts";
 import {
   CLOUD_COPY,
   getCloudOptIn,
@@ -25,7 +24,6 @@ import {
   firstAnsweredStep,
   hasReflection,
   MAX_FEELINGS,
-  migrateDraft,
   NO_FEELING,
   opensAsFreeWrite,
   pickFeeling,
@@ -37,6 +35,10 @@ import {
 } from "@mindfulverse/core/reflectionPrompts";
 import type { ReflectionDraft } from "@mindfulverse/core/reflectionPrompts";
 import { surahJournal } from "@mindfulverse/core/surahJournal";
+import {
+  loadTadabburDrafts,
+  saveTadabburDraft,
+} from "@mindfulverse/core/tadabburDrafts";
 import { TAFSIR_CREDIT } from "@mindfulverse/core/tafsirCredit";
 import type {
   Ayah,
@@ -201,94 +203,6 @@ function VerseCommentary({
 // conversation. Copy and the feelings list live in core so Android matches.
 
 const STEP_COUNT = 4;
-
-// Drafts persist per surah on every change, so nothing typed is ever lost
-// (reload, closing the tab, leaving the page). Same key as mobile. Stored as
-// { [verseKey]: ReflectionDraft }, empty drafts dropped. Old drafts
-// ({ lessons, stirs, action }) are read through migrateDraft.
-
-export function tadabburDraftKey(surah: number): string {
-  return `${TADABBUR_DRAFTS_PREFIX}${surah}`;
-}
-
-type DraftStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;
-
-function defaultStore(): DraftStore | null {
-  try {
-    return typeof localStorage === "undefined" ? null : localStorage;
-  } catch {
-    return null;
-  }
-}
-
-export function parseTadabburDrafts(
-  raw: string | null | undefined
-): Record<string, ReflectionDraft> {
-  if (!raw) {
-    return {};
-  }
-  let data: unknown;
-  try {
-    data = JSON.parse(raw);
-  } catch {
-    return {};
-  }
-  if (!data || typeof data !== "object" || Array.isArray(data)) {
-    return {};
-  }
-  const out: Record<string, ReflectionDraft> = {};
-  for (const [verseKey, v] of Object.entries(data as Record<string, unknown>)) {
-    const d = migrateDraft(v);
-    if (hasReflection(d)) {
-      out[verseKey] = d;
-    }
-  }
-  return out;
-}
-
-/** Every kept draft for a surah. Never throws. */
-export function loadTadabburDrafts(
-  surah: number,
-  store: DraftStore | null = defaultStore()
-): Record<string, ReflectionDraft> {
-  if (!store) {
-    return {};
-  }
-  try {
-    return parseTadabburDrafts(store.getItem(tadabburDraftKey(surah)));
-  } catch {
-    return {};
-  }
-}
-
-/** Set (or, when empty, clear) one verse's draft. Never throws. */
-export function saveTadabburDraft(
-  surah: number,
-  verseKey: string,
-  draft: ReflectionDraft,
-  store: DraftStore | null = defaultStore()
-): void {
-  if (!store) {
-    return;
-  }
-  try {
-    const all = loadTadabburDrafts(surah, store);
-    if (hasReflection(draft)) {
-      all[verseKey] = { ...draft, feelings: [...draft.feelings] };
-    } else {
-      // oxlint-disable-next-line typescript/no-dynamic-delete -- removing one verse draft by key
-      delete all[verseKey];
-    }
-    const key = tadabburDraftKey(surah);
-    if (Object.keys(all).length === 0) {
-      store.removeItem(key);
-    } else {
-      store.setItem(key, JSON.stringify(all));
-    }
-  } catch {
-    /* storage full or blocked — the draft stays in memory */
-  }
-}
 
 function QuestionFields({
   step,

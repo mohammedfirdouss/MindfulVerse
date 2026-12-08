@@ -24,6 +24,10 @@ import {
 import { getSizeKey, scaleFor } from "@mindfulverse/core/readingPrefs";
 import { EMPTY_REFLECTION } from "@mindfulverse/core/reflectionPrompts";
 import type { ReflectionDraft } from "@mindfulverse/core/reflectionPrompts";
+import {
+  loadTadabburDrafts,
+  saveTadabburDraft,
+} from "@mindfulverse/core/tadabburDrafts";
 import type {
   Ayah,
   SurahInfo,
@@ -70,10 +74,8 @@ import {
 import {
   coveringFromIndex,
   deepLinkPhase,
-  loadTadabburDrafts,
   parseSurahParam,
   resumeAyahFor,
-  saveTadabburDraft,
   verseCount,
 } from "../../src/components/Tadabbur/logic";
 import { ReflectionArea } from "../../src/components/Tadabbur/ReflectionArea";

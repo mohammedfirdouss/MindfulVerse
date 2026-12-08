@@ -108,20 +108,20 @@ function readAll(): JournalEntry[] {
   }
 }
 
-const unreadableKey = (n: number): string =>
-  n === 1 ? UNREADABLE_KEY : `${UNREADABLE_KEY}.${n}`;
+const unreadableKey = (n: number, base: string = UNREADABLE_KEY): string =>
+  n === 1 ? base : `${base}.${n}`;
 
-/** Keep a copy of damaged journal text in the next free place. Throws when it
- *  can't be stored. */
-export function setAside(raw: string): void {
+/** Keep a copy of damaged text (the journal's, unless `base` says otherwise)
+ *  in the next free place. Throws when it can't be stored. */
+export function setAside(raw: string, base?: string): void {
   let n = 1;
   for (;;) {
-    const kept = localStorage.getItem(unreadableKey(n));
+    const kept = localStorage.getItem(unreadableKey(n, base));
     if (kept === raw) {
       return;
     }
     if (kept === null) {
-      localStorage.setItem(unreadableKey(n), raw);
+      localStorage.setItem(unreadableKey(n, base), raw);
       return;
     }
     n += 1;

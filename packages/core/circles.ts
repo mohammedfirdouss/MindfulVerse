@@ -504,15 +504,20 @@ export function onJoinedCircleChange(listener: Listener): () => void {
 }
 
 function fromStored(raw: unknown): Circle | null {
-  const parsed = raw as Partial<Circle> | null;
+  const parsed = raw as { [K in keyof Circle]?: unknown } | null;
   if (!parsed || typeof parsed !== "object") {
     return null;
   }
-  return circleFromRow({
+  const circle = circleFromRow({
     ...parsed,
-    updated_at: new Date(Number(parsed.updatedAt) || 0).toISOString(),
+    updated_at: null,
     verse_end: parsed.verseEnd,
   });
+  const { updatedAt } = parsed;
+  const isDate =
+    typeof updatedAt === "number" &&
+    !Number.isNaN(new Date(updatedAt).valueOf());
+  return circle && { ...circle, updatedAt: isDate ? updatedAt : 0 };
 }
 
 function readList(): Circle[] {
@@ -754,9 +759,11 @@ function readTouched(): Record<string, string> {
     const parsed = JSON.parse(
       localStorage.getItem(TOUCHED_KEY) ?? "{}"
     ) as unknown;
-    return parsed && typeof parsed === "object"
-      ? (parsed as Record<string, string>)
-      : {};
+    return Object.fromEntries(
+      Object.entries(parsed ?? {}).filter(
+        (item): item is [string, string] => typeof item[1] === "string"
+      )
+    );
   } catch {
     return {};
   }
@@ -947,7 +954,9 @@ function readSent(): string[] {
       return [raw];
     }
     const parsed = JSON.parse(raw) as unknown;
-    return Array.isArray(parsed) ? parsed.map(String) : [];
+    return Array.isArray(parsed)
+      ? parsed.filter((k): k is string => typeof k === "string")
+      : [];
   } catch {
     return [];
   }

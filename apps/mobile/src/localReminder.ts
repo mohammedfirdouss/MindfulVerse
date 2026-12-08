@@ -15,7 +15,7 @@ import type { Backstop } from "./reminderModel";
 const KEY = "mindfulverse.localReminder.v1";
 const BACKSTOP_KEY = "mindfulverse.reminderBackstop.v1";
 const ID = "daily-verse-reminder";
-const TIME = /^(\d{2}):(\d{2})$/u;
+const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/u;
 
 export function getLocalReminder(): { time: string } | null {
   try {
