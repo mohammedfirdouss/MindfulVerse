@@ -14,6 +14,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useNotificationRouting } from "../src/notifications";
 import { hasSession, onSessionChange, restore } from "../src/session";
 import { fonts, ThemeProvider, useTheme } from "../src/theme";
+import { ScreenError } from "../src/ui/ErrorScreen";
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -32,6 +33,9 @@ const restored = restore().then(() => initSync());
 // A cold deep link (reminder tap → /tadabbur/2?v=255 or /checkin) still gets the
 // tabs underneath it, so "back" lands on Home instead of closing the app.
 export const unstable_settings = { initialRouteName: "(tabs)" };
+
+/** Expo Router shows this when the layout or its providers break. */
+export { AppError as ErrorBoundary } from "../src/ui/ErrorScreen";
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
@@ -103,6 +107,8 @@ function RootNavigator() {
     <>
       <StatusBar style={scheme === "dark" ? "light" : "dark"} />
       <Stack
+        // Every screen, tabs included, breaks on its own.
+        unstable_screenErrorBoundary={ScreenError}
         screenOptions={{
           headerStyle: { backgroundColor: colors.cotton },
           headerTintColor: colors.indigo,
