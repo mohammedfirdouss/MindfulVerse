@@ -71,6 +71,7 @@ apps/promo/           the promo videos, made with Remotion from captures
                       of the running app
 apps/web/public/data/ the Qur'an, translation, commentary, short
                       explanations, word meanings, themes and sessions
+backup/               the hourly backup, in its own Neon project
 functions/            server functions (account deletion, reminders, daily
                       verse API)
 migrations/           database changes

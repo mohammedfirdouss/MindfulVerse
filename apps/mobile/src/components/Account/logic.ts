@@ -3,8 +3,8 @@
 
 export const MIN_PASSWORD_LENGTH = 8;
 
-/** Web's <input type="time" step={900}>: the reminder moves in 15-minute steps. */
-export const TIME_STEP_MINUTES = 15;
+/** Reminders go out on the hour and half hour, as on the web. */
+export const TIME_STEP_MINUTES = 30;
 export const DEFAULT_REMINDER_TIME = "07:00";
 
 // Deliberately loose: the server is the authority. This only catches the
@@ -69,7 +69,7 @@ export function toTime(minutes: number): string {
 }
 
 /** Moves `time` by `delta` minutes, wrapping past midnight. A one-step move
- *  (±15) on a time off the 15-minute grid (e.g. one typed on web) lands on
+ *  (±30) on a time off the 30-minute grid (e.g. one typed on web) lands on
  *  the next grid slot in that direction, so a tap never skips a slot; larger
  *  moves (±60) keep the minutes. Malformed input falls back to the default. */
 export function shiftTime(time: string, delta: number): string {

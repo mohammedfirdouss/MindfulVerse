@@ -73,23 +73,23 @@ describe("time arithmetic", () => {
     expect(toTime(1440 + 30)).toBe("00:30");
   });
 
-  it("steps by 15 minutes and an hour, wrapping midnight", () => {
-    expect(shiftTime("07:00", 15)).toBe("07:15");
-    expect(shiftTime("07:00", -15)).toBe("06:45");
-    expect(shiftTime("23:45", 15)).toBe("00:00");
-    expect(shiftTime("00:00", -15)).toBe("23:45");
+  it("steps by 30 minutes and an hour, wrapping midnight", () => {
+    expect(shiftTime("07:00", 30)).toBe("07:30");
+    expect(shiftTime("07:00", -30)).toBe("06:30");
+    expect(shiftTime("23:30", 30)).toBe("00:00");
+    expect(shiftTime("00:00", -30)).toBe("23:30");
     expect(shiftTime("23:30", 60)).toBe("00:30");
     expect(shiftTime("00:30", -60)).toBe("23:30");
   });
 
-  it("snaps an off-grid time to the next slot on a 15-minute step", () => {
-    expect(shiftTime("07:10", 15)).toBe("07:15");
-    expect(shiftTime("07:10", -15)).toBe("07:00");
+  it("snaps an off-grid time to the next slot on a 30-minute step", () => {
+    expect(shiftTime("07:15", 30)).toBe("07:30");
+    expect(shiftTime("07:15", -30)).toBe("07:00");
     expect(shiftTime("07:10", 60)).toBe("08:10");
   });
 
   it("falls back to the default for a malformed time", () => {
-    expect(shiftTime("bogus", 15)).toBe("07:00");
+    expect(shiftTime("bogus", 30)).toBe("07:00");
   });
 
   it("displays 12-hour time", () => {

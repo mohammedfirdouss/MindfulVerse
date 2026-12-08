@@ -10,6 +10,7 @@ export default defineConfig({
       "packages/*/**/*.test.{ts,tsx}",
       "apps/*/src/**/*.test.{ts,tsx}",
       "functions/**/*.test.ts",
+      "backup/**/*.test.ts",
       "scripts/**/*.test.mjs",
     ],
   },
