@@ -181,7 +181,7 @@ export default function Account() {
       return;
     }
     // Then the account itself: the email and sign-in.
-    if (!(await deleteAccount())) {
+    if (!(await deleteAccount(userId))) {
       setNotice(null);
       setError(
         "Your synced data is deleted, but the account couldn't be. Please try again."
