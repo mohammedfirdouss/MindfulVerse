@@ -1,11 +1,12 @@
+import type { Mock } from "vitest";
 import { describe, expect, it, vi } from "vitest";
 
 import { openNotificationUrl } from "./notificationClick";
 
 interface FakeWindow {
   controlled: boolean;
-  focus: ReturnType<typeof vi.fn>;
-  navigate: ReturnType<typeof vi.fn>;
+  focus: Mock<() => Promise<FakeWindow>>;
+  navigate: Mock<() => Promise<FakeWindow>>;
 }
 
 const fakeWindow = (controlled: boolean): FakeWindow => {
