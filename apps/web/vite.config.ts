@@ -10,6 +10,8 @@ export default defineConfig({
   // when someone exports their journal. Everything else is well under this.
   build: {
     chunkSizeWarningLimit: 1100,
+    // The browsers Vite 5 built for; Vite 8 alone would drop older phones.
+    target: ["es2020", "edge88", "firefox78", "chrome87", "safari14"],
   },
   envDir: "../..", // resolved against this app root
   plugins: [
