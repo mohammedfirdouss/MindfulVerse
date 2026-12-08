@@ -576,7 +576,8 @@ export default function Account() {
                   <input
                     id="reminder-time"
                     type="time"
-                    step={900}
+                    min="00:00"
+                    step={1800}
                     className="field-input"
                     value={reminderTime}
                     onChange={(e) => setReminderTime(e.target.value)}
@@ -610,7 +611,8 @@ export default function Account() {
                   <input
                     id="reminder-time"
                     type="time"
-                    step={900}
+                    min="00:00"
+                    step={1800}
                     className="field-input"
                     value={reminderTime}
                     onChange={(e) => setReminderTime(e.target.value)}
@@ -627,6 +629,11 @@ export default function Account() {
                   Turn off
                 </button>
               </div>
+            )}
+            {pushSupport() === "ok" && !reminderBlocked && (
+              <p className="soft" style={{ margin: 0 }}>
+                Reminders go out on the hour and half hour.
+              </p>
             )}
             {reminderNotice && (
               <p className="soft" style={{ margin: 0 }}>

@@ -1,5 +1,5 @@
 // Sends the daily-verse reminder over Web Push (platform 'web') or the Expo
-// Push API (platform 'expo'). Neon calls it every 15 minutes (see neon.ts), and
+// Push API (platform 'expo'). Neon calls it every 30 minutes (see neon.ts), and
 // the web app calls it once when someone turns reminders on.
 import { parseTriggerDelivery } from "@neon/functions/triggers";
 import { sendNotification } from "web-push";
@@ -215,11 +215,13 @@ export function verseKeyForDayIndex(dayIndex: number, userId: string): string {
   return DAILY_VERSES[(((dayIndex * 53 + verseOffset(userId)) % n) + n) % n];
 }
 
-/** Twice the 15-minute schedule, so a run that starts late still catches the
+/** Twice the 30-minute schedule, so a run that starts late still catches the
  *  reminder; dueOccurrence() keeps the second run from sending again. */
-export const DUE_WINDOW_MINUTES = 30;
+export const DUE_WINDOW_MINUTES = 60;
 const MINUTES_PER_DAY = 1440;
 const MS_PER_MINUTE = 60_000;
+/** Clocks go forward by two hours at most; anything bigger went back. */
+const MAX_CLOCK_JUMP_MINUTES = 180;
 
 /** Minutes since reminderTime ('HH:MM') last passed, wrapping midnight. */
 function minutesSince(reminderTime: string, nowMinutes: number): number {
@@ -237,10 +239,43 @@ export function isDue(
   return minutesSince(reminderTime, nowMinutes) < windowMinutes;
 }
 
+/** Minutes since the local clock last reached reminderTime, or null when that
+ *  was not within the window. When clocks change inside the window this goes
+ *  back minute by minute, and a skipped time counts as reached at the jump. */
+function minutesSinceReached(
+  reminderTime: string,
+  nowMs: number,
+  timeZone: string,
+  windowMinutes: number
+): number | null {
+  const clockAt = (minutesAgo: number) =>
+    minutesOfDayInZone(nowMs - minutesAgo * MS_PER_MINUTE, timeZone);
+  const now = clockAt(0);
+  const moved =
+    (now - clockAt(windowMinutes) + MINUTES_PER_DAY) % MINUTES_PER_DAY;
+  if (moved === windowMinutes) {
+    return isDue(reminderTime, now, windowMinutes)
+      ? minutesSince(reminderTime, now)
+      : null;
+  }
+  let clock = now;
+  for (let ago = 0; ago < windowMinutes; ago++) {
+    const before = clockAt(ago + 1);
+    const step = (clock - before + MINUTES_PER_DAY) % MINUTES_PER_DAY;
+    const past = minutesSince(reminderTime, clock);
+    if (past === 0 || (step <= MAX_CLOCK_JUMP_MINUTES && past < step)) {
+      // A jump over midnight skips a time that belongs to the day before.
+      return past > clock ? ago + 1 : ago;
+    }
+    clock = before;
+  }
+  return null;
+}
+
 /** The local date ('YYYY-MM-DD') of the reminder to send now, or null when
  *  none is due or it was already sent. The date is the day the reminder time
  *  fell on, not the day of the run: a 23:50 reminder caught at 00:10 belongs
- *  to yesterday, so the 23:55 run's stamp stops a second send. */
+ *  to yesterday, so an earlier run's stamp stops a second send. */
 export function dueOccurrence(
   reminderTime: string,
   nowMs: number,
@@ -248,11 +283,13 @@ export function dueOccurrence(
   lastSentDate: string | null | undefined,
   windowMinutes = DUE_WINDOW_MINUTES
 ): string | null {
-  const elapsed = minutesSince(
+  const elapsed = minutesSinceReached(
     reminderTime,
-    minutesOfDayInZone(nowMs, timeZone)
+    nowMs,
+    timeZone,
+    windowMinutes
   );
-  if (!(elapsed < windowMinutes)) {
+  if (elapsed === null) {
     return null;
   }
   const date = localDateInZone(nowMs - elapsed * MS_PER_MINUTE, timeZone);

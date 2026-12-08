@@ -1,7 +1,7 @@
 // RN-only time selector (no native date-picker dependency): the reminder
-// time moves in 15-minute steps like web's <input type="time" step=900>,
+// time moves in 30-minute steps like web's <input type="time" step=1800>,
 // with hour jumps for speed. The readout is an "adjustable" element, so
-// TalkBack/VoiceOver swipe up/down moves it by 15 minutes.
+// TalkBack/VoiceOver swipe up/down moves it by 30 minutes.
 import { Pressable, View } from "react-native";
 
 import { fonts, radius, space, useTheme } from "../../theme";
