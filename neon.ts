@@ -1,9 +1,14 @@
 import { defineConfig } from "@neon/config/v1";
 
 export default defineConfig({
-  // Declare your Neon services here
   auth: true,
   dataApi: true,
+  functions: {
+    deleteaccount: {
+      name: "Delete account",
+      source: "functions/delete-account.ts",
+    },
+  },
   // Branch policy: per-branch tuning
   branch: (branch) => {
     if (branch.isDefault) {
