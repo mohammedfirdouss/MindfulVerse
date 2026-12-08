@@ -6,6 +6,11 @@
     "module": "ESNext",
     "skipLibCheck": true,
     "moduleResolution": "bundler",
+    // Neon installs two versions of this, which hides its sign-in methods from
+    // tsc. For tsc only.
+    "paths": {
+      "@better-fetch/fetch": ["../../node_modules/@better-fetch/fetch"]
+    },
     "allowImportingTsExtensions": true,
     "resolveJsonModule": true,
     "isolatedModules": true,

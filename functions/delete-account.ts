@@ -6,8 +6,6 @@ import { createRemoteJWKSet, jwtVerify } from "jose";
 import type { JWTVerifyGetKey } from "jose";
 import { Pool } from "pg";
 
-import { jsonError } from "./daily-verse";
-
 export interface DeleteDeps {
   /** The user id behind this access token, or null when it is not valid. */
   userIdFor: (accessToken: string) => Promise<string | null>;
@@ -36,6 +34,9 @@ const withCors = (res: Response): Response => {
   }
   return res;
 };
+
+const jsonError = (status: number, error: string, message: string): Response =>
+  Response.json({ error, message }, { status });
 
 export const handleDeleteAccount = async (
   req: Request,
