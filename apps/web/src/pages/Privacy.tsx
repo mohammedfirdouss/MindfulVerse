@@ -16,7 +16,7 @@ export default function Privacy() {
     <article className="stack privacy">
       <header>
         <h1>Privacy</h1>
-        <p className="soft">Last updated 8 December 2026</p>
+        <p className="soft">Last updated 9 December 2026</p>
       </header>
 
       <p>
