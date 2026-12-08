@@ -17,8 +17,8 @@
   },
   "dependencies": {
     "@expo/metro-runtime": "~58.0.17",
-    "@insforge/sdk": "^1.5.2",
     "@mindfulverse/core": "*",
+    "@neon/postgrest-js": "0.3.0",
     "@react-native-community/netinfo": "12.0.1",
     "expo": "~58.1.0",
     "expo-asset": "~58.0.20",

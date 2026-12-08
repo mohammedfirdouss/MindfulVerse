@@ -10,30 +10,36 @@ import {
   shiftTime,
   spokenTime,
   toTime,
-  validateCredentials,
+  validateEmail,
   validateOtp,
+  validatePassword,
 } from "./logic";
 
-describe(validateCredentials, () => {
+describe(validateEmail, () => {
   it("requires an email", () => {
-    expect(validateCredentials("  ", "pw")).toBe("Enter your email.");
+    expect(validateEmail("  ")).toBe("Enter your email.");
   });
 
   it("rejects an obviously malformed email", () => {
-    expect(validateCredentials("me@home", "pw")).toMatch(/doesn't look right/u);
-    expect(validateCredentials("me home@x.io", "pw")).toMatch(
-      /doesn't look right/u
-    );
+    expect(validateEmail("me@home")).toMatch(/doesn't look right/u);
+    expect(validateEmail("me home@x.io")).toMatch(/doesn't look right/u);
   });
 
-  it("requires a password", () => {
-    expect(validateCredentials("me@example.com", "")).toBe(
-      "Enter your password."
-    );
+  it("accepts a plausible one, trimmed", () => {
+    expect(validateEmail(" me@example.com ")).toBeNull();
+  });
+});
+
+describe(validatePassword, () => {
+  it("requires one", () => {
+    expect(validatePassword("", false)).toBe("Enter your password.");
+    expect(validatePassword("", true)).toBe("Choose a password.");
   });
 
-  it("accepts a plausible pair, trimming the email", () => {
-    expect(validateCredentials(" me@example.com ", "secret")).toBeNull();
+  it("asks for 8 characters only when it is new", () => {
+    expect(validatePassword("1234567", true)).toMatch(/at least 8/u);
+    expect(validatePassword("12345678", true)).toBeNull();
+    expect(validatePassword("123456", false)).toBeNull();
   });
 });
 

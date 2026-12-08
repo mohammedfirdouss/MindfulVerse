@@ -8,23 +8,27 @@ From the repo root:
 
 ```bash
 npm install                                  # installs every workspace
-cp apps/mobile/.env.example apps/mobile/.env # then fill in the two values
+cp apps/mobile/.env.example apps/mobile/.env # then fill in the four values
 ```
 
 ### Environment
 
 | Var | What |
 | --- | --- |
-| `EXPO_PUBLIC_INSFORGE_URL` | InsForge API base (same value as the root `.env`'s `VITE_INSFORGE_URL`) |
-| `EXPO_PUBLIC_INSFORGE_ANON_KEY` | InsForge anon key (same as `VITE_INSFORGE_ANON_KEY`) |
+| `EXPO_PUBLIC_NEON_AUTH_BASE_URL` | Neon sign-in address |
+| `EXPO_PUBLIC_NEON_DATA_API_URL` | Neon database address for apps |
+| `EXPO_PUBLIC_NEON_BRANCH_ID` | Neon branch, part of each server function's address |
+| `EXPO_PUBLIC_NEON_FUNCTION_HOST_SUFFIX` | The rest of that address |
+
+Each has the same value as the variable without `EXPO_PUBLIC_` in the root `.env`. The app sends `https://mindfulverse.app` as its origin, so that address must be a trusted domain on the Neon branch.
 
 `apps/mobile/.env` is gitignored. Expo inlines `EXPO_PUBLIC_*` values into the JS bundle at build time, so they are public by design. Never put a secret there. To fill `.env` from the root file without printing the values:
 
 ```bash
-sed -n -E 's/^VITE_INSFORGE_URL=/EXPO_PUBLIC_INSFORGE_URL=/p; s/^VITE_INSFORGE_ANON_KEY=/EXPO_PUBLIC_INSFORGE_ANON_KEY=/p' .env > apps/mobile/.env
+sed -n -E 's/^(NEON_(AUTH_BASE_URL|DATA_API_URL|BRANCH_ID|FUNCTION_HOST_SUFFIX)=)/EXPO_PUBLIC_\1/p' .env > apps/mobile/.env
 ```
 
-For EAS cloud builds, set the same two vars as EAS environment variables (`eas env:create`), because `.env` is not uploaded.
+For EAS cloud builds, set the same four vars as EAS environment variables (`eas env:create`), because `.env` is not uploaded.
 
 ## Bundled data (`sync-data`)
 
@@ -88,7 +92,7 @@ Status:
 1. **Firebase project** `mindfulverse-824bd` with Android app `dev.mindfulverse.app`: done. `google-services.json` is in `apps/mobile/` (gitignored) and uploaded to EAS as the secret file `GOOGLE_SERVICES_JSON` (development, preview, production).
 2. **App config:** done (`app.config.js`). Needs a new native build.
 3. **FCM V1 key:** in Firebase, create a service-account key (Project settings → Service accounts), then upload it with `npx eas credentials` (Android → production → Google Service Account → FCM V1). Expo's push service uses it to deliver to FCM.
-4. **Backend:** the push_subscriptions migration and the `send-reminders` function must be applied to the InsForge project with the InsForge CLI.
+4. **Backend:** the push_subscriptions migration and the `send-reminders` function must be on the Neon branch the app uses.
 5. Test end to end on a device: turn the reminder on (the welcome push should arrive), tap it (opens `/checkin`), change the time, turn it off.
 
 For iOS later: APNs credentials via `eas credentials`, then change `fcmConfigured()` in `src/push.ts` to accept iOS.

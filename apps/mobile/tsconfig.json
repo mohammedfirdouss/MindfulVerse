@@ -14,9 +14,7 @@
     // core needs (packages/core/globals.d.ts), so that file isn't included.
     "paths": {
       "react": ["./node_modules/@types/react"],
-      "react/*": ["./node_modules/@types/react/*"],
-      // See packages/core/tsconfig.json.
-      "zod": ["../../node_modules/zod/v3/index.d.ts"]
+      "react/*": ["./node_modules/@types/react/*"]
     }
   },
   "include": ["**/*.ts", "**/*.tsx", ".expo/types/**/*.ts", "expo-env.d.ts"]

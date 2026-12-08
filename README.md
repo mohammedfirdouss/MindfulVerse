@@ -60,7 +60,7 @@ For the Android app, see [`apps/mobile/README.md`](apps/mobile/README.md).
 
 ## How it is built
 
-The web app uses React, TypeScript and Vite. A service worker lets it work offline. All the Qur'an data ships with the app, and your journal is saved in your browser first. The only server is an optional [Neon](https://neon.com) backend, used for accounts, sync, circles, reminders and the daily verse API. The Android app's accounts are still being moved there from InsForge.
+The web app uses React, TypeScript and Vite. A service worker lets it work offline. All the Qur'an data ships with the app, and your journal is saved in your browser first. The only server is an optional [Neon](https://neon.com) backend, used for accounts, sync, circles, reminders and the daily verse API.
 
 ```text
 packages/core/        code shared by web and Android: data, journal,

@@ -1,13 +1,13 @@
 // Metro config for the monorepo. Expo's default config already watches the
 // repo root and adds both node_modules folders to the lookup path; this file
-// adds two resolver rules on top.
+// adds one resolver rule on top.
 const path = require("node:path");
 const { getDefaultConfig } = require("expo/metro-config");
 
 const projectRoot = __dirname;
 const config = getDefaultConfig(projectRoot);
 
-// 1. One React. The web app pins React 18, which npm hoists to the root
+// One React. The web app pins React 18, which npm hoists to the root
 //    node_modules; this app needs React 19 (apps/mobile/node_modules). Any
 //    file outside apps/mobile (packages/core/sync/auth.tsx, or a hoisted
 //    dependency such as react-freeze or use-latest-callback) would otherwise
@@ -15,15 +15,9 @@ const config = getDefaultConfig(projectRoot);
 //    These packages are always resolved as if imported from this app.
 //    Expo's "autolinking module resolution" (sticky react/react-native
 //    resolution, on by default) already dedupes react and react-native; this
-//    rule is the explicit guarantee, and also covers scheduler and the SDK.
+//    rule is the explicit guarantee, and also covers scheduler.
 //    `npm run check:bundle` verifies the result on an export.
-const SINGLETONS = [
-  "react",
-  "react-dom",
-  "react-native",
-  "scheduler",
-  "@insforge/sdk",
-];
+const SINGLETONS = ["react", "react-dom", "react-native", "scheduler"];
 const appOrigin = path.join(projectRoot, "package.json");
 
 function isSingleton(name) {
@@ -33,12 +27,6 @@ function isSingleton(name) {
 const upstream = config.resolver.resolveRequest;
 config.resolver.resolveRequest = (context, moduleName, platform) => {
   const resolve = upstream ?? context.resolveRequest;
-
-  // 2. @insforge/sdk has `await import("crypto")` on a Node-only branch
-  //    (process.versions.node). Metro resolves it statically, so stub it.
-  if (moduleName === "crypto") {
-    return { type: "empty" };
-  }
 
   if (isSingleton(moduleName)) {
     return resolve(

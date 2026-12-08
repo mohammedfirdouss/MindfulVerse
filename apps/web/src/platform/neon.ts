@@ -1,5 +1,6 @@
 // Neon: accounts, the database and server functions for the web app.
 import type { AccountUser, Backend } from "@mindfulverse/core/sync/backend";
+import { NETWORK_ERROR, problemFrom } from "@mindfulverse/core/sync/neonErrors";
 import {
   BetterAuthVanillaAdapter,
   NeonPostgrestClient,
@@ -10,7 +11,6 @@ import { createAuthClient } from "@neon/neon-js/auth";
 import { fetchWithTimeout, timeoutSignal } from "./fetchWithTimeout";
 import { functionUrl } from "./functionUrl";
 import { holdSession } from "./heldSession";
-import { NETWORK_ERROR, problemFrom } from "./neonErrors";
 
 const { NEON_AUTH_BASE_URL: AUTH_URL, NEON_DATA_API_URL: DATA_URL } =
   import.meta.env;
@@ -148,8 +148,7 @@ export async function recheckUser(): Promise<AccountUser | null> {
 
 export const neonBackend: Backend = {
   currentUser,
-  // The same query builder as InsForge's, in a newer version.
-  database: database(asReader) as unknown as Backend["database"],
+  database: database(asReader),
   insertAnonymously: async (table, row) => {
     const { error } = await anonymousDatabase.from(table).insert([row]);
     return error;

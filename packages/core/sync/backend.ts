@@ -1,6 +1,6 @@
 // The server behind accounts, sync and circles. Each app brings its own at
 // startup, because the web and Android sign people in differently.
-import type { InsForgeClient } from "@insforge/sdk";
+import type { NeonPostgrestClient } from "@neon/postgrest-js";
 
 export interface AccountUser {
   id: string;
@@ -11,7 +11,7 @@ export interface AccountUser {
 export interface Backend {
   /** Null when nobody is signed in. Rejects when the server can't be reached. */
   currentUser: () => Promise<AccountUser | null>;
-  database: Pick<InsForgeClient["database"], "from" | "rpc">;
+  database: Pick<NeonPostgrestClient, "from" | "rpc">;
   /** Adds a row without ever sending a signed-in reader's token. Resolves to
    *  the error, or null. */
   insertAnonymously: (
