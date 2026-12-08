@@ -85,7 +85,7 @@ export const loadSurahAyahs = (surah: number) =>
 export const loadSurahTafsir = (surah: number) =>
   getJson<SurahTafsir>(`tafsir/${surah}.json`);
 
-/** Ibn Kathir's introduction to a surah (a few KB each). */
+/** Maududi's introduction to a surah (a few KB each). */
 export const loadSurahInfo = (surah: number) =>
   getJson<SurahInfo>(`info/${surah}.json`);
 
