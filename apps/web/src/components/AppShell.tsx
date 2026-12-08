@@ -4,6 +4,7 @@ import { NavLink, useLocation } from "react-router-dom";
 
 import { BrandMark } from "./Adire";
 import InstallPrompt from "./InstallPrompt";
+import OutageNotice from "./OutageNotice";
 
 import "./shell.css";
 
@@ -254,6 +255,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
         className={WIDE_PATHS.has(pathname) ? "wide container" : "container"}
         tabIndex={-1}
       >
+        <OutageNotice />
         {children}
       </main>
       <InstallPrompt />
