@@ -8,7 +8,10 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const DATA = path.resolve(import.meta.dirname, "../apps/web/public/data");
+// build-data.mjs sets DATA_DIR to check new files before they are shipped.
+const DATA =
+  process.env.DATA_DIR ??
+  path.resolve(import.meta.dirname, "../apps/web/public/data");
 const read = (file) => JSON.parse(readFileSync(path.join(DATA, file), "utf-8"));
 
 const surahs = read("surahs.json");
@@ -102,6 +105,41 @@ describe("the words are exactly the approved ones", () => {
       "surah introductions",
       () => perSurah("info").map((s) => [s.surah, s.text]),
       "dc57f7eabdfc9736e9954247d877568ea311ed21e142a93fb8b1d015ae5cb6c0",
+    ],
+    [
+      "surah names",
+      () => [...surahs, ...perSurah("info")].map((s) => s.name),
+      "e4922bf8ff87c60cc32df8f9160daca270f133f3d2f2ec8f2a31e114b9aa7e66",
+    ],
+    [
+      "passages",
+      () =>
+        read("themes.json").map((t) => [
+          t.id,
+          t.surah,
+          t.ayahFrom,
+          t.ayahTo,
+          t.theme,
+        ]),
+      "f60120b4c0f1d469ce9d167edc4ac17f043158fbf36e4364bad8d15f8ae74d9d",
+    ],
+    [
+      "topics",
+      () => read("topics.json").map((t) => [t.name, t.verses]),
+      "774823f91e8d42a407c9e785bafcb2eda41f707799d71b6a863564477a6d22c5",
+    ],
+    [
+      "divisions",
+      () => {
+        const { hizb, juz, rub, sajda } = read("divisions.json");
+        return [
+          ...juz.map((j) => [j.n, j.first, j.last, j.opening]),
+          ...hizb.map((h) => [h.n, h.first, h.last]),
+          ...rub,
+          ...sajda.map((s) => [s.key, s.type]),
+        ];
+      },
+      "3b0143b2d1fe3c5298e901420b9bce1363e1285291fe0b53a14e39335590c116",
     ],
   ])("%s", (_, parts, checksum) => {
     expect(sha256(parts())).toBe(checksum);

@@ -1,15 +1,22 @@
 // build-data.mjs — reads raw Quran data and emits app-bundled JSON under apps/web/public/data/.
 // Pure Node ESM. Run from repo root: `node scripts/build-data.mjs`.
+// The new files are built in a temporary folder and must pass data.test.mjs
+// before they replace the shipped ones.
 
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 
-import Database from "better-sqlite3";
+import { surahName, tidyIntroduction } from "./data-corrections.mjs";
+import { replaceData } from "./replace-data.mjs";
 
 const __dirname = import.meta.dirname;
 const ROOT = path.resolve(__dirname, "..");
 const QUL = path.join(ROOT, "QUL copy");
-const OUT = path.join(ROOT, "apps", "web", "public", "data");
+const DATA = path.join(ROOT, "apps", "web", "public", "data");
+const WORK = path.join(__dirname, ".tmp-data");
+const HANDMADE = ["emotions.json", "sessions.json"];
 const TOPIC_MAX_VERSES = 50;
 
 // Word by word: the verses where one meaning covers two Arabic words, or one
@@ -139,11 +146,10 @@ function swapEmbeddedTranslations(html, surah, trByKey) {
   );
 }
 
-function main() {
-  ensureDir(OUT);
-  ensureDir(path.join(OUT, "quran"));
-  ensureDir(path.join(OUT, "tafsir"));
-  ensureDir(path.join(OUT, "info"));
+function build(dir) {
+  ensureDir(path.join(dir, "quran"));
+  ensureDir(path.join(dir, "tafsir"));
+  ensureDir(path.join(dir, "info"));
 
   // ---- Load sources ----
   const ayahMeta = readJSON(
@@ -189,7 +195,7 @@ function main() {
       .replace(/[\s۝]*[٠-٩۰-۹]+$/u, "")
       .trim();
 
-    const obj = { arabic, ayah, surah, translation, verseKey };
+    const obj = { surah, ayah, verseKey, arabic, translation };
     if (!bySurah.has(surah)) {
       bySurah.set(surah, []);
     }
@@ -203,7 +209,7 @@ function main() {
   for (const surah of surahNumbers) {
     const arr = bySurah.get(surah).sort((a, b) => a.ayah - b.ayah);
     fs.writeFileSync(
-      path.join(OUT, "quran", `${surah}.json`),
+      path.join(dir, "quran", `${surah}.json`),
       JSON.stringify(arr)
     );
   }
@@ -211,11 +217,14 @@ function main() {
   // ---- surahs.json ----
   const surahsMeta = surahNumbers.map((number) => {
     const meta = surahNames[String(number)];
-    const name = meta?.name_simple || meta?.name || `Surah ${number}`;
-    return { ayahCount: ayahCounts.get(number), name, number };
+    const name = surahName(
+      number,
+      meta?.name_simple || meta?.name || `Surah ${number}`
+    );
+    return { number, name, ayahCount: ayahCounts.get(number) };
   });
   fs.writeFileSync(
-    path.join(OUT, "surahs.json"),
+    path.join(dir, "surahs.json"),
     JSON.stringify(surahsMeta, null, 0)
   );
 
@@ -247,7 +256,7 @@ function main() {
     }
     surahsWithTafsir++;
     fs.writeFileSync(
-      path.join(OUT, "tafsir", `${s}.json`),
+      path.join(dir, "tafsir", `${s}.json`),
       JSON.stringify(map)
     );
   }
@@ -266,40 +275,44 @@ function main() {
       continue;
     }
     fs.writeFileSync(
-      path.join(OUT, "info", `${n}.json`),
-      JSON.stringify({ name: entry.surah_name ?? "", surah: n, text })
+      path.join(dir, "info", `${n}.json`),
+      JSON.stringify({
+        surah: n,
+        name: surahName(n, entry.surah_name ?? ""),
+        text: tidyIntroduction(n, text),
+      })
     );
     infoWritten++;
   }
 
   // ---- themes.json ----
-  const db = new Database(
+  const db = new DatabaseSync(
     resolveFile(path.join(QUL, "Ayah Theme", "ayah-themes.db")),
-    { readonly: true }
+    { readOnly: true }
   );
   const rows = db
     .prepare(
-      "SELECT theme, surah_number, ayah_from, ayah_to FROM themes ORDER BY surah_number, ayah_from, ayah_to"
+      "SELECT theme, surah_number, ayah_from, ayah_to FROM themes ORDER BY surah_number, ayah_from, ayah_to, rowid"
     )
     .all();
   db.close();
   const themes = rows.map((r, i) => ({
+    id: i,
+    theme: r.theme,
+    surah: r.surah_number,
     ayahFrom: r.ayah_from,
     ayahTo: r.ayah_to,
-    id: i,
-    surah: r.surah_number,
-    theme: r.theme,
   }));
-  fs.writeFileSync(path.join(OUT, "themes.json"), JSON.stringify(themes));
+  fs.writeFileSync(path.join(dir, "themes.json"), JSON.stringify(themes));
 
   // ---- topics.json ----
   // Verses grouped by topic, from the Quranic Arabic Corpus topic index (via
   // QUL). Kept: named topics (not the lowercase sub-entries that only make
   // sense under a parent) with 2 to TOPIC_MAX_VERSES verses. Topics listing
   // exactly the same verses are merged under the shortest name.
-  const topicsDb = new Database(
+  const topicsDb = new DatabaseSync(
     resolveFile(path.join(QUL, "Topics and Concepts in Quran", "topics.db")),
-    { readonly: true }
+    { readOnly: true }
   );
   const topicRows = topicsDb
     .prepare("SELECT name, ayahs FROM topics WHERE ayahs != '' ORDER BY name")
@@ -323,9 +336,9 @@ function main() {
     }
   }
   const topics = [...topicByVerses.values()].sort((a, b) =>
-    a.name.localeCompare(b.name)
+    a.name.localeCompare(b.name, "en")
   );
-  fs.writeFileSync(path.join(OUT, "topics.json"), JSON.stringify(topics));
+  fs.writeFileSync(path.join(dir, "topics.json"), JSON.stringify(topics));
 
   // ---- words/{surah}.json ----
   // English word meanings by Dr. Shehnaz Shaikh and Ms. Kausar Khatri, as
@@ -335,7 +348,7 @@ function main() {
   const wordSource = readJSON(
     path.join(QUL, "Word by word", "quranwbw-english.json")
   );
-  ensureDir(path.join(OUT, "words"));
+  ensureDir(path.join(dir, "words"));
   let wordCount = 0;
   for (const n of surahNumbers) {
     const out = {};
@@ -364,7 +377,7 @@ function main() {
       wordCount += meanings.length;
       out[String(a.ayah)] = cells;
     }
-    fs.writeFileSync(path.join(OUT, "words", `${n}.json`), JSON.stringify(out));
+    fs.writeFileSync(path.join(dir, "words", `${n}.json`), JSON.stringify(out));
   }
   console.log(`word meanings written: ${wordCount}`);
 
@@ -376,7 +389,7 @@ function main() {
   const briefSource = readJSON(
     path.join(QUL, "Tafsirs", "en-al-mukhtasar.json")
   );
-  ensureDir(path.join(OUT, "brief"));
+  ensureDir(path.join(dir, "brief"));
   let briefCount = 0;
   for (const n of surahNumbers) {
     const out = {};
@@ -397,7 +410,7 @@ function main() {
       out[String(a.ayah)] = text;
       briefCount++;
     }
-    fs.writeFileSync(path.join(OUT, "brief", `${n}.json`), JSON.stringify(out));
+    fs.writeFileSync(path.join(dir, "brief", `${n}.json`), JSON.stringify(out));
   }
   console.log(`short explanations:    ${briefCount}`);
 
@@ -414,7 +427,7 @@ function main() {
       : [];
   }
   fs.writeFileSync(
-    path.join(OUT, "tafsir-index.json"),
+    path.join(dir, "tafsir-index.json"),
     JSON.stringify(tafsirIndex)
   );
 
@@ -427,7 +440,7 @@ function main() {
       search.push([a.verseKey, a.translation]);
     }
   }
-  fs.writeFileSync(path.join(OUT, "search.json"), JSON.stringify(search));
+  fs.writeFileSync(path.join(dir, "search.json"), JSON.stringify(search));
 
   // ---- divisions.json ----
   // Juz / hizb / quarter / sajdah boundaries for juz reading and the inline
@@ -448,20 +461,20 @@ function main() {
   };
   const byNumber = (field) => (x, y) => x[field] - y[field];
   const divisions = {
-    hizb: metadata("hizb")
-      .sort(byNumber("hizb_number"))
-      .map((h) => ({
-        first: h.first_verse_key,
-        last: h.last_verse_key,
-        n: h.hizb_number,
-      })),
     juz: metadata("juz")
       .sort(byNumber("juz_number"))
       .map((j) => ({
+        n: j.juz_number,
         first: j.first_verse_key,
         last: j.last_verse_key,
-        n: j.juz_number,
         opening: firstWords(j.first_verse_key),
+      })),
+    hizb: metadata("hizb")
+      .sort(byNumber("hizb_number"))
+      .map((h) => ({
+        n: h.hizb_number,
+        first: h.first_verse_key,
+        last: h.last_verse_key,
       })),
     rub: metadata("rub")
       .sort(byNumber("rub_number"))
@@ -470,7 +483,7 @@ function main() {
       .sort(byNumber("sajdah_number"))
       .map((s) => ({ key: s.verse_key, type: s.sajdah_type })),
   };
-  fs.writeFileSync(path.join(OUT, "divisions.json"), JSON.stringify(divisions));
+  fs.writeFileSync(path.join(dir, "divisions.json"), JSON.stringify(divisions));
 
   // ---- Summary ----
   console.log("=== build-data summary ===");
@@ -502,4 +515,31 @@ function main() {
   console.log(`tafsir[1:1]: ${t11.slice(0, 200)}`);
 }
 
-main();
+function check(dir) {
+  const { status } = spawnSync(
+    process.execPath,
+    [
+      path.join(ROOT, "node_modules", "vitest", "vitest.mjs"),
+      "run",
+      "scripts/data.test.mjs",
+    ],
+    { cwd: ROOT, env: { ...process.env, DATA_DIR: dir }, stdio: "inherit" }
+  );
+  if (status !== 0) {
+    throw new Error(
+      `The new data failed its checks, so the shipped data was not changed. Compare it in ${dir}`
+    );
+  }
+}
+
+const changed = replaceData({
+  build,
+  check,
+  handmade: HANDMADE,
+  live: DATA,
+  work: WORK,
+});
+console.log(`files changed:         ${changed.length}`);
+for (const file of changed) {
+  console.log(`  ${file}`);
+}
