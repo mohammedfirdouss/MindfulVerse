@@ -6,6 +6,8 @@ import type { JournalEntry, JournalTombstone } from "./types";
 
 const KEY = "mindfulverse.journal.v1";
 const TOMBSTONES_KEY = "mindfulverse.journal.deleted.v1";
+/** Journal text that couldn't be read, kept as it was (then ".2", ".3"…). */
+export const UNREADABLE_KEY = "mindfulverse.journal.unreadable.v1";
 
 /** Fired on window after the user saves an entry (not on sync writes).
  *  Only where window is an EventTarget: on React Native `window` aliases the
@@ -47,16 +49,95 @@ function notifyEntryAdded(entry: JournalEntry): void {
   }
 }
 
+function isEntry(value: unknown): value is JournalEntry {
+  const e = value as Partial<JournalEntry> | null;
+  return (
+    typeof e === "object" &&
+    e !== null &&
+    typeof e.id === "string" &&
+    typeof e.createdAt === "number" &&
+    typeof e.prompt === "string" &&
+    typeof e.body === "string"
+  );
+}
+
+function hasGoodContext({ context }: JournalEntry): boolean {
+  const c = context as { kind?: unknown; ref?: unknown } | null | undefined;
+  return (
+    (c ?? null) === null ||
+    (typeof c?.kind === "string" &&
+      (typeof c.ref === "string" || (c.ref ?? null) === null))
+  );
+}
+
+/** The entries in stored text, and whether all of the text was readable. An
+ *  entry with a damaged context keeps its words and loses the context. */
+export function parseEntries(raw: string | null | undefined): {
+  entries: JournalEntry[];
+  intact: boolean;
+} {
+  if (!raw) {
+    return { entries: [], intact: true };
+  }
+  try {
+    const value: unknown = JSON.parse(raw);
+    if (Array.isArray(value)) {
+      const readable = value.filter(isEntry);
+      const intact =
+        readable.length === value.length && readable.every(hasGoodContext);
+      const entries = readable.map((e) => {
+        if (hasGoodContext(e)) {
+          return e;
+        }
+        const { context: _, ...words } = e;
+        return words;
+      });
+      return { entries, intact };
+    }
+  } catch {
+    // Not JSON: cut off or damaged.
+  }
+  return { entries: [], intact: false };
+}
+
 function readAll(): JournalEntry[] {
   try {
-    const raw = localStorage.getItem(KEY);
-    return raw ? (JSON.parse(raw) as JournalEntry[]) : [];
+    return parseEntries(localStorage.getItem(KEY)).entries;
   } catch {
     return [];
   }
 }
 
+const unreadableKey = (n: number): string =>
+  n === 1 ? UNREADABLE_KEY : `${UNREADABLE_KEY}.${n}`;
+
+/** Keep a copy of damaged journal text in the next free place. Throws when it
+ *  can't be stored. */
+export function setAside(raw: string): void {
+  let n = 1;
+  for (;;) {
+    const kept = localStorage.getItem(unreadableKey(n));
+    if (kept === raw) {
+      return;
+    }
+    if (kept === null) {
+      localStorage.setItem(unreadableKey(n), raw);
+      return;
+    }
+    n += 1;
+  }
+}
+
+/** Set journal text aside if any of it can't be read. Call before replacing
+ *  it: this throws when the copy can't be stored, so nothing is lost. */
+export function keepIfUnreadable(raw: string | null | undefined): void {
+  if (raw && !parseEntries(raw).intact) {
+    setAside(raw);
+  }
+}
+
 function writeAll(entries: JournalEntry[]): void {
+  keepIfUnreadable(localStorage.getItem(KEY));
   localStorage.setItem(KEY, JSON.stringify(entries));
 }
 
@@ -64,10 +145,17 @@ export function getEntries(): JournalEntry[] {
   return readAll().sort((a, b) => b.createdAt - a.createdAt);
 }
 
+function isTombstone(value: unknown): value is JournalTombstone {
+  const t = value as Partial<JournalTombstone> | null;
+  return typeof t?.id === "string" && typeof t.deletedAt === "number";
+}
+
 export function getTombstones(): JournalTombstone[] {
   try {
-    const raw = localStorage.getItem(TOMBSTONES_KEY);
-    return raw ? (JSON.parse(raw) as JournalTombstone[]) : [];
+    const value: unknown = JSON.parse(
+      localStorage.getItem(TOMBSTONES_KEY) ?? "[]"
+    );
+    return Array.isArray(value) ? value.filter(isTombstone) : [];
   } catch {
     return [];
   }
@@ -80,6 +168,16 @@ export function replaceAll(
 ): void {
   writeAll(entries);
   localStorage.setItem(TOMBSTONES_KEY, JSON.stringify(tombstones));
+}
+
+/** Wipe the journal from this device (account-switch "start fresh"),
+ *  including any damaged copies that were set aside. */
+export function clearJournal(): void {
+  localStorage.removeItem(KEY);
+  localStorage.removeItem(TOMBSTONES_KEY);
+  for (let n = 1; localStorage.getItem(unreadableKey(n)) !== null; n += 1) {
+    localStorage.removeItem(unreadableKey(n));
+  }
 }
 
 export function addEntry(

@@ -67,6 +67,25 @@ describe(mergeJournal, () => {
   });
 });
 
+describe("an account date sent as text", () => {
+  it("becomes a number", () => {
+    const row = {
+      ...entryToRow(e("a", 7)),
+      created_at: "7" as unknown as number,
+      deleted_at: null,
+    };
+    expect(rowToEntry(row).createdAt).toBe(7);
+  });
+});
+
+describe("a deleted entry still on this device", () => {
+  it("is never pushed to the account", () => {
+    const res = mergeJournal([e("a", 1)], [{ deletedAt: 5, id: "a" }], []);
+    expect(res.toInsert).toStrictEqual([]);
+    expect(res.entries).toStrictEqual([]);
+  });
+});
+
 describe(adoptEntries, () => {
   const ids = () => {
     let n = 0;

@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   acceptPayload,
   mergeStores,
+  moveToNewAddress,
   pack,
   payloadFromHash,
   unpack,
@@ -14,7 +15,12 @@ const T = "mindfulverse.journal.deleted.v1";
 const V = "mindfulverse.visits.v1";
 const C = "mindfulverse.circles.v2";
 
-const entry = (id: string, text = id) => ({ createdAt: 1, id, text });
+const entry = (id: string, body = id) => ({
+  body,
+  createdAt: 1,
+  id,
+  prompt: "p",
+});
 
 describe("pack and unpack", () => {
   it("round-trips a store, Arabic and emoji included", async () => {
@@ -202,5 +208,93 @@ describe("what is never carried", () => {
     await expect(unpack(payload)).resolves.toStrictEqual({
       "mindfulverse.theme.v1": "dark",
     });
+  });
+});
+
+describe("a damaged journal on either address", () => {
+  const ASIDE = "mindfulverse.journal.unreadable.v1";
+  const good = { body: "b", createdAt: 1, id: "a", prompt: "p" };
+
+  async function arrive(current: Store, incoming: Store, failKey?: string) {
+    const store = new Map(Object.entries(current));
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => store.get(k) ?? null,
+      key: (i: number) => [...store.keys()][i] ?? null,
+      get length() {
+        return store.size;
+      },
+      setItem: (k: string, v: string) => {
+        if (k === failKey) {
+          throw new Error("quota exceeded");
+        }
+        store.set(k, v);
+      },
+    });
+    vi.stubGlobal("document", { referrer: "https://mindfulverse.vercel.app/" });
+    vi.stubGlobal("window", {
+      location: {
+        hash: `#move=${await pack(incoming)}`,
+        hostname: "mindfulverse.app",
+        pathname: "/",
+        replace: () => {},
+        search: "",
+      },
+    });
+    await moveToNewAddress();
+    return store;
+  }
+
+  afterEach(() => void vi.unstubAllGlobals());
+
+  it("keeps the new address's damaged copy beside what arrived", async () => {
+    const store = await arrive(
+      { [J]: "[broken" },
+      { [J]: JSON.stringify([good]) }
+    );
+    expect(store.get(ASIDE)).toBe("[broken");
+    expect(JSON.parse(store.get(J) ?? "")).toStrictEqual([good]);
+  });
+
+  it("keeps the old address's damaged copy too", async () => {
+    const store = await arrive(
+      { [J]: JSON.stringify([good]) },
+      { [J]: "[broken" }
+    );
+    expect(store.get(ASIDE)).toBe("[broken");
+    expect(JSON.parse(store.get(J) ?? "")).toStrictEqual([good]);
+  });
+
+  it("keeps damaged copies set aside earlier on both addresses", async () => {
+    const store = await arrive(
+      { [ASIDE]: "[new kept", [J]: "[new broken" },
+      { [ASIDE]: "[old kept", [J]: JSON.stringify([good]) }
+    );
+    const kept = [...store]
+      .filter(([k]) => k.startsWith(ASIDE))
+      .map(([, v]) => v);
+    expect(kept.sort()).toStrictEqual([
+      "[new broken",
+      "[new kept",
+      "[old kept",
+    ]);
+  });
+
+  it("takes the good copy of an entry over a damaged one", async () => {
+    const damaged = JSON.stringify([{ createdAt: 1, id: "a" }]);
+    const store = await arrive(
+      { [J]: damaged },
+      { [J]: JSON.stringify([good]) }
+    );
+    expect(JSON.parse(store.get(J) ?? "")).toStrictEqual([good]);
+    expect(store.get(ASIDE)).toBe(damaged);
+  });
+
+  it("changes nothing when the copy cannot be kept", async () => {
+    const store = await arrive(
+      { [J]: "[broken" },
+      { [J]: JSON.stringify([good]) },
+      ASIDE
+    );
+    expect(Object.fromEntries(store)).toStrictEqual({ [J]: "[broken" });
   });
 });

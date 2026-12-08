@@ -5,7 +5,12 @@ import {
   saveFollowUpState,
 } from "../followUps";
 import { randomId } from "../installId";
-import { getEntries, getTombstones, replaceAll } from "../journal";
+import {
+  clearJournal,
+  getEntries,
+  getTombstones,
+  replaceAll,
+} from "../journal";
 import { parseKhatm } from "../khatm";
 import {
   getLocalProgress,
@@ -393,7 +398,7 @@ export async function resolveOwnerMismatch(
     return;
   }
   if (choice === "fresh") {
-    replaceAll([], []);
+    clearJournal();
     clearLocalProgress();
     clearAdopt();
   } else {

@@ -23,7 +23,7 @@ export interface JournalMergeResult {
 export function rowToEntry(row: RemoteJournalRow): JournalEntry {
   const entry: JournalEntry = {
     body: row.body,
-    createdAt: row.created_at,
+    createdAt: Number(row.created_at),
     id: row.id,
     prompt: row.prompt,
   };
