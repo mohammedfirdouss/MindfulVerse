@@ -49,6 +49,17 @@ function readSignedIn(): boolean {
   }
 }
 
+// Goes up when another tab signs in or out. Neon's library still remembers the
+// session from before, so the next one has to come from the server.
+let otherTabChanges = 0;
+let changesSeen = 0;
+window.addEventListener("storage", ({ key }) => {
+  if (key === SIGNED_IN_KEY || key === null) {
+    otherTabChanges += 1;
+    signedIn = readSignedIn();
+  }
+});
+
 function setSignedIn(next: boolean): void {
   signedIn = next;
   try {
@@ -69,11 +80,18 @@ async function session({ fresh = false } = {}) {
   if (!(auth && signedIn)) {
     return null;
   }
+  const changes = otherTabChanges;
   const { data, error } = await auth.getSession(
-    fresh ? { fetchOptions: ASK_SERVER } : undefined
+    fresh || changes !== changesSeen ? { fetchOptions: ASK_SERVER } : undefined
   );
   if (error) {
     throw new Error(error.message ?? NETWORK_ERROR);
+  }
+  if (changes !== otherTabChanges) {
+    return await session({ fresh });
+  }
+  if (data) {
+    changesSeen = changes;
   }
   setSignedIn(Boolean(data));
   return data;
