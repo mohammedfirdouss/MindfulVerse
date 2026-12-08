@@ -2,9 +2,9 @@
 // no path alias, see tsconfig.json).
 export { AdireCloth, Diamond, DyeRule, TopBand, useOnCloth } from "./adire";
 export { ArabicText } from "./ArabicText";
-export { Button, type ButtonKind } from "./Button";
+export { Button } from "./Button";
 export { Card } from "./Card";
 export { LinkPressable } from "./LinkPressable";
 export { Screen } from "./Screen";
 export { Sheet } from "./Sheet";
-export { Text, type TextVariant } from "./Text";
+export { Text } from "./Text";

@@ -101,7 +101,44 @@ export default defineConfig({
     // Display names are inferred from the const/function binding for memoized components.
     "react/display-name": "off",
   },
+  // Who may import whom. apps/web and apps/mobile have the same rule for each
+  // other in their own configs. Core tests may read the web app's data.
   overrides: [
+    {
+      excludeFiles: ["**/*.test.{ts,tsx}"],
+      files: ["packages/core/**"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            patterns: [
+              {
+                message: "packages/core must not import apps or functions.",
+                regex:
+                  "\\.\\./(?:apps|functions)(?:/|$)|^@mindfulverse/(?:web|mobile|promo)(?:/|$)",
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      files: ["functions/**"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            patterns: [
+              {
+                message: "functions must not import apps.",
+                regex:
+                  "\\.\\./apps(?:/|$)|^@mindfulverse/(?:web|mobile|promo)(?:/|$)",
+              },
+            ],
+          },
+        ],
+      },
+    },
     {
       files: ["apps/promo/**"],
       rules: {

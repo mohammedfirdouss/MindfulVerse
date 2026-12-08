@@ -20,12 +20,14 @@
     "build:brand": "node scripts/build-brand.mjs",
     "check": "ultracite check",
     "fix": "ultracite fix",
+    "knip": "knip",
     "build:functions": "node scripts/build-functions.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.55.1",
     "esbuild": "0.28.2",
     "fast-check": "^4.11.0",
+    "knip": "^6.53.0",
     "oxfmt": "^0.74.0",
     "oxlint": "^1.90.0",
     "playwright": "1.55.1",

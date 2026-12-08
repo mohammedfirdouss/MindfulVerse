@@ -2,7 +2,9 @@
   // Edge functions run on Deno; env.d.ts declares the parts of it they use.
   "extends": "../packages/core/tsconfig.json",
   "compilerOptions": {
-    "lib": ["ES2022", "DOM", "DOM.Iterable"]
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    // On for core only, so far.
+    "noUncheckedIndexedAccess": false
   },
   "include": ["*.ts"],
   "exclude": ["dist", "*.test.ts"]

@@ -28,7 +28,7 @@ export interface KhatmPlan {
 
 /** "YYYY-MM-DD" as a whole day number, free of time zones and clock changes. */
 function dayNumber(day: string): number {
-  const [y, m, d] = day.split("-").map(Number);
+  const [y = Number.NaN, m = Number.NaN, d] = day.split("-").map(Number);
   return Math.round(Date.UTC(y, m - 1, d) / DAY_MS);
 }
 
@@ -191,7 +191,7 @@ const MONTHS = [
 
 /** "Mon 8 Feb" for "2027-02-08". */
 export function shortDate(day: string): string {
-  const [y, m, d] = day.split("-").map(Number);
+  const [y = Number.NaN, m = Number.NaN, d] = day.split("-").map(Number);
   const weekday = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
   return `${WEEKDAYS[weekday]} ${d} ${MONTHS[m - 1]}`;
 }

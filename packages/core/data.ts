@@ -119,7 +119,7 @@ export const loadVerseTopics = () => getJson<VerseTopic[]>("topics.json");
 
 /** Parse "2:255" -> { surah: 2, ayah: 255 }. */
 export function parseVerseKey(vk: string): { surah: number; ayah: number } {
-  const [s, a] = vk.split(":").map(Number);
+  const [s = Number.NaN, a = Number.NaN] = vk.split(":").map(Number);
   return { ayah: a, surah: s };
 }
 
@@ -135,18 +135,13 @@ export async function loadAyahsByKeys(verseKeys: string[]): Promise<Ayah[]> {
     }
     ayahSet.add(ayah);
   }
-  const groups = [...bySurah];
-  const loaded = await Promise.all(
-    groups.map(([surah]) => loadSurahAyahs(surah))
+  const groups = await Promise.all(
+    [...bySurah].map(async ([surah, wanted]) => {
+      const ayahs = await loadSurahAyahs(surah);
+      return ayahs.filter((a) => wanted.has(a.ayah));
+    })
   );
-  const out: Ayah[] = [];
-  for (const [i, [, ayahs]] of groups.entries()) {
-    for (const a of loaded[i]) {
-      if (ayahs.has(a.ayah)) {
-        out.push(a);
-      }
-    }
-  }
+  const out = groups.flat();
   // preserve requested order
   const order = new Map(verseKeys.map((vk, i) => [vk, i]));
   return out.sort(
