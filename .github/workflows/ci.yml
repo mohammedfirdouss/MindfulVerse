@@ -45,6 +45,10 @@ jobs:
 
       # Each check runs even if an earlier one failed, so a contributor sees
       # every problem in one run instead of one per push.
+      - name: Unused files, exports and dependencies
+        if: ${{ !cancelled() }}
+        run: npm run knip
+
       - name: Typecheck core
         if: ${{ !cancelled() }}
         run: npm run typecheck

@@ -3,7 +3,7 @@
 import type { Division, Divisions } from "./types";
 
 function split(key: string): [number, number] {
-  const [s, a] = key.split(":").map(Number);
+  const [s = Number.NaN, a = Number.NaN] = key.split(":").map(Number);
   return [s, a];
 }
 
@@ -54,7 +54,7 @@ export function spansInRange(
 const ARABIC_DIGITS = "٠١٢٣٤٥٦٧٨٩";
 
 export function toArabicDigits(n: number): string {
-  return String(n).replaceAll(/\d/gu, (c) => ARABIC_DIGITS[Number(c)]);
+  return String(n).replaceAll(/\d/gu, (c) => ARABIC_DIGITS[Number(c)] ?? c);
 }
 
 /** DOM id for a verse where two surahs can share a page (juz, reading text). */

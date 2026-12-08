@@ -42,6 +42,7 @@ Put logic that both apps need in `packages/core`, and keep screens thin. Web and
 ```bash
 npx ultracite fix                                # format and lint fixes
 npx ultracite check                              # must be clean
+npm run knip                                     # no unused files, exports or dependencies
 npm test                                         # vitest: core, web, mobile logic, functions, Qur'an data
 npm run build                                    # core typecheck + web build
 npm run typecheck -w @mindfulverse/mobile        # if you touched apps/mobile

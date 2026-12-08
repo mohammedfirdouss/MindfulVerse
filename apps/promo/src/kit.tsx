@@ -1,22 +1,13 @@
-// Shared pieces for the promo series: motion curves, the تدبر mark, the adire
-// band, a phone frame for real app captures, tap rings, typing and credits.
+// Shared pieces for the promo series: motion curves, the تدبر mark, a
+// phone frame for real app captures, tap rings, typing and credits.
 // Brand values come from ./brand (which mirrors apps/web/src/index.css).
 import type { CSSProperties, ReactNode } from "react";
-import {
-  Easing,
-  Img,
-  interpolate,
-  staticFile,
-  useCurrentFrame,
-} from "remotion";
+import { Easing, Img, interpolate, staticFile } from "remotion";
 
 import { MARK_RECTS, markBounds } from "../../../packages/core/brand";
-import { C, F, bandTile, fontCss } from "./brand";
+import { C, F, fontCss } from "./brand";
 
 export { C, F } from "./brand";
-
-export const FPS = 30;
-export const sec = (s: number) => Math.round(s * FPS);
 
 export const ease = {
   drawer: Easing.bezier(0.32, 0.72, 0, 1),
@@ -122,68 +113,6 @@ export function Mark({
         );
       })}
     </svg>
-  );
-}
-
-/** The adire band (diamond + ringed dot), drawn in from the left at `start`. */
-export function Band({
-  start = 0,
-  top = 0,
-  h = 44,
-  ground = C.indigo,
-  ink = C.cotton,
-}: {
-  start?: number;
-  top?: number;
-  h?: number;
-  ground?: string;
-  ink?: string;
-}) {
-  const f = useCurrentFrame();
-  const p = prog(f, start, start + 24, ease.inOut);
-  return (
-    <div
-      style={{
-        backgroundImage: bandTile(ground, ink, h),
-        backgroundRepeat: "repeat-x",
-        clipPath: `inset(0 ${(1 - p) * 100}% 0 0)`,
-        height: h,
-        left: 0,
-        position: "absolute",
-        right: 0,
-        top,
-      }}
-    />
-  );
-}
-
-/** Big headline type in the app's UI face. */
-export function Headline({
-  children,
-  size = 92,
-  color = C.indigoDeep,
-  style,
-}: {
-  children: ReactNode;
-  size?: number;
-  color?: string;
-  style?: CSSProperties;
-}) {
-  return (
-    <div
-      style={{
-        color,
-        fontFamily: F.ui,
-        fontSize: size,
-        fontWeight: 600,
-        letterSpacing: "-0.03em",
-        lineHeight: 1.08,
-        textWrap: "balance",
-        ...style,
-      }}
-    >
-      {children}
-    </div>
   );
 }
 
@@ -312,12 +241,6 @@ export function Phone({
   );
 }
 
-/** Height of a Phone of `width` on the canvas. */
-export const phoneHeight = (width = 620) => {
-  const bezel = width * 0.0194;
-  return (VH + STATUS) * ((width - bezel * 2) / VW) + bezel * 2;
-};
-
 /** A full-width screenshot inside a Phone, under the status strip. */
 export function Screen({
   src,
@@ -405,5 +328,4 @@ export function Caret({
 
 export const TRANSLATION_CREDIT =
   "English translation by Talal Itani (ClearQuran)";
-export const NASHEED_CREDIT = "Music: “Alhamdulilah” by Jawad Syed · CC BY 3.0";
 export const NASHEED = staticFile("audio/alhamdulillah-jawad-syed.m4a");

@@ -190,7 +190,9 @@ export function verseOffset(seed: string): number {
  *  offset shifts where that walk starts. */
 export function verseKeyFor(dayIndex: number, seed: string): string {
   const n = DAILY_VERSES.length;
-  return DAILY_VERSES[(((dayIndex * 53 + verseOffset(seed)) % n) + n) % n];
+  const index = (((dayIndex * 53 + verseOffset(seed)) % n) + n) % n;
+  // Only a broken date can miss the pool; it gets the pool's first verse.
+  return DAILY_VERSES[index] ?? "94:5";
 }
 
 const DEVICE_SEED_KEY = "mindfulverse.verseSeed.v1";
