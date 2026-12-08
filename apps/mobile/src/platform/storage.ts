@@ -12,6 +12,7 @@ interface KV {
   set(key: string, value: string): void;
   remove(key: string): unknown;
   clearAll(): void;
+  getAllKeys(): string[];
 }
 
 function openStore(): KV {
@@ -29,6 +30,7 @@ function openStore(): KV {
     const m = new Map<string, string>();
     return {
       clearAll: () => m.clear(),
+      getAllKeys: () => [...m.keys()],
       getString: (k) => m.get(k),
       remove: (k) => m.delete(k),
       set: (k, v) => void m.set(k, v),
@@ -53,6 +55,12 @@ export function installLocalStorage(): void {
       } catch {
         return null;
       }
+    },
+    key(index: number): string | null {
+      return kv.getAllKeys()[index] ?? null;
+    },
+    get length(): number {
+      return kv.getAllKeys().length;
     },
     removeItem(key: string): void {
       try {

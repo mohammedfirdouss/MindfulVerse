@@ -7,6 +7,7 @@ import {
   loadSurahs,
   loadTafsirIndex,
 } from "@mindfulverse/core/data";
+import { TADABBUR_DRAFTS_PREFIX } from "@mindfulverse/core/drafts";
 import {
   CLOUD_COPY,
   getCloudOptIn,
@@ -206,10 +207,8 @@ const STEP_COUNT = 4;
 // { [verseKey]: ReflectionDraft }, empty drafts dropped. Old drafts
 // ({ lessons, stirs, action }) are read through migrateDraft.
 
-const DRAFTS_PREFIX = "mindfulverse.tadabburDrafts.v1:";
-
 export function tadabburDraftKey(surah: number): string {
-  return `${DRAFTS_PREFIX}${surah}`;
+  return `${TADABBUR_DRAFTS_PREFIX}${surah}`;
 }
 
 type DraftStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;

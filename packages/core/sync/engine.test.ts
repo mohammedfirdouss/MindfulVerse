@@ -5,6 +5,10 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 const store = new Map<string, string>();
 vi.stubGlobal("localStorage", {
   getItem: (k: string) => store.get(k) ?? null,
+  key: (i: number) => [...store.keys()][i] ?? null,
+  get length() {
+    return store.size;
+  },
   removeItem: (k: string) => void store.delete(k),
   setItem: (k: string, v: string) => void store.set(k, v),
 });
@@ -574,5 +578,34 @@ describe("a damaged journal and sync", () => {
     store.set(ASIDE, "[older");
     await resolveOwnerMismatch("fresh");
     expect([...store.values()].join(" ")).not.toMatch(/broken|older/u);
+  });
+});
+
+describe("unsaved drafts when the account changes", () => {
+  const DRAFTS = [
+    "mindfulverse.checkinDraft.v1",
+    "mindfulverse.tadabburDrafts.v1:2",
+    "mindfulverse.tadabburDrafts.v1:114",
+    "mindfulverse.sessionDraft.v1:gratitude",
+  ];
+  const leftBehind = () => DRAFTS.filter((k) => store.has(k));
+
+  beforeEach(() => {
+    store.set(OWNER_KEY, "user-a");
+    store.set("mindfulverse.theme.v1", "dark");
+    for (const key of DRAFTS) {
+      store.set(key, "private words");
+    }
+  });
+
+  it('"fresh" removes them all and keeps settings', async () => {
+    await resolveOwnerMismatch("fresh");
+    expect(leftBehind()).toStrictEqual([]);
+    expect(store.get("mindfulverse.theme.v1")).toBe("dark");
+  });
+
+  it('"merge" keeps them', async () => {
+    await resolveOwnerMismatch("merge");
+    expect(leftBehind()).toStrictEqual(DRAFTS);
   });
 });
