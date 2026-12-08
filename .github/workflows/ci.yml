@@ -68,4 +68,4 @@ jobs:
 
       - name: Build web
         if: ${{ !cancelled() }}
-        run: npm run build -w @mindfulverse/web
+        run: npm run build -w @mindfulverse/web && node scripts/check-web-build.mjs
