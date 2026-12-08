@@ -1,7 +1,11 @@
 // delete-account: deletes the signed-in caller's own account. The caller is
-// identified only by their access token; the admin key that deletes the
-// account never leaves the server. Deleting the account removes the journal,
+// identified only by their access token. Deleting the account removes the journal,
 // progress, reminders and circles tied to it through ON DELETE CASCADE.
+import { attachDatabasePool } from "@neon/functions";
+import { createRemoteJWKSet, jwtVerify } from "jose";
+import type { JWTVerifyGetKey } from "jose";
+import { Pool } from "pg";
+
 import { jsonError } from "./daily-verse";
 
 export interface DeleteDeps {
@@ -88,32 +92,57 @@ export const handleDeleteAccount = async (
   return withCors(Response.json({ deleted: true }, { status: HTTP_OK }));
 };
 
-export default async function handler(req: Request): Promise<Response> {
-  const base = (Deno.env.get("INSFORGE_BASE_URL") ?? "").replace(/\/+$/u, "");
-  const apiKey = Deno.env.get("API_KEY") ?? "";
-  return await handleDeleteAccount(req, {
-    deleteUser: async (userId) => {
-      const res = await fetch(`${base}/api/auth/users`, {
-        body: JSON.stringify({ userIds: [userId] }),
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          "Content-Type": "application/json",
-        },
-        method: "DELETE",
-      });
-      if (!res.ok) {
-        throw new Error(`delete failed: ${res.status}`);
-      }
-    },
-    userIdFor: async (accessToken) => {
-      const res = await fetch(`${base}/api/auth/sessions/current`, {
-        headers: { Authorization: `Bearer ${accessToken}` },
-      });
-      if (!res.ok) {
-        return null;
-      }
-      const body = (await res.json()) as { user?: { id?: unknown } };
-      return typeof body.user?.id === "string" ? body.user.id : null;
-    },
+/** The signed-in reader's id. Neon also signs tokens for signed-out visitors;
+ *  those, and anything we can't verify, give null or throw. */
+export const userIdFromToken = async (
+  token: string,
+  getKey: JWTVerifyGetKey,
+  authUrl: string
+): Promise<string | null> => {
+  const { payload } = await jwtVerify(token, getKey, {
+    algorithms: ["EdDSA"],
+    audience: new URL(authUrl).origin,
+    issuer: [authUrl, new URL(authUrl).origin],
+    requiredClaims: ["exp"],
   });
-}
+  return payload.role === "authenticated" && payload.sub ? payload.sub : null;
+};
+
+const env = (name: string): string => {
+  const value = process.env[name];
+  if (!value) {
+    throw new Error(`${name} is not set`);
+  }
+  return value;
+};
+
+let pool: Pool | undefined;
+const database = (): Pool => {
+  if (!pool) {
+    pool = new Pool({ connectionString: env("DATABASE_URL"), max: 2 });
+    attachDatabasePool(pool);
+  }
+  return pool;
+};
+
+let keys: ReturnType<typeof createRemoteJWKSet> | undefined;
+
+// Runs on Neon, which sets these variables itself.
+export default {
+  fetch: async (req: Request): Promise<Response> =>
+    await handleDeleteAccount(req, {
+      deleteUser: async (userId) => {
+        await database().query('DELETE FROM neon_auth."user" WHERE id = $1', [
+          userId,
+        ]);
+      },
+      userIdFor: async (accessToken) => {
+        keys ??= createRemoteJWKSet(new URL(env("NEON_AUTH_JWKS_URL")));
+        return await userIdFromToken(
+          accessToken,
+          keys,
+          env("NEON_AUTH_BASE_URL")
+        );
+      },
+    }),
+};
