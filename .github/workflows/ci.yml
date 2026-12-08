@@ -71,7 +71,8 @@ jobs:
 
   web-e2e:
     name: Web app in a browser
-    runs-on: ubuntu-latest
+    # Playwright 1.55 doesn't support ubuntu-latest (26.04).
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
 
     steps:
