@@ -17,11 +17,11 @@ CREATE INDEX surah_feelings_surah ON public.surah_feelings (surah);
 
 ALTER TABLE public.surah_feelings ENABLE ROW LEVEL SECURITY;
 
-REVOKE ALL ON public.surah_feelings FROM anon, authenticated, PUBLIC;
-GRANT INSERT ON public.surah_feelings TO anon, authenticated;
+REVOKE ALL ON public.surah_feelings FROM anonymous, authenticated, PUBLIC;
+GRANT INSERT ON public.surah_feelings TO anonymous, authenticated;
 
 CREATE POLICY surah_feelings_insert ON public.surah_feelings
-  FOR INSERT TO anon, authenticated
+  FOR INSERT TO anonymous, authenticated
   WITH CHECK (true);
 
 -- Readers per feeling for one surah, only once 10 distinct installs shared.
@@ -44,4 +44,4 @@ AS $$
   ORDER BY readers DESC, f.feeling;
 $$;
 REVOKE ALL ON FUNCTION public.surah_feeling_cloud(SMALLINT) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.surah_feeling_cloud(SMALLINT) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.surah_feeling_cloud(SMALLINT) TO anonymous, authenticated;

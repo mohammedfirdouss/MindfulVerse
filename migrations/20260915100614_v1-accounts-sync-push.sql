@@ -1,6 +1,6 @@
 CREATE TABLE journal_entries (
   id UUID PRIMARY KEY,
-  user_id UUID NOT NULL DEFAULT auth.uid() REFERENCES auth.users(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL DEFAULT auth.uid() REFERENCES neon_auth."user"(id) ON DELETE CASCADE,
   prompt TEXT NOT NULL DEFAULT '',
   body TEXT NOT NULL,
   context_kind TEXT,
@@ -12,7 +12,7 @@ CREATE TABLE journal_entries (
 CREATE INDEX journal_entries_user_updated ON journal_entries (user_id, updated_at);
 
 CREATE TABLE progress (
-  user_id UUID PRIMARY KEY DEFAULT auth.uid() REFERENCES auth.users(id) ON DELETE CASCADE,
+  user_id UUID PRIMARY KEY DEFAULT auth.uid() REFERENCES neon_auth."user"(id) ON DELETE CASCADE,
   visits JSONB NOT NULL DEFAULT '[]',
   session_progress JSONB NOT NULL DEFAULT '{}',
   surah_tadabbur JSONB NOT NULL DEFAULT '{}',
@@ -22,7 +22,7 @@ CREATE TABLE progress (
 
 CREATE TABLE push_subscriptions (
   endpoint TEXT PRIMARY KEY,
-  user_id UUID NOT NULL DEFAULT auth.uid() REFERENCES auth.users(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL DEFAULT auth.uid() REFERENCES neon_auth."user"(id) ON DELETE CASCADE,
   keys JSONB NOT NULL,
   reminder_time TEXT NOT NULL,      -- 'HH:MM' local
   timezone TEXT NOT NULL,           -- IANA zone
