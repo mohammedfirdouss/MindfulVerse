@@ -49,3 +49,4 @@ docs/superpowers/
 
 /.verify-tmp/
 /scripts/.tmp-*
+.neon
