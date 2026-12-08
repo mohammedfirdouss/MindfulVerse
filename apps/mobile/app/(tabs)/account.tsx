@@ -138,9 +138,9 @@ export default function Account() {
     setNotice("Signed out. Your entries stay on this device.");
   }
 
-  async function deleteMyData(userId: string) {
+  async function deleteMyData(userId: string, email: string) {
     const sure = await confirm(
-      "Delete your account?",
+      `Delete the account for ${email}?`,
       "This deletes your email and sign-in, your synced journal and progress, your reminders and any circles you started. It can't be undone. This device keeps its entries.",
       "Delete account"
     );
@@ -252,7 +252,7 @@ export default function Account() {
                   title="Delete account"
                   danger
                   disabled={busy}
-                  onPress={() => void deleteMyData(user.id)}
+                  onPress={() => void deleteMyData(user.id, user.email)}
                   hint="Asks for confirmation, then deletes your account and synced data and signs you out"
                 />
               </View>
