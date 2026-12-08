@@ -139,11 +139,17 @@ export default {
       },
       userIdFor: async (accessToken) => {
         keys ??= createRemoteJWKSet(new URL(env("NEON_AUTH_JWKS_URL")));
-        return await userIdFromToken(
+        const userId = await userIdFromToken(
           accessToken,
           keys,
           env("NEON_AUTH_BASE_URL")
         );
+        // A token outlives signing out by up to 15 minutes.
+        const { rowCount } = await database().query(
+          'SELECT 1 FROM neon_auth.session WHERE "userId" = $1 AND "expiresAt" > now() LIMIT 1',
+          [userId]
+        );
+        return rowCount ? userId : null;
       },
     }),
 };

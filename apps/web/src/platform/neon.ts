@@ -1,8 +1,13 @@
 // Neon: accounts, the database and server functions for the web app.
 import type { AccountUser, Backend } from "@mindfulverse/core/sync/backend";
-import { NeonPostgrestClient, fetchWithToken } from "@neon/neon-js";
+import {
+  BetterAuthVanillaAdapter,
+  NeonPostgrestClient,
+  fetchWithToken,
+} from "@neon/neon-js";
 import { createAuthClient } from "@neon/neon-js/auth";
 
+import { fetchWithTimeout, REQUEST_TIMEOUT_MS } from "./fetchWithTimeout";
 import { NETWORK_ERROR, problemFrom } from "./neonErrors";
 
 const {
@@ -18,7 +23,14 @@ const GOOGLE_RETURN = "neon_auth_session_verifier";
 const SIGNED_IN_KEY = "mindfulverse.signedIn.v1";
 
 // A build without the Neon addresses still runs, signed out.
-const auth = AUTH_URL && DATA_URL ? createAuthClient(AUTH_URL) : null;
+const auth =
+  AUTH_URL && DATA_URL
+    ? createAuthClient(AUTH_URL, {
+        adapter: BetterAuthVanillaAdapter({
+          fetchOptions: { timeout: REQUEST_TIMEOUT_MS },
+        }),
+      })
+    : null;
 
 // The session cookie can't be read here, so this remembers that there may be
 // one. People who never signed in then cost no request.
@@ -69,7 +81,8 @@ async function anonymousToken(): Promise<string> {
 }
 
 const asReader = fetchWithToken(
-  async () => (await session())?.session.token ?? (await anonymousToken())
+  async () => (await session())?.session.token ?? (await anonymousToken()),
+  fetchWithTimeout
 );
 
 function database(send: typeof fetch) {
@@ -79,7 +92,9 @@ function database(send: typeof fetch) {
   });
 }
 
-const anonymousDatabase = database(fetchWithToken(anonymousToken));
+const anonymousDatabase = database(
+  fetchWithToken(anonymousToken, fetchWithTimeout)
+);
 
 async function currentUser(): Promise<AccountUser | null> {
   const user = (await session())?.user;
@@ -103,14 +118,17 @@ export const neonBackend: Backend = {
     }
     // Neon allows only letters and digits in a function's name.
     const slug = name.replaceAll("-", "");
-    const res = await fetch(`https://${BRANCH_ID}-${slug}${FUNCTION_HOST}`, {
-      body: JSON.stringify(body ?? {}),
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-      },
-      method: "POST",
-    });
+    const res = await fetchWithTimeout(
+      `https://${BRANCH_ID}-${slug}${FUNCTION_HOST}`,
+      {
+        body: JSON.stringify(body ?? {}),
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        method: "POST",
+      }
+    );
     return { error: res.ok ? null : new Error(`${name}: ${res.status}`) };
   },
 };
