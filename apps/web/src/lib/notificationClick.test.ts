@@ -6,7 +6,7 @@ import { openNotificationUrl } from "./notificationClick";
 interface FakeWindow {
   controlled: boolean;
   focus: Mock<() => Promise<FakeWindow>>;
-  navigate: Mock<() => Promise<FakeWindow>>;
+  navigate: Mock<(url: string) => Promise<FakeWindow>>;
 }
 
 const fakeWindow = (controlled: boolean): FakeWindow => {
