@@ -24,6 +24,7 @@
     "build:functions": "node scripts/build-functions.mjs"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.5.17",
     "@playwright/test": "1.55.1",
     "esbuild": "0.28.2",
     "fast-check": "^4.11.0",
