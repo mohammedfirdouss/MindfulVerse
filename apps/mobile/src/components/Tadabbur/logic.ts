@@ -1,5 +1,6 @@
 // Pure tadabbur logic, ported from web's pages/SurahTadabbur.tsx. No
 // react-native imports, so vitest runs it.
+import { TADABBUR_DRAFTS_PREFIX } from "@mindfulverse/core/drafts";
 import {
   hasReflection,
   migrateDraft,
@@ -118,8 +119,6 @@ export function questionStepLabel(step: number): string {
 // the MMKV shim. Stored as { [verseKey]: ReflectionDraft }, empty drafts
 // dropped. Old drafts ({ lessons, stirs, action }) are read through
 // migrateDraft, so a half-written reflection resumes in the new questions.
-
-export const TADABBUR_DRAFTS_PREFIX = "mindfulverse.tadabburDrafts.v1:";
 
 export function tadabburDraftKey(surah: number): string {
   return `${TADABBUR_DRAFTS_PREFIX}${surah}`;

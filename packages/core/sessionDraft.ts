@@ -1,11 +1,11 @@
 // An unsaved session reflection survives leaving the final screen (or the OS
 // killing the app), the way the check-in and tadabbur drafts already do.
+import { SESSION_DRAFT_PREFIX } from "./drafts";
+
 export interface SessionDraft {
   body: string;
   action: string;
 }
-
-const KEY_PREFIX = "mindfulverse.sessionDraft.v1:";
 
 export const EMPTY_SESSION_DRAFT: SessionDraft = Object.freeze({
   action: "",
@@ -14,7 +14,7 @@ export const EMPTY_SESSION_DRAFT: SessionDraft = Object.freeze({
 
 export function readSessionDraft(sessionId: string): SessionDraft {
   try {
-    const raw = localStorage.getItem(KEY_PREFIX + sessionId);
+    const raw = localStorage.getItem(SESSION_DRAFT_PREFIX + sessionId);
     if (!raw) {
       return EMPTY_SESSION_DRAFT;
     }
@@ -34,9 +34,12 @@ export function writeSessionDraft(
 ): void {
   try {
     if (draft.body.trim() || draft.action.trim()) {
-      localStorage.setItem(KEY_PREFIX + sessionId, JSON.stringify(draft));
+      localStorage.setItem(
+        SESSION_DRAFT_PREFIX + sessionId,
+        JSON.stringify(draft)
+      );
     } else {
-      localStorage.removeItem(KEY_PREFIX + sessionId);
+      localStorage.removeItem(SESSION_DRAFT_PREFIX + sessionId);
     }
   } catch {
     // Storage full or blocked: the draft is a convenience.

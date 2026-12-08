@@ -1,4 +1,5 @@
 import { isDuplicateKeyError } from "../dbErrors";
+import { clearDrafts } from "../drafts";
 import {
   loadFollowUpState,
   remapFollowUpIds,
@@ -384,8 +385,8 @@ async function runPass(): Promise<void> {
  * - "merge": adopt whatever is on this device into the account now signed in.
  *   Entries get new ids on the next pass (ids are global, so the old ones
  *   stay with the previous account).
- * - "fresh": wipe this device's journal, tombstones and progress first, so the
- *   new account starts from its own server state only.
+ * - "fresh": wipe this device's journal, drafts and progress first, so the new
+ *   account starts from its own server state only.
  */
 export async function resolveOwnerMismatch(
   choice: "merge" | "fresh"
@@ -399,6 +400,7 @@ export async function resolveOwnerMismatch(
   }
   if (choice === "fresh") {
     clearJournal();
+    clearDrafts();
     clearLocalProgress();
     clearAdopt();
   } else {

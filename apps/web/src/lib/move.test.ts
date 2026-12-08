@@ -279,6 +279,15 @@ describe("a damaged journal on either address", () => {
     ]);
   });
 
+  it("never puts an older kept copy over the one just set aside", async () => {
+    const store = await arrive(
+      { [J]: "[new broken" },
+      { [ASIDE]: "[old kept", [J]: JSON.stringify([good]) }
+    );
+    expect(store.get(ASIDE)).toBe("[new broken");
+    expect(store.get(`${ASIDE}.2`)).toBe("[old kept");
+  });
+
   it("takes the good copy of an entry over a damaged one", async () => {
     const damaged = JSON.stringify([{ createdAt: 1, id: "a" }]);
     const store = await arrive(
