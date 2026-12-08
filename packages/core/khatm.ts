@@ -32,12 +32,12 @@ function dayNumber(day: string): number {
   return Math.round(Date.UTC(y, m - 1, d) / DAY_MS);
 }
 
-function validDay(day: unknown): day is string {
+/** A real calendar day as "YYYY-MM-DD". Never throws. */
+export function validDay(day: unknown): day is string {
   return (
     typeof day === "string" &&
     DAY_RE.test(day) &&
-    Number.isFinite(dayNumber(day)) &&
-    new Date(`${day}T00:00:00Z`).toISOString().startsWith(day)
+    new Date(dayNumber(day) * DAY_MS).toISOString().startsWith(day)
   );
 }
 

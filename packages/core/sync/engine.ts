@@ -17,6 +17,10 @@ import {
   getLocalProgress,
   replaceLocalProgress,
   clearLocalProgress,
+  parseLastRead,
+  parseSessionProgress,
+  parseSurahTadabbur,
+  parseVisits,
 } from "../progress";
 import { isDirty, clearDirty, dirtyGeneration, onDirty } from "../syncFlags";
 import type { LocalProgress } from "../types";
@@ -329,10 +333,12 @@ async function runPass(): Promise<void> {
     const remoteLp: LocalProgress | null = remoteProgress
       ? {
           khatm: parseKhatm(remoteProgress.khatm),
-          lastRead: remoteProgress.last_read ?? null,
-          sessionProgress: remoteProgress.session_progress ?? {},
-          surahTadabbur: remoteProgress.surah_tadabbur ?? {},
-          visits: remoteProgress.visits ?? [],
+          lastRead: parseLastRead(remoteProgress.last_read),
+          sessionProgress: parseSessionProgress(
+            remoteProgress.session_progress
+          ),
+          surahTadabbur: parseSurahTadabbur(remoteProgress.surah_tadabbur),
+          visits: parseVisits(remoteProgress.visits),
         }
       : null;
     const mergedProgress = mergeProgress(getLocalProgress(), remoteLp);

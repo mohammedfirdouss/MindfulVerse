@@ -33,7 +33,8 @@ export function saveReadView(v: ReadView): void {
 
 export function getSizeKey(): string {
   try {
-    return localStorage.getItem(SIZE_KEY) ?? "m";
+    const k = localStorage.getItem(SIZE_KEY);
+    return SIZES.find((s) => s.key === k)?.key ?? "m";
   } catch {
     return "m";
   }

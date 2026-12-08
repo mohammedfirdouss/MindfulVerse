@@ -1,5 +1,6 @@
+import { parseSurahNumber } from "./circleSurah";
 import { localDay } from "./installId";
-import { KHATM_KEY, readKhatm, replaceKhatm } from "./khatm";
+import { KHATM_KEY, readKhatm, replaceKhatm, validDay } from "./khatm";
 import { markProgressDirty } from "./syncFlags";
 // Progress: visit streak + tadabbur session completion/resume. Lives in
 // localStorage, mirroring journal.ts; sync/engine.ts backs it up when signed in.
@@ -28,14 +29,49 @@ function safeSet(key: string, value: unknown): boolean {
   }
 }
 
-function readVisits(): string[] {
+/** The stored JSON, or null when it is missing or can't be read. */
+function readJson(key: string): unknown {
   try {
-    const raw = localStorage.getItem(VISITS_KEY);
-    return raw ? (JSON.parse(raw) as string[]) : [];
+    return JSON.parse(localStorage.getItem(key) ?? "null");
   } catch {
-    return [];
+    return null;
   }
 }
+
+const isTime = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value);
+
+/** Al-Baqarah's, the most any surah has. */
+const MAX_AYAH = 286;
+const isAyah = (value: unknown): value is number =>
+  Number.isInteger(value) && Number(value) >= 1 && Number(value) <= MAX_AYAH;
+
+// The parsers below read this device's storage and the account's progress row.
+// Each keeps the good items and drops the bad ones.
+
+/** The items of a stored map that `parse` can read. */
+function parseMap<T>(
+  raw: unknown,
+  parse: (item: Record<string, unknown>, key: string) => T | null
+): Record<string, T> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return {};
+  }
+  const good: [string, T][] = [];
+  for (const [key, item] of Object.entries(raw)) {
+    const parsed = item && typeof item === "object" ? parse(item, key) : null;
+    if (parsed) {
+      good.push([key, parsed]);
+    }
+  }
+  return Object.fromEntries(good);
+}
+
+export function parseVisits(raw: unknown): string[] {
+  return Array.isArray(raw) ? raw.filter(validDay) : [];
+}
+
+const readVisits = (): string[] => parseVisits(readJson(VISITS_KEY));
 
 /** Record today's visit (idempotent). Call once on app open. */
 export function recordVisit(): void {
@@ -95,14 +131,19 @@ export function daysAway(): number {
   return daysAwayBefore(readVisits(), today());
 }
 
-function readSessions(): SessionProgressMap {
-  try {
-    const raw = localStorage.getItem(SESSIONS_KEY);
-    return raw ? (JSON.parse(raw) as SessionProgressMap) : {};
-  } catch {
-    return {};
-  }
+/** A finished session stays finished even when its step is damaged. */
+export function parseSessionProgress(raw: unknown): SessionProgressMap {
+  return parseMap(raw, ({ completedAt, step }) => {
+    const done = isTime(completedAt) ? { completedAt } : null;
+    if (Number.isInteger(step)) {
+      return { step: Number(step), ...done };
+    }
+    return done && { step: 0, ...done };
+  });
 }
+
+const readSessions = (): SessionProgressMap =>
+  parseSessionProgress(readJson(SESSIONS_KEY));
 
 function writeSessions(map: SessionProgressMap): boolean {
   return safeSet(SESSIONS_KEY, map);
@@ -138,14 +179,17 @@ export interface SurahTadabburProgress {
 
 type SurahTadabburMap = Record<string, SurahTadabburProgress>;
 
-function readSurahTadabbur(): SurahTadabburMap {
-  try {
-    const raw = localStorage.getItem(SURAH_TADABBUR_KEY);
-    return raw ? (JSON.parse(raw) as SurahTadabburMap) : {};
-  } catch {
-    return {};
-  }
+/** A place whose time is damaged is kept as the oldest. */
+export function parseSurahTadabbur(raw: unknown): SurahTadabburMap {
+  return parseMap(raw, ({ ayah, updatedAt }, surah) =>
+    parseSurahNumber(surah) !== null && isAyah(ayah)
+      ? { ayah, updatedAt: isTime(updatedAt) ? updatedAt : 0 }
+      : null
+  );
 }
+
+const readSurahTadabbur = (): SurahTadabburMap =>
+  parseSurahTadabbur(readJson(SURAH_TADABBUR_KEY));
 
 /**
  * Record a visit to an ayah of a surah. The ayah keeps the furthest reached
@@ -200,13 +244,16 @@ export function recordLastRead(surah: number, ayah: number): void {
   }
 }
 
+export function parseLastRead(raw: unknown): LastRead | null {
+  const { at, ayah, surah } = (raw ?? {}) as Record<string, unknown>;
+  const surahNumber = parseSurahNumber(surah);
+  return surahNumber !== null && isAyah(ayah)
+    ? { at: isTime(at) ? at : 0, ayah, surah: surahNumber }
+    : null;
+}
+
 export function getLastRead(): LastRead | null {
-  try {
-    const raw = localStorage.getItem(LAST_READ_KEY);
-    return raw ? (JSON.parse(raw) as LastRead) : null;
-  } catch {
-    return null;
-  }
+  return parseLastRead(readJson(LAST_READ_KEY));
 }
 
 export function recordSessionComplete(id: string): void {

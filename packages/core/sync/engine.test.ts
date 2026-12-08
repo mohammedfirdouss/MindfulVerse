@@ -37,6 +37,9 @@ let inserted: Row[] = [];
 let progressReadFails = false;
 /** Inserts and updates sent to the progress table. */
 let progressWrites = 0;
+/** The account's progress row, and the last one the engine wrote to it. */
+let remoteProgress: Record<string, unknown> | null = null;
+let writtenProgress: unknown = null;
 
 const DUPLICATE = { code: "23505", message: "duplicate key value" };
 
@@ -51,9 +54,10 @@ function query(table: string): Record<string, unknown> {
   for (const m of ["select", "eq", "order", "delete", "limit"]) {
     chain[m] = () => chain;
   }
-  chain.update = () => {
+  chain.update = (row: unknown) => {
     if (table === "progress") {
       progressWrites++;
+      writtenProgress = row;
     }
     return chain;
   };
@@ -83,10 +87,10 @@ function query(table: string): Record<string, unknown> {
   };
   chain.maybeSingle = () => ({
     // oxlint-disable-next-line unicorn/no-thenable -- stands in for the SDK's awaitable builder
-    then: (resolve: (v: { data: null; error: unknown }) => unknown) => {
+    then: (resolve: (v: { data: unknown; error: unknown }) => unknown) => {
       duringPush?.();
       return resolve({
-        data: null,
+        data: remoteProgress,
         error: progressReadFails ? { message: "read failed" } : null,
       });
     },
@@ -156,6 +160,8 @@ beforeEach(() => {
   inserted = [];
   progressReadFails = false;
   progressWrites = 0;
+  remoteProgress = null;
+  writtenProgress = null;
 });
 
 describe(makeDebounced, () => {
@@ -607,5 +613,66 @@ describe("unsaved drafts when the account changes", () => {
   it('"merge" keeps them', async () => {
     await resolveOwnerMismatch("merge");
     expect(leftBehind()).toStrictEqual(DRAFTS);
+  });
+});
+
+describe("a damaged progress row in the account", () => {
+  const good = {
+    khatm: null,
+    last_read: { at: 5, ayah: 3, surah: 2 },
+    session_progress: { s: { completedAt: 9, step: 2 } },
+    surah_tadabbur: { "2": { ayah: 7, updatedAt: 4 } },
+    visits: ["2026-12-01"],
+  };
+
+  it("syncs, and keeps the good items beside the bad ones", async () => {
+    remoteProgress = {
+      khatm: { createdAt: 1, id: "1", juz: {}, startDay: "2026-13-40" },
+      last_read: good.last_read,
+      session_progress: { ...good.session_progress, x: null },
+      surah_tadabbur: { ...good.surah_tadabbur, "3": "x" },
+      visits: ["2026-12-01", null, 4],
+    };
+    await syncNow();
+    expect(getSyncStatus()).toBe("synced");
+    expect(writtenProgress).toStrictEqual(good);
+  });
+
+  it.each([[{}], [[]], [3], ["x"], [true], [null]])(
+    "syncs when every column is %j",
+    async (junk) => {
+      recordLastRead(2, 3);
+      remoteProgress = {
+        khatm: junk,
+        last_read: junk,
+        session_progress: junk,
+        surah_tadabbur: junk,
+        visits: junk,
+      };
+      await syncNow();
+      expect(getSyncStatus()).toBe("synced");
+      expect(getLocalProgress().lastRead).toMatchObject({ ayah: 3, surah: 2 });
+    }
+  );
+
+  it("is not emptied by damaged progress on this device", async () => {
+    remoteProgress = good;
+    for (const key of ["visits", "sessionProgress", "surahTadabbur"]) {
+      store.set(`mindfulverse.${key}.v1`, "{cut");
+    }
+    store.set("mindfulverse.lastRead.v1", "{}");
+    await syncNow();
+    expect(getSyncStatus()).toBe("synced");
+    expect(writtenProgress).toStrictEqual(good);
+  });
+});
+
+describe("a damaged owner stamp", () => {
+  it("asks whose data this is instead of syncing it", async () => {
+    store.set(OWNER_KEY, "{}");
+    addEntry({ body: "private", prompt: "p" });
+    await syncNow();
+    expect(getSyncStatus()).toBe("switched-account");
+    expect(inserted).toStrictEqual([]);
   });
 });

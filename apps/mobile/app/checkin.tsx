@@ -4,6 +4,7 @@ import {
   loadEmotions,
   loadSurahs,
 } from "@mindfulverse/core/data";
+import { readCheckinDraft, writeCheckinDraft } from "@mindfulverse/core/drafts";
 import {
   FEELING_TEXT_MAX,
   FEELING_TEXT_MIN,
@@ -21,7 +22,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { KeyboardAvoidingView, Pressable, TextInput, View } from "react-native";
 
 import { AyahView } from "../src/components/CheckIn/AyahView";
-import { readDraft, writeDraft } from "../src/components/CheckIn/draft";
 import { keepNote, openingStage } from "../src/components/CheckIn/flow";
 import type { CheckInStage } from "../src/components/CheckIn/flow";
 import { Reveal } from "../src/components/CheckIn/Reveal";
@@ -95,13 +95,15 @@ export default function CheckIn() {
   const reduce = useReducedMotion();
   const [doneToday] = useState(() => checkedInToday());
   const [stage, setStage] = useState<CheckInStage>(() =>
-    openingStage(doneToday, readDraft())
+    openingStage(doneToday, readCheckinDraft())
   );
 
   // Journal for the verse of the day. The draft is written on every change,
   // so nothing typed is lost to leaving the screen or the app being killed.
-  const [journalBody, setJournalBody] = useState(readDraft);
-  const [saved, setSaved] = useState(() => doneToday && !readDraft().trim());
+  const [journalBody, setJournalBody] = useState(readCheckinDraft);
+  const [saved, setSaved] = useState(
+    () => doneToday && !readCheckinDraft().trim()
+  );
   const [focused, setFocused] = useState(false);
   const [ownFocused, setOwnFocused] = useState(false);
 
@@ -227,7 +229,7 @@ export default function CheckIn() {
     });
     track({ context: "checkin", type: "journal_save" });
     setJournalBody("");
-    writeDraft("");
+    writeCheckinDraft("");
     setSaved(true);
     tapSuccess();
   }
@@ -593,7 +595,7 @@ export default function CheckIn() {
                 value={journalBody}
                 onChangeText={(v) => {
                   setJournalBody(v);
-                  writeDraft(v);
+                  writeCheckinDraft(v);
                   if (saved) {
                     setSaved(false);
                   }

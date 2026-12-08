@@ -12,12 +12,8 @@ import {
   parseSurahParam,
   resumeAyahFor,
   verseCount,
-  loadTadabburDrafts,
-  parseTadabburDrafts,
   QUESTIONS,
   questionStepLabel,
-  saveTadabburDraft,
-  tadabburDraftKey,
 } from "./logic";
 
 const EMPTY = EMPTY_REFLECTION;
@@ -114,100 +110,6 @@ describe("text helpers", () => {
     expect(commentaryToggleLabel(false, 3, 1)).toBe(
       "Read the commentary (with verse 1)"
     );
-  });
-});
-
-describe("tadabbur drafts", () => {
-  function memStore() {
-    const m = new Map<string, string>();
-    return {
-      getItem: (k: string) => m.get(k) ?? null,
-      m,
-      removeItem: (k: string) => void m.delete(k),
-      setItem: (k: string, v: string) => void m.set(k, v),
-    };
-  }
-  const d = {
-    ...EMPTY,
-    action: "call mum",
-    feelings: ["Hopeful", "Moved"],
-    takeaway: "patience",
-  };
-
-  it("keys drafts per surah", () => {
-    expect(tadabburDraftKey(1)).toBe("mindfulverse.tadabburDrafts.v1:1");
-  });
-
-  it("round-trips a verse's draft", () => {
-    const s = memStore();
-    saveTadabburDraft(1, "1:2", d, s);
-    expect(loadTadabburDrafts(1, s)).toStrictEqual({ "1:2": d });
-    expect(loadTadabburDrafts(2, s)).toStrictEqual({});
-  });
-
-  it("keeps other verses when one changes", () => {
-    const s = memStore();
-    saveTadabburDraft(1, "1:1", d, s);
-    saveTadabburDraft(1, "1:2", { ...EMPTY, reminder: "mercy" }, s);
-    expect(Object.keys(loadTadabburDrafts(1, s))).toStrictEqual(["1:1", "1:2"]);
-  });
-
-  it("clears an emptied draft, and the key when none remain", () => {
-    const s = memStore();
-    saveTadabburDraft(1, "1:1", d, s);
-    saveTadabburDraft(1, "1:1", EMPTY, s);
-    expect(s.m.has(tadabburDraftKey(1))).toBeFalsy();
-  });
-
-  it("keeps a feelings-only draft", () => {
-    const s = memStore();
-    saveTadabburDraft(1, "1:1", { ...EMPTY, feelings: ["Grateful"] }, s);
-    expect(loadTadabburDrafts(1, s)["1:1"]?.feelings).toStrictEqual([
-      "Grateful",
-    ]);
-  });
-
-  it("resumes an old { lessons, stirs, action } draft in the new shape", () => {
-    const s = memStore();
-    s.setItem(
-      tadabburDraftKey(90),
-      JSON.stringify({ "90:3": { action: "c", lessons: "a", stirs: "b" } })
-    );
-    expect(loadTadabburDrafts(90, s)).toStrictEqual({
-      "90:3": { ...EMPTY, action: "c", reminder: "b", takeaway: "a" },
-    });
-  });
-
-  it("ignores corrupt or malformed storage", () => {
-    expect(parseTadabburDrafts("{nope")).toStrictEqual({});
-    expect(parseTadabburDrafts("[1]")).toStrictEqual({});
-    expect(parseTadabburDrafts(null)).toStrictEqual({});
-    expect(
-      parseTadabburDrafts(
-        JSON.stringify({
-          "1:1": { lessons: 3, stirs: "x" },
-          "1:2": "s",
-          "1:3": {},
-        })
-      )
-    ).toStrictEqual({
-      "1:1": { ...EMPTY, reminder: "x" },
-    });
-  });
-
-  it("never throws when storage does", () => {
-    const bad = {
-      getItem: () => {
-        throw new Error("blocked");
-      },
-      removeItem: () => {},
-      setItem: () => {
-        throw new Error("full");
-      },
-    };
-    expect(loadTadabburDrafts(1, bad)).toStrictEqual({});
-    expect(() => saveTadabburDraft(1, "1:1", d, bad)).not.toThrow();
-    expect(loadTadabburDrafts(1, null)).toStrictEqual({});
   });
 });
 

@@ -4,7 +4,7 @@ import {
   loadEmotions,
   loadSurahs,
 } from "@mindfulverse/core/data";
-import { CHECKIN_DRAFT_KEY } from "@mindfulverse/core/drafts";
+import { readCheckinDraft, writeCheckinDraft } from "@mindfulverse/core/drafts";
 import {
   FEELING_TEXT_MAX,
   FEELING_TEXT_MIN,
@@ -23,26 +23,6 @@ import { useVerseOfTheDay } from "../lib/useVerseOfTheDay";
 import "./checkin.css";
 
 const VERSE_PROMPT = "What stays with you from this verse?";
-// An unsaved reflection survives leaving the page (or the OS killing the PWA).
-function readDraft(): string {
-  try {
-    return localStorage.getItem(CHECKIN_DRAFT_KEY) ?? "";
-  } catch {
-    return "";
-  }
-}
-
-function writeDraft(v: string): void {
-  try {
-    if (v) {
-      localStorage.setItem(CHECKIN_DRAFT_KEY, v);
-    } else {
-      localStorage.removeItem(CHECKIN_DRAFT_KEY);
-    }
-  } catch {
-    /* storage full or blocked — the draft is a convenience */
-  }
-}
 
 // One tasteful motion: a short staggered reveal. Each item fades and rises in
 // with a small per-index delay, capped so nothing waits long, and opacity only
@@ -145,11 +125,13 @@ export default function CheckIn() {
 
   // Journal for the verse of the day. The draft is written on every change,
   // so nothing typed is lost to a reload or a closed tab.
-  const [journalBody, setJournalBody] = useState(readDraft);
+  const [journalBody, setJournalBody] = useState(readCheckinDraft);
   const [doneToday] = useState(() => checkedInToday());
-  const [saved, setSaved] = useState(() => doneToday && !readDraft().trim());
+  const [saved, setSaved] = useState(
+    () => doneToday && !readCheckinDraft().trim()
+  );
   const [stage, setStage] = useState<Stage>(() =>
-    doneToday || readDraft().trim() ? "verse" : "feel"
+    doneToday || readCheckinDraft().trim() ? "verse" : "feel"
   );
   const verseRef = useRef<HTMLElement>(null);
 
@@ -307,7 +289,7 @@ export default function CheckIn() {
     });
     track({ context: "checkin", type: "journal_save" });
     setJournalBody("");
-    writeDraft("");
+    writeCheckinDraft("");
     setSaved(true);
   }
 
@@ -537,7 +519,7 @@ export default function CheckIn() {
               value={journalBody}
               onChange={(e) => {
                 setJournalBody(e.target.value);
-                writeDraft(e.target.value);
+                writeCheckinDraft(e.target.value);
                 if (saved) {
                   setSaved(false);
                 }

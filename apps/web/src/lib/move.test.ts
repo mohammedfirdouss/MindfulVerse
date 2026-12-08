@@ -142,6 +142,14 @@ describe(mergeStores, () => {
     ]);
   });
 
+  it("drops damaged visit days and keeps the rest", () => {
+    const writes = mergeStores(
+      { [V]: JSON.stringify(["zzz", null, "2026-11-24"]) },
+      { [V]: JSON.stringify(["2026-11-23", "2026-13-40"]) }
+    );
+    expect(JSON.parse(writes[V])).toStrictEqual(["2026-11-23", "2026-11-24"]);
+  });
+
   it("combines circles by code, up to three", () => {
     const c = (code: string) => ({ code, name: code });
     const writes = mergeStores(

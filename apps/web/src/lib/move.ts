@@ -19,6 +19,7 @@ import {
   setAside,
   UNREADABLE_KEY,
 } from "@mindfulverse/core/journal";
+import { parseVisits } from "@mindfulverse/core/progress";
 
 export const OLD_HOST = "mindfulverse.vercel.app";
 export const NEW_ORIGIN = "https://mindfulverse.app";
@@ -173,10 +174,10 @@ export function mergeStores(current: Store, incoming: Store): Store {
   }
   if (incoming[VISITS_KEY] !== undefined) {
     const days = new Set(
-      [
+      parseVisits([
         ...parseArray(current[VISITS_KEY]),
         ...parseArray(incoming[VISITS_KEY]),
-      ].filter((d): d is string => typeof d === "string")
+      ])
     );
     writes[VISITS_KEY] = JSON.stringify([...days].sort().slice(-366));
   }
