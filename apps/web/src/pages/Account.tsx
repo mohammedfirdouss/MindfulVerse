@@ -30,7 +30,7 @@ import {
   confirmEmail,
   forgetSession,
   resetPassword,
-  sendPasswordCode,
+  sendCode,
   signIn,
   signInWithGoogle,
   signOut as endSession,
@@ -265,7 +265,7 @@ export default function Account() {
           "account_signin"
         );
       }
-      const problem = await sendPasswordCode(email);
+      const problem = await sendCode(email, "forget-password");
       if (!problem) {
         setResetCodeSent(true);
         setNotice(
@@ -282,6 +282,20 @@ export default function Account() {
       const problem = await confirmEmail(email, otp);
       if (!problem) {
         await finishSignIn("account_signup");
+      }
+      return problem;
+    });
+  }
+
+  function resendCode() {
+    void submitForm(async () => {
+      const problem = await sendCode(
+        email,
+        pendingVerification ? "email-verification" : "forget-password"
+      );
+      if (!problem) {
+        setOtp("");
+        setNotice("We’ve sent a new code. Use the latest one.");
       }
       return problem;
     });
@@ -685,6 +699,15 @@ export default function Account() {
                 <button
                   type="button"
                   className="link-btn"
+                  disabled={busy}
+                  onClick={resendCode}
+                >
+                  Send a new code
+                </button>
+                {" or "}
+                <button
+                  type="button"
+                  className="link-btn"
                   onClick={() => {
                     setPendingVerification(false);
                     setOtp("");
@@ -692,7 +715,7 @@ export default function Account() {
                     setNotice(null);
                   }}
                 >
-                  Use a different email
+                  use a different email
                 </button>
               </p>
             </form>
@@ -815,6 +838,20 @@ export default function Account() {
                     </>
                   ) : (
                     <>
+                      {resetCodeSent && (
+                        <>
+                          No email?{" "}
+                          <button
+                            type="button"
+                            className="link-btn"
+                            disabled={busy}
+                            onClick={resendCode}
+                          >
+                            Send a new code
+                          </button>
+                          <br />
+                        </>
+                      )}
                       {mode === "signup"
                         ? "Already have an account?"
                         : "Remembered it?"}{" "}

@@ -3,6 +3,8 @@ import type { AccountUser, Backend } from "@mindfulverse/core/sync/backend";
 import { NeonPostgrestClient, fetchWithToken } from "@neon/neon-js";
 import { createAuthClient } from "@neon/neon-js/auth";
 
+import { NETWORK_ERROR, problemFrom } from "./neonErrors";
+
 const {
   NEON_AUTH_BASE_URL: AUTH_URL,
   NEON_BRANCH_ID: BRANCH_ID,
@@ -11,8 +13,6 @@ const {
 } = import.meta.env;
 
 const NOT_SET_UP = "Accounts aren't available right now.";
-const NETWORK_ERROR =
-  "Couldn't reach the server. Check your connection and try again.";
 // Neon adds this to the address when someone comes back from Google.
 const GOOGLE_RETURN = "neon_auth_session_verifier";
 const SIGNED_IN_KEY = "mindfulverse.signedIn.v1";
@@ -115,26 +115,25 @@ export const neonBackend: Backend = {
   },
 };
 
-interface AuthReply {
-  error: { code?: string; message?: string } | null;
-}
-
 /** What to tell the person, or null when it worked. */
 type Outcome = string | null;
 
 async function attempt(
-  call: (client: NonNullable<typeof auth>) => Promise<AuthReply>
+  call: (client: NonNullable<typeof auth>) => Promise<{ error: unknown }>
 ): Promise<{ code?: string; problem: Outcome }> {
   if (!auth) {
     return { problem: NOT_SET_UP };
   }
   try {
-    const { error } = await call(auth);
-    return error
-      ? { code: error.code, problem: error.message || NETWORK_ERROR }
-      : { problem: null };
-  } catch {
-    return { problem: NETWORK_ERROR };
+    const reply = await call(auth);
+    if (!reply.error) {
+      return { problem: null };
+    }
+    const { code, text } = problemFrom(reply);
+    return { code, problem: text };
+  } catch (error) {
+    const { code, text } = problemFrom(error);
+    return { code, problem: text };
   }
 }
 
@@ -152,10 +151,8 @@ export async function signIn(
     c.signIn.email({ email, password })
   );
   if (code === "EMAIL_NOT_VERIFIED") {
-    const sent = await attempt((c) =>
-      c.emailOtp.sendVerificationOtp({ email, type: "email-verification" })
-    );
-    return { needsCode: !sent.problem, problem: sent.problem };
+    const unsent = await sendCode(email, "email-verification");
+    return { needsCode: !unsent, problem: unsent };
   }
   if (!problem) {
     setSignedIn(true);
@@ -192,9 +189,13 @@ export async function confirmEmail(
   return problem;
 }
 
-export async function sendPasswordCode(email: string): Promise<Outcome> {
+/** Emails a code to confirm the address, or to set a new password. */
+export async function sendCode(
+  email: string,
+  type: "email-verification" | "forget-password"
+): Promise<Outcome> {
   const { problem } = await attempt((c) =>
-    c.emailOtp.sendVerificationOtp({ email, type: "forget-password" })
+    c.emailOtp.sendVerificationOtp({ email, type })
   );
   return problem;
 }
