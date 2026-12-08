@@ -25,11 +25,15 @@
   },
   "dependencies": {
     "@neon/config": "^1.14.18",
-    "@neon/env": "^2.1.21"
+    "@neon/env": "^2.1.21",
+    "@neon/functions": "^0.11.0",
+    "jose": "^6.3.1",
+    "pg": "^8.23.1"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.17",
     "@playwright/test": "1.55.1",
+    "@types/pg": "^8.23.1",
     "esbuild": "0.28.2",
     "fast-check": "^4.11.0",
     "knip": "^6.53.0",
