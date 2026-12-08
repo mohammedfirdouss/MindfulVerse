@@ -22,7 +22,7 @@ import {
 } from "./feelingCloud";
 import type { SurahFeelingRow } from "./feelingCloud";
 import { getInstallId } from "./installId";
-import { configureInsforge, insforge } from "./sync/insforge";
+import { configureBackend } from "./sync/backend";
 
 beforeEach(() => {
   store.clear();
@@ -69,34 +69,24 @@ describe(shareFeelings, () => {
     expect(getFeelingCloudId()).toBe(sentId);
   });
 
-  it("sends with the anon key only, even when a reader is signed in", async () => {
-    configureInsforge({
-      anonKey: "anon-key",
-      baseUrl: "https://backend.test/",
+  it("never goes out as the signed-in reader", async () => {
+    const insertAnonymously = vi.fn(async () => null);
+    const asReader = vi.fn(() => {
+      throw new Error("sent as the reader");
     });
-    insforge.getHttpClient().setAuthToken("user-access-token");
-    const fetchMock = vi.fn(
-      async (_url: string, _init: RequestInit) => new Response(null)
+    configureBackend({
+      currentUser: asReader,
+      database: { from: asReader, rpc: asReader },
+      insertAnonymously,
+      invoke: asReader,
+    });
+    setCloudOptIn(true);
+    await shareFeelings(112, ["Peaceful"]);
+    expect(asReader).not.toHaveBeenCalled();
+    expect(insertAnonymously).toHaveBeenCalledExactlyOnceWith(
+      "surah_feelings",
+      { feeling: "Peaceful", install_id: getFeelingCloudId(), surah: 112 }
     );
-    vi.stubGlobal("fetch", fetchMock);
-    try {
-      setCloudOptIn(true);
-      await shareFeelings(112, ["Peaceful"]);
-    } finally {
-      vi.unstubAllGlobals();
-      vi.stubGlobal("localStorage", localStorageStub);
-    }
-    expect(fetchMock).toHaveBeenCalledOnce();
-    const [url, init] = fetchMock.mock.calls[0] ?? [];
-    expect(url).toBe(
-      "https://backend.test/api/database/records/surah_feelings"
-    );
-    const headers = new Headers(init?.headers);
-    expect(headers.get("Authorization")).toBe("Bearer anon-key");
-    expect(JSON.stringify(init)).not.toContain("user-access-token");
-    expect(JSON.parse(String(init?.body))).toStrictEqual([
-      { feeling: "Peaceful", install_id: getFeelingCloudId(), surah: 112 },
-    ]);
   });
 
   it("sends nothing when the box is not ticked", async () => {

@@ -2,6 +2,7 @@ import { track } from "@mindfulverse/core/analytics";
 import { leaveCircle } from "@mindfulverse/core/circles";
 import { SITE_ORIGIN } from "@mindfulverse/core/shareText";
 import { useAccount } from "@mindfulverse/core/sync/auth";
+import { backend } from "@mindfulverse/core/sync/backend";
 import { deleteAccount } from "@mindfulverse/core/sync/deleteAccount";
 import {
   getSyncStatus,
@@ -9,7 +10,7 @@ import {
   syncNow,
 } from "@mindfulverse/core/sync/engine";
 import type { SyncStatus } from "@mindfulverse/core/sync/engine";
-import { insforge } from "@mindfulverse/core/sync/insforge";
+import { NETWORK_ERROR } from "@mindfulverse/core/sync/neonErrors";
 // /account — optional identity (web: apps/web/src/pages/Account.tsx). The
 // whole app works signed-out; an account only backs up the journal and
 // progress across devices, and enables the daily verse reminder.
@@ -24,10 +25,7 @@ import {
 
 import { AuthForm } from "../../src/components/Account/AuthForm";
 import type { AuthMode } from "../../src/components/Account/AuthForm";
-import {
-  deletedCircleCodes,
-  NETWORK_ERROR,
-} from "../../src/components/Account/logic";
+import { deletedCircleCodes } from "../../src/components/Account/logic";
 import {
   FormError,
   LinkButton,
@@ -65,6 +63,12 @@ function confirm(
     )
   );
 }
+
+const AUTH_TITLES: Record<AuthMode, string> = {
+  reset: "Set a new password",
+  signin: "Sign in",
+  signup: "Create account",
+};
 
 export default function Account() {
   const { user, loading, refresh } = useAccount();
@@ -134,9 +138,9 @@ export default function Account() {
     setNotice("Signed out. Your entries stay on this device.");
   }
 
-  async function deleteMyData(userId: string) {
+  async function deleteMyData(userId: string, email: string) {
     const sure = await confirm(
-      "Delete your account?",
+      `Delete the account for ${email}?`,
       "This deletes your email and sign-in, your synced journal and progress, your reminders and any circles you started. It can't be undone. This device keeps its entries.",
       "Delete account"
     );
@@ -150,16 +154,13 @@ export default function Account() {
       // failure would strand data the user believes is gone.
       const [circles, ...results] = await Promise.all([
         // The circles this account started. Returns their codes.
-        insforge.database
+        backend.database
           .from("circles")
           .delete()
           .eq("owner_id", userId)
           .select("code"),
-        insforge.database
-          .from("journal_entries")
-          .delete()
-          .eq("user_id", userId),
-        insforge.database.from("progress").delete().eq("user_id", userId),
+        backend.database.from("journal_entries").delete().eq("user_id", userId),
+        backend.database.from("progress").delete().eq("user_id", userId),
         unregisterPush(userId), // every device's reminder for this account
       ]);
       // A deleted circle is gone for everyone, this device included.
@@ -196,11 +197,7 @@ export default function Account() {
   const header = (
     <View>
       <Text variant="h1">
-        {loading || user
-          ? "Your account"
-          : mode === "signup"
-            ? "Create account"
-            : "Sign in"}
+        {loading || user ? "Your account" : AUTH_TITLES[mode]}
       </Text>
     </View>
   );
@@ -255,7 +252,7 @@ export default function Account() {
                   title="Delete account"
                   danger
                   disabled={busy}
-                  onPress={() => void deleteMyData(user.id)}
+                  onPress={() => void deleteMyData(user.id, user.email)}
                   hint="Asks for confirmation, then deletes your account and synced data and signs you out"
                 />
               </View>

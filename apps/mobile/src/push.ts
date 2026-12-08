@@ -1,5 +1,5 @@
 import { isDuplicateKeyError } from "@mindfulverse/core/dbErrors";
-import { insforge } from "@mindfulverse/core/sync/insforge";
+import { backend } from "@mindfulverse/core/sync/backend";
 // Daily-reminder registration for native, mirroring apps/web/src/lib/push.ts
 // (same function names and results) over the Phase 3 contract:
 // one push_subscriptions row per device+account, endpoint = Expo push token,
@@ -11,7 +11,7 @@ import { insforge } from "@mindfulverse/core/sync/insforge";
 //     (app.config.js: the GOOGLE_SERVICES_JSON EAS file env var, or the local
 //     file), plus an FCM V1 service-account key uploaded to EAS credentials;
 //   - the push_subscriptions migration and the send-reminders function applied
-//     to the InsForge project.
+//     to the Neon project.
 // pushSupport() is "not-configured" until android.googleServicesFile is set
 // (without it getExpoPushTokenAsync fails on Android with "Default FirebaseApp
 // is not initialized"), and "no-project" without a project id. iOS is not
@@ -124,7 +124,7 @@ export async function getReminder(): Promise<{ time: string } | null> {
   if (!token) {
     return null;
   }
-  const { data } = await insforge.database
+  const { data } = await backend.database
     .from("push_subscriptions")
     .select("reminder_time")
     .eq("endpoint", token)
@@ -152,11 +152,11 @@ export async function enableReminder(time: string): Promise<EnableResult> {
   // another account still owns this device's token (its sign-out couldn't
   // reach the server), the insert hits the PK. That residual case can only be
   // cleared by that account (sign in, turn off) or by the server pruning it.
-  await insforge.database
+  await backend.database
     .from("push_subscriptions")
     .delete()
     .eq("endpoint", token);
-  const { error } = await insforge.database
+  const { error } = await backend.database
     .from("push_subscriptions")
     .insert([
       { endpoint: token, platform: "expo", reminder_time: time, timezone },
@@ -175,12 +175,9 @@ export async function enableReminder(time: string): Promise<EnableResult> {
   // end-to-end test. Best effort.
   let welcomed = false;
   try {
-    const { error: fnError } = await insforge.functions.invoke(
-      "send-reminders",
-      {
-        body: { endpoint: token },
-      }
-    );
+    const { error: fnError } = await backend.invoke("send-reminders", {
+      endpoint: token,
+    });
     welcomed = !fnError;
   } catch {
     /* bonus only */
@@ -196,7 +193,7 @@ export async function updateReminderTime(
   if (!token) {
     return { error: null };
   }
-  const { error } = await insforge.database
+  const { error } = await backend.database
     .from("push_subscriptions")
     .update({ reminder_time: time })
     .eq("endpoint", token);
@@ -208,7 +205,7 @@ export async function disableReminder(): Promise<{ error: string | null }> {
   if (!token) {
     return { error: null };
   }
-  const { error } = await insforge.database
+  const { error } = await backend.database
     .from("push_subscriptions")
     .delete()
     .eq("endpoint", token);
@@ -231,7 +228,7 @@ export function forgetPushToken(): void {
 export async function unregisterPush(
   userId: string
 ): Promise<{ error: string | null }> {
-  const { error } = await insforge.database
+  const { error } = await backend.database
     .from("push_subscriptions")
     .delete()
     .eq("user_id", userId);

@@ -4,6 +4,7 @@ import {
   syncNow,
 } from "@mindfulverse/core/sync/engine";
 import type { SyncStatus } from "@mindfulverse/core/sync/engine";
+import { NETWORK_ERROR } from "@mindfulverse/core/sync/neonErrors";
 // Backup status, "Sync now", and the switched-account standoff (this
 // device's data was written under another account). Same flow and copy as
 // web's Account.tsx; window.confirm becomes Alert.alert.
@@ -12,7 +13,6 @@ import { Alert, View } from "react-native";
 
 import { space } from "../../theme";
 import { Button, Text } from "../../ui";
-import { NETWORK_ERROR } from "./logic";
 import { FormError, Notice } from "./parts";
 
 function confirmFresh(): Promise<boolean> {
