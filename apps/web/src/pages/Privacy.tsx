@@ -16,7 +16,7 @@ export default function Privacy() {
     <article className="stack privacy">
       <header>
         <h1>Privacy</h1>
-        <p className="soft">Last updated 27 November 2026</p>
+        <p className="soft">Last updated 9 December 2026</p>
       </header>
 
       <p>
@@ -67,11 +67,16 @@ export default function Privacy() {
         follow you to another device. When you sign in, we store:
       </p>
       <ul>
-        <li>your email address and sign-in details (or your Google sign-in)</li>
+        <li>your email address and sign-in details</li>
+        <li>
+          if you use Google to sign in, the name and profile picture on your
+          Google account
+        </li>
+        <li>the IP address and the browser or device of each sign-in</li>
         <li>your journal entries</li>
         <li>
           your progress: the days you opened the app, where you are in each
-          surah and session, and the last verse you read
+          surah and session, the last verse you read, and your khatm plan
         </li>
         <li>
           if you turn on the daily reminder, the time and time zone for it and
@@ -87,20 +92,32 @@ export default function Privacy() {
         fix a problem you ask us to fix.
       </p>
 
+      <p>
+        If you ask for a <Link to="/developers">developer key</Link>, we store
+        your site’s name and address, and a contact email if you give one. We
+        also store your IP address, to limit how many keys one person can ask
+        for.
+      </p>
+
       <h2>Who helps run the app</h2>
       <ul>
         <li>
-          <strong>InsForge</strong> stores accounts and synced data, and sends
-          reminders.
+          <strong>Neon</strong>, owned by Databricks, stores accounts and synced
+          data, and sends reminders.
+        </li>
+        <li>
+          <strong>Resend</strong> sends the emails with your sign-up and
+          password codes, so it handles your email address.
         </li>
         <li>
           <strong>Vercel</strong> hosts the website and counts page views.
         </li>
         <li>
-          <strong>Expo</strong> delivers reminders to the Android app.
+          <strong>Expo</strong> delivers reminders to the Android app. On the
+          website, your browser’s own notification service does.
         </li>
         <li>
-          <strong>Google</strong> handles sign-in, only if you choose “Sign in
+          <strong>Google</strong> handles sign-in, only if you choose “Continue
           with Google”.
         </li>
       </ul>
@@ -115,8 +132,10 @@ export default function Privacy() {
           <strong>Your account:</strong> sign in, open{" "}
           <Link to="/account">Account</Link> and choose Delete account. This
           deletes your email and sign-in, your synced journal and progress, your
-          reminders and the circles you started, straight away. It can’t be
-          undone.
+          reminders and the circles you started from the app straight away. It
+          can’t be undone. Copies in our private backups are deleted within 35
+          days. If we ever have to restore a backup, we delete your account
+          again.
         </li>
         <li>
           <strong>This device:</strong> clear the site’s data in your browser,

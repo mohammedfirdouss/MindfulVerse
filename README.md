@@ -111,7 +111,7 @@ You don't need to sign in. The whole app works signed out, offline, on your devi
 | `VITE_VAPID_PUBLIC_KEY` | The public key for the daily verse reminder in the browser |
 | `VAPID_PRIVATE_KEY` | Its private half. Only `neon deploy` needs it; never put it on the website's host |
 
-For local work, run `neon link`, then `neon env pull` to write the Neon settings to `.env`. That file also gets the database password, so never commit it or add a `VITE_` name for it. On Vercel, add only the settings above under Project, Settings, Environment Variables, for both Production and Preview, then redeploy. Vite builds them into the app, so a change needs a new deploy.
+For local work, run `neon link`, then `neon env pull` to write the Neon settings to `.env`. That file also gets the database password, so never commit it or add a `VITE_` name for it. On Vercel, add only the settings above under Project, Settings, Environment Variables, for Production only, then redeploy. Previews run signed out, so they never touch real accounts. Vite builds them into the app, so a change needs a new deploy.
 
 Database changes are in `migrations/` and server functions are in `functions/`. Run `node scripts/migrate.mjs <branch>` to apply the first and `neon deploy --env .env` for the functions and the reminder schedule in `neon.ts`. `npx web-push generate-vapid-keys` makes a pair of reminder keys. Both change the Neon branch in `.env`. Nothing in this repo runs them for you.
 
