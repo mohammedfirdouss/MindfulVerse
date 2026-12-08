@@ -2,8 +2,9 @@
 // (CC BY-NC-ND 4.0) requires this credit wherever the translation appears,
 // so every surface (web, mobile, exports, the public API) reads it from here.
 
-export const TRANSLATION_CREDIT =
-  "English translation by Talal Itani (ClearQuran).";
+export const TRANSLATOR = "Talal Itani (ClearQuran)";
+
+export const TRANSLATION_CREDIT = `English translation by ${TRANSLATOR}.`;
 
 export const TRANSLATION_LICENSE: { name: string; url: string } = {
   name: "CC BY-NC-ND 4.0",

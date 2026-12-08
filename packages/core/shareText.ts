@@ -1,7 +1,7 @@
 // The text of a shared verse, the same from web and Android: the verse, where
 // it is from, the translator's credit (the licence asks for it wherever the
 // translation goes) and a link that opens the verse in the reader.
-import { TRANSLATION_CREDIT } from "./translation";
+import { TRANSLATOR } from "./translation";
 import type { Ayah } from "./types";
 
 export const SITE_ORIGIN = "https://mindfulverse.app";
@@ -16,14 +16,11 @@ export function verseShareText(
   a: Pick<Ayah, "arabic" | "translation" | "surah" | "ayah">,
   surahName?: string
 ): string {
-  const reference = surahName
-    ? `Qur’an, ${surahName} ${a.surah}:${a.ayah}`
-    : `Qur’an ${a.surah}:${a.ayah}`;
+  const reference = `${surahName ?? "Qur’an"} ${a.surah}:${a.ayah}`;
   return [
     a.arabic,
-    `“${a.translation}”`,
-    `${reference}\n${TRANSLATION_CREDIT}`,
-    `Read it on MindfulVerse:\n${verseUrl(a)}`,
+    a.translation,
+    `${reference}, translated by ${TRANSLATOR}\n${verseUrl(a)}`,
   ].join("\n\n");
 }
 

@@ -15,25 +15,23 @@ describe(verseShareText, () => {
       [
         "فَإِنَّ مَعَ ٱلْعُسْرِ يُسْرًا",
         "",
-        "“So with hardship comes ease.”",
+        "So with hardship comes ease.",
         "",
-        "Qur’an, Ash-Sharh 94:5",
-        "English translation by Talal Itani (ClearQuran).",
-        "",
-        "Read it on MindfulVerse:",
+        "Ash-Sharh 94:5, translated by Talal Itani (ClearQuran)",
         "https://mindfulverse.app/read/94?v=5",
       ].join("\n")
     );
   });
 
   it("goes without the surah's name when it is not known", () => {
-    expect(verseShareText(ayah)).toContain("\n\nQur’an 94:5\n");
+    expect(verseShareText(ayah)).toContain("\n\nQur’an 94:5, translated by");
   });
 
   it("never changes the translation", () => {
-    const dashed = { ...ayah, translation: "acceptable to all—if one fails" };
-    expect(verseShareText(dashed)).toContain(
-      "“acceptable to all—if one fails”"
+    // Some verses open a quotation that a later verse closes.
+    const translation = "He said, “My Lord—put my heart at peace for me";
+    expect(verseShareText({ ...ayah, translation })).toContain(
+      `\n\n${translation}\n\n`
     );
   });
 
