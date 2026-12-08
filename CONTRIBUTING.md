@@ -34,6 +34,7 @@ The whole app works signed out and offline, so most changes don't need a backend
 | `apps/promo` | Remotion promo videos |
 | `functions/` | Server functions (account deletion, the daily-verse API and reminders) |
 | `migrations/` | SQL migrations for Neon |
+| `backup/` | The hourly backup, in its own Neon project |
 
 Put logic that both apps need in `packages/core`, and keep screens thin. Web and mobile should behave the same, so a change to one usually needs the same change in the other.
 

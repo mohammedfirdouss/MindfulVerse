@@ -15,6 +15,7 @@
     "typecheck:functions": "tsc -p functions/tsconfig.json",
     "typecheck:promo": "tsc -p apps/promo/tsconfig.json",
     "build:data": "node scripts/build-data.mjs",
+    "backup:status": "node backup/tool.mjs status",
     "test": "vitest run",
     "test:e2e": "npm run test:e2e -w @mindfulverse/web",
     "build:brand": "node scripts/build-brand.mjs",
