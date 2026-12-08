@@ -31,7 +31,8 @@ export default defineConfig({
   },
   triggers: {
     reminders: {
-      cron: "*/15 * * * *",
+      // Each run wakes the database, which has a monthly limit on Neon Free.
+      cron: "*/30 * * * *",
       function: "sendreminders",
       type: "schedule",
     },

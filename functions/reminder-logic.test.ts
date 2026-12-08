@@ -117,11 +117,11 @@ describe("verse rotation", () => {
 });
 
 describe(isDue, () => {
-  it("fires within the 30-minute window after the reminder time", () => {
+  it("fires within the 60-minute window after the reminder time", () => {
     expect(isDue("07:00", 7 * 60)).toBeTruthy();
-    expect(isDue("07:00", 7 * 60 + 15)).toBeTruthy(); // a run that started late
-    expect(isDue("07:00", 7 * 60 + 29)).toBeTruthy();
-    expect(isDue("07:00", 7 * 60 + 30)).toBeFalsy();
+    expect(isDue("07:00", 7 * 60 + 30)).toBeTruthy(); // a run that started late
+    expect(isDue("07:00", 7 * 60 + 59)).toBeTruthy();
+    expect(isDue("07:00", 8 * 60)).toBeFalsy();
     expect(isDue("07:00", 7 * 60 - 1)).toBeFalsy();
   });
 
@@ -147,18 +147,18 @@ describe(dueOccurrence, () => {
     expect(dueOccurrence("07:00", lagos(15, 7, 0), LAGOS, null)).toBe(
       "2026-09-15"
     );
-    // The 07:00 run was missed; the next one starts at 07:15:01.
-    expect(dueOccurrence("07:00", lagos(15, 7, 15, 1), LAGOS, null)).toBe(
+    // The 07:00 run was missed; the next one starts at 07:30:01.
+    expect(dueOccurrence("07:00", lagos(15, 7, 30, 1), LAGOS, null)).toBe(
       "2026-09-15"
     );
-    expect(dueOccurrence("07:00", lagos(15, 7, 30), LAGOS, null)).toBeNull();
+    expect(dueOccurrence("07:00", lagos(15, 8, 0), LAGOS, null)).toBeNull();
     expect(dueOccurrence("07:00", lagos(15, 6, 59), LAGOS, null)).toBeNull();
   });
 
   it("the second run inside the window does not send again", () => {
     const first = dueOccurrence("07:00", lagos(15, 7, 0), LAGOS, "2026-09-14");
     expect(first).toBe("2026-09-15");
-    expect(dueOccurrence("07:00", lagos(15, 7, 15), LAGOS, first)).toBeNull();
+    expect(dueOccurrence("07:00", lagos(15, 7, 30), LAGOS, first)).toBeNull();
   });
 
   it("uses the subscriber's local date, not the UTC date", () => {
@@ -187,6 +187,67 @@ describe(dueOccurrence, () => {
     expect(
       dueOccurrence("23:50", lagos(16, 0, 10), LAGOS, "2026-09-16")
     ).toBeNull();
+  });
+
+  // The days around a clock change, with runs up to 14 minutes late.
+  it.each([
+    ["America/New_York", "2027-03-14"],
+    ["America/New_York", "2027-11-07"],
+    ["Europe/London", "2027-03-28"],
+    ["Africa/Cairo", "2027-04-30"],
+    ["America/Havana", "2027-03-14"],
+    ["America/Havana", "2027-11-07"],
+    ["America/Nuuk", "2027-03-28"],
+    ["Antarctica/Troll", "2027-03-28"],
+    ["Atlantic/Azores", "2027-10-31"],
+    ["Australia/Lord_Howe", "2027-10-03"],
+    ["Asia/Kathmandu", "2027-03-14"],
+  ])("sends once a day when clocks change: %s, %s", (zone, day) => {
+    const HALF_HOUR = 1_800_000;
+    const start = Date.parse(`${day}T00:00:00Z`) - 3 * 86_400_000;
+    const times = [
+      "00:00",
+      "00:30",
+      "00:45",
+      "01:00",
+      "01:30",
+      "01:45",
+      "02:00",
+      "02:15",
+      "02:30",
+      "07:00",
+      "23:00",
+      "23:15",
+      "23:30",
+      "23:45",
+    ];
+    for (const lateBy of [0, 14 * 60_000]) {
+      for (const time of times) {
+        const sent: string[] = [];
+        for (let run = 0; run < 6 * 48; run++) {
+          const now = start + run * HALF_HOUR + (run % 2) * lateBy;
+          const date = dueOccurrence(time, now, zone, sent.at(-1));
+          if (date) {
+            sent.push(date);
+          }
+        }
+        const first = Date.parse(sent[0]);
+        const everyDay = sent.map((_, i) =>
+          new Date(first + i * 86_400_000).toISOString().slice(0, 10)
+        );
+        expect({ sent, time }).toStrictEqual({ sent: everyDay, time });
+        expect(sent.length).toBeGreaterThanOrEqual(5);
+      }
+    }
+  });
+
+  it("does not repeat a 23:30 reminder when midnight happens twice", () => {
+    const HAVANA = "America/Havana";
+    const at2330 = Date.parse("2027-11-07T03:30:00Z");
+    const first = dueOccurrence("23:30", at2330, HAVANA, null);
+    expect(first).toBe("2027-11-06");
+    const secondMidnight = at2330 + 90 * 60_000;
+    expect(dueOccurrence("23:30", secondMidnight, HAVANA, first)).toBeNull();
   });
 
   it("throws on an invalid time zone, like the other zone helpers", () => {

@@ -163,6 +163,10 @@ export function ReminderSection() {
         </View>
       ) : null}
 
+      {blocked ? null : (
+        <Small>Reminders go out on the hour and half hour.</Small>
+      )}
+
       {!blocked && !reminderOn ? (
         <>
           <TimeStepper
