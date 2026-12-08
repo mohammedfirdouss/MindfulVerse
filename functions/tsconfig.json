@@ -1,8 +1,10 @@
 {
-  // Edge functions run on Deno; env.d.ts declares the parts of it they use.
+  // delete-account runs on Neon (Node). The rest still run on Deno; env.d.ts
+  // declares the parts of it they use.
   "extends": "../packages/core/tsconfig.json",
   "compilerOptions": {
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["node"],
     // On for core only, so far.
     "noUncheckedIndexedAccess": false
   },

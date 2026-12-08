@@ -1,7 +1,5 @@
 // Opt-in identity. user===null && !loading means signed out; the whole app
-// works in that state. The SDK stores the access token in memory and
-// rehydrates from an httpOnly refresh cookie, so getCurrentUser() must run
-// once on startup — during that round-trip `loading` is true.
+// works in that state. `loading` is true until the first answer.
 import {
   createContext,
   useCallback,
@@ -12,13 +10,8 @@ import {
 } from "react";
 import type { ReactNode } from "react";
 
-import { getCurrentUser } from "./currentUser";
-
-export interface AccountUser {
-  id: string;
-  email: string;
-  name?: string;
-}
+import { backend } from "./backend";
+import type { AccountUser } from "./backend";
 
 interface AccountState {
   user: AccountUser | null;
@@ -37,18 +30,13 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   const refresh = useCallback(async () => {
-    const { data, error } = await getCurrentUser();
-    // UserSchema (from @insforge/shared-schemas) has no top-level `name`;
-    // display name lives under the nullable `profile` object instead.
-    setUser(
-      error || !data?.user
-        ? null
-        : {
-            email: data.user.email,
-            id: data.user.id,
-            name: data.user.profile?.name ?? undefined,
-          }
-    );
+    let next: AccountUser | null = null;
+    try {
+      next = await backend.currentUser();
+    } catch {
+      /* server out of reach: the app works signed out */
+    }
+    setUser(next);
     setLoading(false);
   }, []);
 

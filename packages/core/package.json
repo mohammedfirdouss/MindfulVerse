@@ -39,6 +39,7 @@
     "./shareText": "./shareText.ts",
     "./surahNames": "./surahNames.ts",
     "./sync/auth": "./sync/auth.tsx",
+    "./sync/backend": "./sync/backend.ts",
     "./sync/deleteAccount": "./sync/deleteAccount.ts",
     "./sync/engine": "./sync/engine.ts",
     "./sync/insforge": "./sync/insforge.ts",

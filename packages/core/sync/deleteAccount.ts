@@ -1,4 +1,4 @@
-import { insforge } from "./insforge";
+import { backend } from "./backend";
 
 /** Asks the server to delete the signed-in account itself (its email and
  *  sign-in), after the app has deleted the synced data. The server checks the
@@ -6,9 +6,7 @@ import { insforge } from "./insforge";
  *  Returns false when it couldn't. */
 export async function deleteAccount(): Promise<boolean> {
   try {
-    const { error } = await insforge.functions.invoke("delete-account", {
-      method: "POST",
-    });
+    const { error } = await backend.invoke("delete-account");
     return !error;
   } catch {
     return false;

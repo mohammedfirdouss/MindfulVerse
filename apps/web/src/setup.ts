@@ -3,16 +3,14 @@
 // so a plain statement in main.tsx would run after its sibling imports.
 import { configureAnalytics } from "@mindfulverse/core/analytics";
 import { configureData } from "@mindfulverse/core/data";
+import { configureBackend } from "@mindfulverse/core/sync/backend";
 import { configureSyncTriggers } from "@mindfulverse/core/sync/engine";
-import { configureInsforge } from "@mindfulverse/core/sync/insforge";
 
 import { fetchJson } from "./platform/data";
+import { neonBackend } from "./platform/neon";
 import { webSyncTriggers } from "./platform/syncTriggers";
 
-configureInsforge({
-  anonKey: import.meta.env.VITE_INSFORGE_ANON_KEY,
-  baseUrl: import.meta.env.VITE_INSFORGE_URL,
-});
+configureBackend(neonBackend);
 configureData(fetchJson);
 configureAnalytics({
   onTrack: import.meta.env.DEV ? (e) => console.debug("[track]", e) : undefined,

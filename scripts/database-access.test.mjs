@@ -8,24 +8,21 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const MIGRATIONS = path.join(import.meta.dirname, "..", "migrations");
 
-// What the host sets up before our migrations. Like InsForge and Supabase, it
-// gives both app roles wide rights on anything new, so only our own rules
-// protect it.
+// What Neon sets up before our migrations. Here both app roles also get wide
+// rights on anything new, so only our own rules protect it.
 const HOST = `
-  CREATE ROLE anon;
+  CREATE ROLE anonymous;
   CREATE ROLE authenticated;
   CREATE SCHEMA auth;
-  CREATE SCHEMA system;
-  CREATE TABLE auth.users (id UUID PRIMARY KEY);
+  CREATE SCHEMA neon_auth;
+  CREATE TABLE neon_auth."user" (id UUID PRIMARY KEY);
   CREATE FUNCTION auth.uid() RETURNS UUID LANGUAGE sql STABLE AS
     $$ SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
-  CREATE FUNCTION system.update_updated_at() RETURNS trigger LANGUAGE plpgsql AS
-    $$ BEGIN NEW.updated_at = now(); RETURN NEW; END $$;
-  GRANT USAGE ON SCHEMA public, auth TO anon, authenticated;
+  GRANT USAGE ON SCHEMA public, auth TO anonymous, authenticated;
   ALTER DEFAULT PRIVILEGES IN SCHEMA public
-    GRANT ALL ON TABLES TO anon, authenticated;
+    GRANT ALL ON TABLES TO anonymous, authenticated;
   ALTER DEFAULT PRIVILEGES IN SCHEMA public
-    GRANT ALL ON FUNCTIONS TO anon, authenticated;
+    GRANT ALL ON FUNCTIONS TO anonymous, authenticated;
 `;
 
 const AMINA = "00000000-0000-4000-8000-00000000000a";
@@ -91,7 +88,7 @@ const CALLABLE = [
 ];
 
 const DENIED = /permission denied|row-level security/u;
-const ROLES = ["anon", "authenticated"];
+const ROLES = ["anonymous", "authenticated"];
 
 let db;
 
@@ -112,7 +109,7 @@ async function changesBy(sql) {
   const changes = {};
   await db.transaction(async (tx) => {
     const before = await everything(tx);
-    await tx.exec("SET LOCAL ROLE anon");
+    await tx.exec("SET LOCAL ROLE anonymous");
     await tx.query(sql);
     await tx.exec("RESET ROLE");
     const after = await everything(tx);
@@ -149,7 +146,7 @@ async function runAs(user, sql) {
     await tx.query("SELECT set_config('request.jwt.claim.sub', $1, true)", [
       user ?? "",
     ]);
-    await tx.exec(`SET LOCAL ROLE ${user ? "authenticated" : "anon"}`);
+    await tx.exec(`SET LOCAL ROLE ${user ? "authenticated" : "anonymous"}`);
     result = await tx.query(sql);
     await tx.rollback();
   });
@@ -166,7 +163,7 @@ describe("database access", () => {
       await db.exec(readFileSync(path.join(MIGRATIONS, file), "utf-8"));
     }
     await db.exec(`
-    INSERT INTO auth.users VALUES ('${AMINA}'), ('${BILAL}'), ('${CARIM}');
+    INSERT INTO neon_auth."user" VALUES ('${AMINA}'), ('${BILAL}'), ('${CARIM}');
     INSERT INTO journal_entries (id, body, created_at, user_id)
       VALUES ('${ENTRY}', 'Private', 1, '${AMINA}');
     INSERT INTO progress (user_id) VALUES ('${AMINA}');
@@ -226,9 +223,9 @@ describe("database access", () => {
     });
     const now = "((day >= (CURRENT_DATE - 1)) AND (day <= (CURRENT_DATE + 1)))";
     const addOnly = [
-      `active_days INSERT anon,authenticated using null check ${now}`,
-      `circle_reflections INSERT anon,authenticated using null check ${now}`,
-      "surah_feelings INSERT anon,authenticated using null check true",
+      `active_days INSERT anonymous,authenticated using null check ${now}`,
+      `circle_reflections INSERT anonymous,authenticated using null check ${now}`,
+      "surah_feelings INSERT anonymous,authenticated using null check true",
     ];
     expect(found.sort()).toStrictEqual([...own, ...addOnly].sort());
   });
@@ -476,7 +473,7 @@ describe("database access", () => {
     it("deletes everything it owns", async () => {
       const left = [];
       await db.transaction(async (tx) => {
-        await tx.query("DELETE FROM auth.users WHERE id = $1", [AMINA]);
+        await tx.query('DELETE FROM neon_auth."user" WHERE id = $1', [AMINA]);
         for (const [table, { owner }] of Object.entries(OWNED)) {
           // oxlint-disable-next-line no-await-in-loop -- one transaction
           const { rows } = await tx.query(

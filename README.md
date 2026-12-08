@@ -60,7 +60,7 @@ For the Android app, see [`apps/mobile/README.md`](apps/mobile/README.md).
 
 ## How it is built
 
-The web app uses React, TypeScript and Vite. A service worker lets it work offline. All the Qur'an data ships with the app, and your journal is saved in your browser first. The only server is an optional [InsForge](https://insforge.dev) backend, used for accounts, sync and reminders.
+The web app uses React, TypeScript and Vite. A service worker lets it work offline. All the Qur'an data ships with the app, and your journal is saved in your browser first. The only server is an optional [Neon](https://neon.com) backend, used for accounts, sync and circles. Reminders, the daily verse API and the Android app's accounts are still being moved there from InsForge.
 
 ```text
 packages/core/        code shared by web and Android: data, journal,
@@ -71,14 +71,16 @@ apps/promo/           the promo videos, made with Remotion from captures
                       of the running app
 apps/web/public/data/ the Qur'an, translation, commentary, short
                       explanations, word meanings, themes and sessions
-functions/            InsForge server functions (reminders, daily verse API)
-migrations/           InsForge database changes
+functions/            server functions (account deletion, reminders, daily
+                      verse API)
+migrations/           database changes
+neon.ts               the Neon services the app uses
 scripts/              build scripts for the app data, logo files and server
                       functions, the README screenshots, and retention.sql
                       for the launch numbers
 ```
 
-The shared code never calls browser or phone features directly. Each app sets it up once when it starts, by calling `configureInsforge`, `configureData`, `configureSyncTriggers` and `configureAnalytics`.
+The shared code never calls browser or phone features directly. Each app sets it up once when it starts, by calling `configureBackend`, `configureData`, `configureSyncTriggers` and `configureAnalytics`.
 
 The source datasets for `npm run build:data` are not in the repo. If some Qur'an data looks wrong, please open an issue.
 
@@ -98,17 +100,18 @@ The English word meanings are from [The Glorious Qur'an Word-for-Word Translatio
 
 ## Accounts and sync
 
-You don't need to sign in. The whole app works signed out, offline, on your device. An account only backs up your journal and progress, so they follow you to another device. [InsForge](https://insforge.dev) provides sign in and the database. There is no other server.
+You don't need to sign in. The whole app works signed out, offline, on your device. An account only backs up your journal and progress, so they follow you to another device. [Neon](https://neon.com) provides sign in and the database. Without the Neon settings below, the app runs signed out.
 
 | Setting | Used for |
 | --- | --- |
-| `VITE_INSFORGE_URL` | The address of the InsForge project |
-| `VITE_INSFORGE_ANON_KEY` | The public key the app uses to talk to InsForge |
+| `NEON_AUTH_BASE_URL` | The address for signing in |
+| `NEON_DATA_API_URL` | The address of the database API |
+| `NEON_BRANCH_ID`, `NEON_FUNCTION_HOST_SUFFIX` | Together, the address of the server functions |
 | `VITE_VAPID_PUBLIC_KEY` | The public key for the daily verse reminder in the browser |
 
-For local work, put these in `.env` or `.env.local`. Copy `.env.example` to start. On Vercel, add all three under Project, Settings, Environment Variables, for both Production and Preview, then redeploy. Vite builds them into the app, so a change needs a new deploy.
+For local work, run `neon link`, then `neon env pull` to write the Neon settings to `.env`. That file also gets the database password, so never commit it or add a `VITE_` name for it. On Vercel, add only the settings above under Project, Settings, Environment Variables, for both Production and Preview, then redeploy. Vite builds them into the app, so a change needs a new deploy.
 
-Database changes are in `migrations/` and server functions are in `functions/`. You apply both to the InsForge project with the InsForge CLI. Nothing in this repo runs them for you.
+Database changes are in `migrations/` and server functions are in `functions/`. Run `node scripts/migrate.mjs <branch>` to apply the first and `neon deploy` for the functions listed in `neon.ts`. Both change the Neon branch in `.env`. Nothing in this repo runs them for you.
 
 How sync works:
 

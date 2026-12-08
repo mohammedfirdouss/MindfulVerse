@@ -10,7 +10,7 @@ import { clearCircleSurah, parseSurahNumber } from "./circleSurah";
 import { isDuplicateKeyError } from "./dbErrors";
 import { getInstallId, localDay } from "./installId";
 import { onEntryAdded } from "./journal";
-import { insforge } from "./sync/insforge";
+import { backend } from "./sync/backend";
 import type { JournalEntry } from "./types";
 
 /** a-z and 2-9 without i, l, o, 0, 1. Must match the SQL CHECK. */
@@ -209,25 +209,25 @@ export interface CircleApi {
   get(code: string): Promise<ApiResponse<CircleRow[]>>;
 }
 
-export const insforgeCircleApi: CircleApi = {
+export const serverCircleApi: CircleApi = {
   get: async (code) =>
-    await insforge.database.rpc("get_circle", { p_code: code }),
+    await backend.database.rpc("get_circle", { p_code: code }),
   insert: async (row) =>
-    await insforge.database.from("circles").insert([row]).select(COLUMNS),
+    await backend.database.from("circles").insert([row]).select(COLUMNS),
   listMine: async () =>
-    await insforge.database
+    await backend.database
       .from("circles")
       .select(COLUMNS)
       .order("updated_at", { ascending: false })
       .limit(LIST_LIMIT),
   remove: async (code) =>
-    await insforge.database
+    await backend.database
       .from("circles")
       .delete()
       .eq("code", code)
       .select("code"),
   update: async (code, patch) =>
-    await insforge.database
+    await backend.database
       .from("circles")
       .update(patch)
       .eq("code", code)
@@ -335,7 +335,7 @@ function validateDraft(
  *  the new circle on this device. */
 export async function createCircle(
   draft: CircleDraft,
-  api: CircleApi = insforgeCircleApi,
+  api: CircleApi = serverCircleApi,
   random: RandomBytes = defaultRandomBytes
 ): Promise<CircleResult<Circle>> {
   const valid = validateDraft(draft);
@@ -369,7 +369,7 @@ export async function createCircle(
 export async function updateCircle(
   code: string,
   patch: CirclePatch,
-  api: CircleApi = insforgeCircleApi
+  api: CircleApi = serverCircleApi
 ): Promise<CircleResult<Circle>> {
   if (!isCircleCode(code)) {
     return fail(circleError("invalid"));
@@ -416,7 +416,7 @@ export async function updateCircle(
 /** Owner only. Leaves the circle on this device too if it was joined. */
 export async function deleteCircle(
   code: string,
-  api: CircleApi = insforgeCircleApi
+  api: CircleApi = serverCircleApi
 ): Promise<CircleResult<null>> {
   if (!isCircleCode(code)) {
     return fail(circleError("invalid"));
@@ -438,7 +438,7 @@ export async function deleteCircle(
 
 /** The signed-in person's own circles, most recently changed first. */
 export async function listMyCircles(
-  api: CircleApi = insforgeCircleApi
+  api: CircleApi = serverCircleApi
 ): Promise<CircleResult<Circle[]>> {
   try {
     const { data, error } = await api.listMine();
@@ -457,7 +457,7 @@ export async function listMyCircles(
 /** Reads one circle by code; works signed out. */
 export async function fetchCircle(
   code: string,
-  api: CircleApi = insforgeCircleApi
+  api: CircleApi = serverCircleApi
 ): Promise<CircleResult<Circle>> {
   if (!isCircleCode(code)) {
     return fail(circleError("not-found"));
@@ -739,7 +739,7 @@ export type CircleMemberCall = (
 const TOUCHED_KEY = "mindfulverse.circleTouched.v1";
 
 const callMemberRpc: CircleMemberCall = async (fn, args) => {
-  const { error } = await insforge.database.rpc(fn, args);
+  const { error } = await backend.database.rpc(fn, args);
   return error;
 };
 
@@ -823,14 +823,14 @@ export type FetchCount = (
   code: string
 ) => Promise<ApiResponse<unknown>>;
 
-const fetchCountFromInsforge: FetchCount = async (fn, code) =>
-  await insforge.database.rpc(fn, { p_code: code });
+const fetchCountFromServer: FetchCount = async (fn, code) =>
+  await backend.database.rpc(fn, { p_code: code });
 
 /** Devices in the circle that opened the app in the last 30 days. Null on any
  *  error. */
 export async function fetchCircleMemberCount(
   code: string,
-  fetcher: FetchCount = fetchCountFromInsforge
+  fetcher: FetchCount = fetchCountFromServer
 ): Promise<number | null> {
   if (!isCircleCode(code)) {
     return null;
@@ -855,8 +855,8 @@ export interface CircleHistoryEntry {
 
 export type FetchHistory = (code: string) => Promise<ApiResponse<unknown>>;
 
-const fetchHistoryFromInsforge: FetchHistory = async (code) =>
-  await insforge.database.rpc("circle_history", { p_code: code });
+const fetchHistoryFromServer: FetchHistory = async (code) =>
+  await backend.database.rpc("circle_history", { p_code: code });
 
 export function historyFromRows(data: unknown): CircleHistoryEntry[] {
   if (!Array.isArray(data)) {
@@ -881,7 +881,7 @@ export function historyFromRows(data: unknown): CircleHistoryEntry[] {
 /** The surahs a circle has read, oldest first. Empty on any error. */
 export async function fetchCircleHistory(
   code: string,
-  fetcher: FetchHistory = fetchHistoryFromInsforge
+  fetcher: FetchHistory = fetchHistoryFromServer
 ): Promise<CircleHistoryEntry[]> {
   if (!isCircleCode(code)) {
     return [];
@@ -933,15 +933,15 @@ export type FetchWeekCount = (code: string) => Promise<ApiResponse<unknown>>;
 const LAST_REFLECTION_KEY = "mindfulverse.circleReflection.v1";
 const MIN_SHOWN_COUNT = 2;
 
-const sendReflectionToInsforge: SendCircleReflection = async (row) => {
-  const { error } = await insforge.database
+const sendReflectionToServer: SendCircleReflection = async (row) => {
+  const { error } = await backend.database
     .from("circle_reflections")
     .insert([row]);
   return error;
 };
 
-const fetchWeekCountFromInsforge: FetchWeekCount = async (code) =>
-  await insforge.database.rpc("circle_week_count", { p_code: code });
+const fetchWeekCountFromServer: FetchWeekCount = async (code) =>
+  await backend.database.rpc("circle_week_count", { p_code: code });
 
 function readSent(): string[] {
   try {
@@ -982,7 +982,7 @@ export function entrySurah(entry: JournalEntry): number | null {
  *  never rejects. */
 export async function recordCircleReflection(
   now: Date = new Date(),
-  send: SendCircleReflection = sendReflectionToInsforge,
+  send: SendCircleReflection = sendReflectionToServer,
   surah?: number | null
 ): Promise<boolean> {
   if (surah === null) {
@@ -1023,7 +1023,7 @@ let unwireReflections: (() => void) | null = null;
  *  surah. Call once
  *  at app startup; repeat calls are no-ops. Returns an unsubscribe. */
 export function wireCircleReflections(
-  send: SendCircleReflection = sendReflectionToInsforge
+  send: SendCircleReflection = sendReflectionToServer
 ): () => void {
   if (!unwireReflections) {
     const off = onEntryAdded((entry) => {
@@ -1049,7 +1049,7 @@ function countFrom(data: unknown, key: string): number | null {
  *  (server UTC date). Null on any error. */
 export async function fetchCircleWeekCount(
   code: string,
-  fetcher: FetchWeekCount = fetchWeekCountFromInsforge
+  fetcher: FetchWeekCount = fetchWeekCountFromServer
 ): Promise<number | null> {
   if (!isCircleCode(code)) {
     return null;

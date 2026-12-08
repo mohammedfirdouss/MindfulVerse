@@ -12,9 +12,9 @@ CREATE TABLE public.active_days (
 
 ALTER TABLE public.active_days ENABLE ROW LEVEL SECURITY;
 
-REVOKE ALL ON public.active_days FROM anon, authenticated, PUBLIC;
-GRANT INSERT ON public.active_days TO anon, authenticated;
+REVOKE ALL ON public.active_days FROM anonymous, authenticated, PUBLIC;
+GRANT INSERT ON public.active_days TO anonymous, authenticated;
 
 CREATE POLICY active_days_insert ON public.active_days
-  FOR INSERT TO anon, authenticated
+  FOR INSERT TO anonymous, authenticated
   WITH CHECK (true);

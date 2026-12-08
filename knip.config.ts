@@ -7,6 +7,7 @@ const config: KnipConfig = {
     ".": {
       // Scripts are run by hand; functions are deployed one by one.
       entry: [
+        "neon.ts",
         "scripts/*.mjs",
         "functions/{api-keys,daily-verse,delete-account,send-reminders}.ts",
       ],
