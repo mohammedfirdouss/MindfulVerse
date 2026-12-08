@@ -4,17 +4,17 @@ import { openNotificationUrl } from "./notificationClick";
 
 interface FakeWindow {
   controlled: boolean;
-  focus: ReturnType<typeof vi.fn>;
-  navigate: ReturnType<typeof vi.fn>;
+  focus: ReturnType<typeof vi.fn<() => Promise<FakeWindow>>>;
+  navigate: ReturnType<typeof vi.fn<(url: string) => Promise<FakeWindow>>>;
 }
 
 const fakeWindow = (controlled: boolean): FakeWindow => {
   const win: FakeWindow = {
     controlled,
-    focus: vi.fn(() => Promise.resolve(win)),
+    focus: vi.fn<() => Promise<FakeWindow>>(() => Promise.resolve(win)),
     // Mirrors the browser: navigating a window the worker doesn't control
     // rejects with a TypeError.
-    navigate: vi.fn(() =>
+    navigate: vi.fn<(url: string) => Promise<FakeWindow>>(() =>
       controlled
         ? Promise.resolve(win)
         : Promise.reject(new TypeError("Not controlled"))
@@ -24,14 +24,16 @@ const fakeWindow = (controlled: boolean): FakeWindow => {
 };
 
 const fakeClients = (windows: FakeWindow[]) => ({
-  matchAll: vi.fn((options: { includeUncontrolled?: boolean }) =>
+  matchAll: vi.fn<
+    (options: { includeUncontrolled?: boolean }) => Promise<FakeWindow[]>
+  >((options) =>
     Promise.resolve(
       options.includeUncontrolled
         ? windows
         : windows.filter((w) => w.controlled)
     )
   ),
-  openWindow: vi.fn(() => Promise.resolve(null)),
+  openWindow: vi.fn<(url: string) => Promise<null>>(() => Promise.resolve(null)),
 });
 
 describe(openNotificationUrl, () => {
