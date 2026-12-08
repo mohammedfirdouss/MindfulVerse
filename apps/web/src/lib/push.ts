@@ -23,8 +23,10 @@ export function pushSupport(): "ok" | "needs-install" | "unsupported" {
 }
 
 async function currentSubscription(): Promise<PushSubscription | null> {
-  const reg = await navigator.serviceWorker.ready;
-  return reg.pushManager.getSubscription();
+  // Not `ready`: that never settles when the service worker isn't registered,
+  // which would hang signing out.
+  const reg = await navigator.serviceWorker.getRegistration();
+  return (await reg?.pushManager.getSubscription()) ?? null;
 }
 
 export async function getReminder(): Promise<{ time: string } | null> {

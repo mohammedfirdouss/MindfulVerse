@@ -717,6 +717,18 @@ export default function Account() {
                 >
                   use a different email
                 </button>
+                <br />
+                No code? You may already have an account.{" "}
+                <button
+                  type="button"
+                  className="link-btn"
+                  onClick={() => {
+                    setPendingVerification(false);
+                    switchMode("signin");
+                  }}
+                >
+                  Sign in
+                </button>
               </p>
             </form>
           ) : (
