@@ -5,10 +5,13 @@ const config: KnipConfig = {
   ignoreExportsUsedInFile: true,
   workspaces: {
     ".": {
+      // The Neon command line is installed separately.
+      ignoreBinaries: ["neon"],
       // Scripts are run by hand; neon.ts names the functions.
       entry: [
         "neon.ts",
         "scripts/*.mjs",
+        "backup/{neon,save-copy}.ts",
         "functions/{api-keys,daily-verse,delete-account,send-reminders}.ts",
       ],
     },

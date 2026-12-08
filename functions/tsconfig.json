@@ -8,6 +8,6 @@
     // On for core only, so far.
     "noUncheckedIndexedAccess": false
   },
-  "include": ["*.ts"],
-  "exclude": ["dist", "*.test.ts"]
+  "include": ["*.ts", "../backup/*.ts"],
+  "exclude": ["dist", "*.test.ts", "../backup/*.test.ts"]
 }
