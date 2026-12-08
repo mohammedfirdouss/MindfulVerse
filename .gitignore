@@ -22,7 +22,10 @@ abridged-explanation-of-the-quran.json
 .agent
 .agents
 .augment
-.claude
+.claude/*
+!.claude/skills/
+.claude/skills/*
+!.claude/skills/verify/
 .cline
 .github/copilot*
 .kilocode

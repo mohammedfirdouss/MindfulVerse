@@ -49,6 +49,7 @@ npm run typecheck:functions                      # if you touched functions
 npm run typecheck:promo                          # if you touched apps/promo
 ```
 
+- **Review rules.** [`REVIEW.md`](REVIEW.md) lists what to check for each kind of change.
 - **Tests.** Pure logic gets a vitest test next to it (`*.test.ts`). Mobile screens keep their logic in plain `.ts` files so vitest can run it without React Native.
 - **Accessibility.** Use real buttons and links, label form fields, give icons and dot rows an accessible label, keep touch targets at least 44px, and respect reduced motion.
 - **Both themes.** Check light and night, and a 390px-wide phone.
