@@ -108,7 +108,8 @@ export function setDone(
 }
 
 /** Two devices' plans as one: a newer plan replaces an older one; within the
- *  same plan each juz keeps its latest change, and an end is kept. */
+ *  same plan each juz keeps its latest change (done wins a tie, so the order
+ *  devices sync in never matters), and an end is kept. */
 export function mergeKhatm(
   a: KhatmPlan | null,
   b: KhatmPlan | null
@@ -122,7 +123,7 @@ export function mergeKhatm(
   const juz: Record<string, JuzMark> = { ...a.juz };
   for (const [key, mark] of Object.entries(b.juz)) {
     const mine = juz[key];
-    if (!mine || mark.at > mine.at) {
+    if (!mine || mark.at > mine.at || (mark.at === mine.at && mark.done)) {
       juz[key] = mark;
     }
   }

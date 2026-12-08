@@ -115,6 +115,16 @@ describe(mergeKhatm, () => {
   it("keeps the end of a plan", () => {
     const ended = { ...a, endedAt: 300 };
     expect(mergeKhatm(a, ended)?.endedAt).toBe(300);
+    const later = { ...a, endedAt: 400 };
+    expect(mergeKhatm(later, ended)?.endedAt).toBe(400);
+    expect(mergeKhatm(ended, later)?.endedAt).toBe(400);
+  });
+
+  it("keeps a juz done when two devices changed it at the same moment", () => {
+    const done = setDone(a, 1, true, 10);
+    const undone = setDone(a, 1, false, 10);
+    expect(mergeKhatm(done, undone)).toStrictEqual(done);
+    expect(mergeKhatm(undone, done)).toStrictEqual(done);
   });
 });
 
