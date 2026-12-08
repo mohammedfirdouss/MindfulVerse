@@ -52,7 +52,7 @@ The Qur'an data the app needs is already in `apps/web/public/data`.
 | `npm run build` | Checks the shared code for type errors, then builds the web app into `apps/web/dist` |
 | `npm run preview` | Serves the built web app |
 | `npm run typecheck` | Checks the shared code for type errors |
-| `npm run test:e2e` | Runs the browser test in `apps/web/e2e`. It is skipped unless `E2E_EMAIL` and `E2E_PASSWORD` are set |
+| `npm run test:e2e` | Runs the browser tests in `apps/web/e2e`. The account sync test is skipped unless `E2E_EMAIL` and `E2E_PASSWORD` are set |
 
 Keep `.env` and `.env.local` in the root folder. The web app reads them from there.
 

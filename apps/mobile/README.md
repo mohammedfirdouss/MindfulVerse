@@ -67,6 +67,7 @@ App id `dev.mindfulverse.app`, deep-link scheme `mindfulverse://`.
 
 ```bash
 npm run typecheck -w @mindfulverse/mobile      # tsc --noEmit (strict)
+npm run typecheck:routes -w @mindfulverse/mobile # writes the route types first, so a wrong href fails
 npm run export:android -w @mindfulverse/mobile # expo export with asset map + source maps
 npm run check:bundle -w @mindfulverse/mobile   # one React copy, data as assets, bundle size
 npm run doctor -w @mindfulverse/mobile         # expo-doctor
