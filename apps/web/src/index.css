@@ -787,6 +787,15 @@ select.field-input:disabled {
 .notice-wash p {
   margin: 0;
 }
+.outage {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  margin-bottom: 24px;
+}
+.outage a {
+  text-decoration: underline;
+}
 @keyframes fade {
   from {
     opacity: 0;
