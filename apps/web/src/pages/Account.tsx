@@ -29,6 +29,7 @@ import type { Theme } from "../lib/theme";
 import {
   confirmEmail,
   forgetSession,
+  recheckUser,
   resetPassword,
   sendCode,
   signIn,
@@ -359,13 +360,28 @@ export default function Account() {
     }
     // oxlint-disable-next-line no-alert -- native confirm is the intended destructive-action prompt
     const sure = window.confirm(
-      "Delete your account? This deletes your email and sign-in, your synced journal and progress, your reminders and any circles you started. It can't be undone. This device keeps its entries."
+      `Delete the account for ${user.email}? This deletes your email and sign-in, your synced journal and progress, your reminders and any circles you started. It can't be undone. This device keeps its entries.`
     );
     if (!sure) {
       return;
     }
     setBusy(true);
     try {
+      // Another tab may have signed in as someone else since this was shown.
+      let now: typeof user | null;
+      try {
+        now = await recheckUser();
+      } catch {
+        setNotice(null);
+        setError("Couldn't reach the server. Nothing was deleted.");
+        return;
+      }
+      if (now?.id !== user.id) {
+        await refresh();
+        setNotice(null);
+        setError("You're no longer signed in to that account here.");
+        return;
+      }
       // Only sign out once every delete succeeded — signing out on a partial
       // failure would strand data the user believes is gone.
       const [circles, ...rest] = await Promise.all([
@@ -395,7 +411,7 @@ export default function Account() {
         leaveCircle(c.code);
       }
       // Then the account itself: the email and sign-in.
-      if (!(await deleteAccount())) {
+      if (!(await deleteAccount(user.id))) {
         setNotice(null);
         setError(
           "Your synced data is deleted, but the account couldn't be. Please try again."

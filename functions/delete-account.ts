@@ -1,5 +1,6 @@
 // delete-account: deletes the signed-in caller's own account. The caller is
-// identified only by their access token. Deleting the account removes the journal,
+// identified only by their access token, and the request names the account the
+// page showed, so a page left open can't delete whoever signed in since. Deleting the account removes the journal,
 // progress, reminders and circles tied to it through ON DELETE CASCADE.
 import { query, signedInUserId } from "./host";
 
@@ -14,6 +15,7 @@ const HTTP_OK = 200;
 const HTTP_NO_CONTENT = 204;
 const HTTP_UNAUTHORIZED = 401;
 const HTTP_METHOD_NOT_ALLOWED = 405;
+const HTTP_CONFLICT = 409;
 const HTTP_SERVER_ERROR = 500;
 const BEARER_PATTERN = /^Bearer\s+(?<token>\S+)$/u;
 
@@ -34,6 +36,14 @@ const withCors = (res: Response): Response => {
 
 const jsonError = (status: number, error: string, message: string): Response =>
   Response.json({ error, message }, { status });
+
+const namedUserId = async (req: Request): Promise<unknown> => {
+  try {
+    return ((await req.json()) as { userId?: unknown } | null)?.userId;
+  } catch {
+    return null;
+  }
+};
 
 export const handleDeleteAccount = async (
   req: Request,
@@ -73,6 +83,15 @@ export const handleDeleteAccount = async (
         HTTP_UNAUTHORIZED,
         "not_signed_in",
         "Sign in to delete your account."
+      )
+    );
+  }
+  if ((await namedUserId(req)) !== userId) {
+    return withCors(
+      jsonError(
+        HTTP_CONFLICT,
+        "other_account",
+        "You're signed in to a different account."
       )
     );
   }

@@ -9,6 +9,7 @@ import { createAuthClient } from "@neon/neon-js/auth";
 
 import { fetchWithTimeout, timeoutSignal } from "./fetchWithTimeout";
 import { functionUrl } from "./functionUrl";
+import { holdSession } from "./heldSession";
 import { NETWORK_ERROR, problemFrom } from "./neonErrors";
 
 const { NEON_AUTH_BASE_URL: AUTH_URL, NEON_DATA_API_URL: DATA_URL } =
@@ -42,58 +43,69 @@ let signedIn =
 
 function readSignedIn(): boolean {
   try {
-    return localStorage.getItem(SIGNED_IN_KEY) === "1";
+    return localStorage.getItem(SIGNED_IN_KEY) !== null;
   } catch {
     // Storage blocked: ask the server.
     return true;
   }
 }
 
-// Goes up when another tab signs in or out. Neon's library still remembers the
-// session from before, so the next one has to come from the server.
-let otherTabChanges = 0;
-let changesSeen = 0;
-window.addEventListener("storage", ({ key }) => {
-  if (key === SIGNED_IN_KEY || key === null) {
-    otherTabChanges += 1;
-    signedIn = readSignedIn();
-  }
-});
-
-function setSignedIn(next: boolean): void {
-  signedIn = next;
+/** Saves the person's id, so that other tabs notice when it is someone else. */
+function setSignedIn(who: string | null): void {
+  signedIn = who !== null;
   try {
-    if (next) {
-      localStorage.setItem(SIGNED_IN_KEY, "1");
-    } else {
+    if (who === null) {
       localStorage.removeItem(SIGNED_IN_KEY);
+    } else {
+      localStorage.setItem(SIGNED_IN_KEY, who);
     }
   } catch {
     /* storage blocked: kept for this visit only */
   }
 }
 
-// Skips the session Neon's library remembers.
+// Until the server has said who it is.
+const SOMEONE = "1";
+
+// Neon's library remembers sessions too, but a late reply can bring back one
+// that has ended, so this always skips its copy.
 const ASK_SERVER = { headers: { "X-Force-Fetch": "true" } };
 
-async function session({ fresh = false } = {}) {
+const held = holdSession(async () => {
   if (!(auth && signedIn)) {
     return null;
   }
-  const changes = otherTabChanges;
-  const { data, error } = await auth.getSession(
-    fresh || changes !== changesSeen ? { fetchOptions: ASK_SERVER } : undefined
-  );
+  const { data, error } = await auth.getSession({ fetchOptions: ASK_SERVER });
   if (error) {
     throw new Error(error.message ?? NETWORK_ERROR);
   }
-  if (changes !== otherTabChanges) {
-    return await session({ fresh });
+  return data;
+});
+
+const listeners = new Set<() => void>();
+
+/** Called when another tab signs in or out. Returns an unsubscribe function. */
+export function onSessionChange(cb: () => void): () => void {
+  listeners.add(cb);
+  return () => listeners.delete(cb);
+}
+
+window.addEventListener("storage", ({ key }) => {
+  if (key === SIGNED_IN_KEY || key === null) {
+    signedIn = readSignedIn();
+    held.changed();
+    for (const cb of listeners) {
+      cb();
+    }
   }
-  if (data) {
-    changesSeen = changes;
+});
+
+async function session(options?: { fresh: boolean }) {
+  const data = await held.current(options);
+  if (!signedIn) {
+    return null;
   }
-  setSignedIn(Boolean(data));
+  setSignedIn(data?.user.id ?? null);
   return data;
 }
 
@@ -126,6 +138,12 @@ async function currentUser(): Promise<AccountUser | null> {
   return user
     ? { email: user.email, id: user.id, name: user.name || undefined }
     : null;
+}
+
+/** Asks the server again, and rejects when it can't be reached. */
+export async function recheckUser(): Promise<AccountUser | null> {
+  held.changed();
+  return await currentUser();
 }
 
 export const neonBackend: Backend = {
@@ -174,6 +192,9 @@ async function attempt(
   } catch (error) {
     const { code, text } = problemFrom(error);
     return { code, problem: text };
+  } finally {
+    // Even after a failure: the server may have done it and the reply got lost.
+    held.changed();
   }
 }
 
@@ -195,7 +216,7 @@ export async function signIn(
     return { needsCode: !unsent, problem: unsent };
   }
   if (!problem) {
-    setSignedIn(true);
+    setSignedIn(SOMEONE);
   }
   return { needsCode: false, problem };
 }
@@ -211,7 +232,7 @@ export async function signUp(
     return reply;
   });
   if (!(problem || needsCode)) {
-    setSignedIn(true);
+    setSignedIn(SOMEONE);
   }
   return { needsCode, problem };
 }
@@ -224,7 +245,7 @@ export async function confirmEmail(
     c.emailOtp.verifyEmail({ email, otp })
   );
   if (!problem) {
-    setSignedIn(true);
+    setSignedIn(SOMEONE);
   }
   return problem;
 }
@@ -268,7 +289,7 @@ export async function signInWithGoogle(): Promise<Outcome> {
 export async function signOut(): Promise<Outcome> {
   const { problem } = await attempt((c) => c.signOut());
   if (!problem) {
-    setSignedIn(false);
+    setSignedIn(null);
   }
   return problem;
 }
@@ -276,5 +297,5 @@ export async function signOut(): Promise<Outcome> {
 /** For after the account is deleted, when the server has no session to end. */
 export async function forgetSession(): Promise<void> {
   await signOut();
-  setSignedIn(false);
+  setSignedIn(null);
 }

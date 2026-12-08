@@ -1,4 +1,6 @@
-import { lazy, Suspense } from "react";
+import { useAccount } from "@mindfulverse/core/sync/auth";
+import { onSyncStatus, syncNow } from "@mindfulverse/core/sync/engine";
+import { lazy, Suspense, useEffect } from "react";
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 
 import AppShell from "./components/AppShell";
@@ -10,6 +12,7 @@ import Reader from "./pages/Reader";
 import Sessions from "./pages/Sessions";
 import Surah from "./pages/Surah";
 import SurahTadabbur from "./pages/SurahTadabbur";
+import { onSessionChange } from "./platform/neon";
 
 // Rarely visited pages load on demand; the service worker precaches their
 // chunks, so they still open offline.
@@ -34,6 +37,26 @@ function ThemesRedirect() {
 }
 
 export default function App() {
+  const { refresh, user } = useAccount();
+  useEffect(
+    () =>
+      onSessionChange(() => {
+        void refresh();
+        void syncNow();
+      }),
+    [refresh]
+  );
+  // The server was out of reach when this last asked who is signed in.
+  useEffect(
+    () =>
+      onSyncStatus((status) => {
+        if (status === "synced" && !user) {
+          void refresh();
+        }
+      }),
+    [refresh, user]
+  );
+
   return (
     <AppShell>
       <Suspense fallback={null}>
