@@ -1,12 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-import handler, {
-  assertWritten,
+import {
   deliverReminders,
   expoMessage,
-  fetchAllRows,
   isAllowedPushEndpoint,
-  loadTadabburByUser,
   EXPO_PUSH_URL,
   EXPO_BATCH_SIZE,
 } from "./send-reminders";
@@ -427,18 +424,6 @@ describe("deliverReminders — failed writes", () => {
   });
 });
 
-describe(assertWritten, () => {
-  it("throws when the SDK result carries an error", () => {
-    expect(() =>
-      assertWritten({ error: { message: "permission denied" } }, "stamp")
-    ).toThrow("stamp failed");
-  });
-
-  it("passes a clean result", () => {
-    expect(() => assertWritten({ error: null }, "stamp")).not.toThrow();
-  });
-});
-
 describe(isAllowedPushEndpoint, () => {
   it.each([
     "https://fcm.googleapis.com/fcm/send/abc",
@@ -487,123 +472,5 @@ describe(isAllowedPushEndpoint, () => {
       expect.anything()
     );
     expect(d.markSent).toHaveBeenCalledOnce();
-  });
-});
-
-describe(fetchAllRows, () => {
-  const table = Array.from({ length: 2500 }, (_, i) => ({ endpoint: `e${i}` }));
-  const pageOf = (rows: { endpoint: string }[]) =>
-    vi.fn(async (from: number, to: number) => ({
-      data: rows.slice(from, to + 1),
-      error: null,
-    }));
-
-  it("reads past the first 1000 rows", async () => {
-    const fetchPage = pageOf(table);
-    const { rows, error } = await fetchAllRows(fetchPage);
-    expect(error).toBeNull();
-    expect(rows).toStrictEqual(table);
-    expect(fetchPage.mock.calls).toStrictEqual([
-      [0, 999],
-      [1000, 1999],
-      [2000, 2999],
-    ]);
-  });
-
-  it("asks once more when the last page is exactly full", async () => {
-    const fetchPage = pageOf(table.slice(0, 2000));
-    const { rows } = await fetchAllRows(fetchPage);
-    expect(rows).toHaveLength(2000);
-    expect(fetchPage).toHaveBeenCalledTimes(3);
-  });
-
-  it("stops and reports a page error", async () => {
-    const boom = { message: "db down" };
-    const fetchPage = vi.fn(async (from: number) =>
-      from === 0
-        ? { data: table.slice(0, 1000), error: null }
-        : { data: null, error: boom }
-    );
-    const { error } = await fetchAllRows(fetchPage);
-    expect(error).toBe(boom);
-    expect(fetchPage).toHaveBeenCalledTimes(2);
-  });
-});
-
-describe(loadTadabburByUser, () => {
-  const entry = { ayah: 3, updatedAt: 1 };
-
-  it("asks once per chunk of distinct users, not once per user", async () => {
-    const ids = Array.from({ length: 250 }, (_, i) => `user-${i}`);
-    const fetchChunk = vi.fn(async (chunk: string[]) => ({
-      data: chunk.map((user_id) => ({
-        surah_tadabbur: { "2": entry },
-        user_id,
-      })),
-      error: null,
-    }));
-    // A user with two devices appears twice.
-    const map = await loadTadabburByUser([...ids, "user-0"], fetchChunk);
-    expect(fetchChunk.mock.calls.map((c) => c[0].length)).toStrictEqual([
-      100, 100, 50,
-    ]);
-    expect(map.size).toBe(250);
-    expect(map.get("user-249")).toStrictEqual({ "2": entry });
-  });
-
-  it("makes no query when nobody is due", async () => {
-    const fetchChunk = vi.fn(async () => ({ data: [], error: null }));
-    await loadTadabburByUser([], fetchChunk);
-    expect(fetchChunk).not.toHaveBeenCalled();
-  });
-
-  it("leaves out users with no row or in a failed chunk", async () => {
-    const fetchChunk = vi.fn(async (chunk: string[]) =>
-      chunk.includes("b")
-        ? { data: null, error: { message: "boom" } }
-        : {
-            data: [{ surah_tadabbur: { "2": entry }, user_id: "a" }],
-            error: null,
-          }
-    );
-    const map = await loadTadabburByUser(["a", "missing", "b"], fetchChunk, 2);
-    expect([...map.keys()]).toStrictEqual(["a"]);
-  });
-});
-
-describe(handler, () => {
-  const post = (headers: Record<string, string> = {}, body = "{}") =>
-    new Request("https://fn.example/send-reminders", {
-      body,
-      headers,
-      method: "POST",
-    });
-
-  it("rejects an unauthenticated call before loading any module", async () => {
-    // The Deno-only imports cannot load here, so a 401 (not a 500) shows the
-    // auth check ran first.
-    vi.stubGlobal("Deno", { env: { get: () => {} } });
-    const res = await handler(post());
-    expect(res.status).toBe(401);
-    const noEndpoint = await handler(post({ Authorization: "Bearer token" }));
-    expect(noEndpoint.status).toBe(401);
-    vi.unstubAllGlobals();
-  });
-
-  it("turns an internal error into a generic 500", async () => {
-    vi.stubGlobal("Deno", {
-      env: {
-        get: () => {
-          throw new Error("secret detail");
-        },
-      },
-    });
-    const res = await handler(post({ Authorization: "Bearer x" }));
-    expect(res.status).toBe(500);
-    const text = await res.text();
-    expect(JSON.parse(text)).toStrictEqual({ error: "internal error" });
-    expect(text).not.toContain("secret detail");
-    expect(res.headers.get("Access-Control-Allow-Origin")).toBe("*");
-    vi.unstubAllGlobals();
   });
 });

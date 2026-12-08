@@ -1,10 +1,10 @@
-// Edge function (Deno Subhosting): sends the daily-verse reminder over Web Push
-// (platform 'web') or the Expo Push API (platform 'expo').
-// Fired every 15 minutes by an InsForge schedule. Pure helpers are exported
-// and unit-tested with vitest; Deno-only modules are imported dynamically
-// inside the handler so this file stays importable from Node test runners.
+// Sends the daily-verse reminder over Web Push (platform 'web') or the Expo
+// Push API (platform 'expo'). Neon calls it every 15 minutes (see neon.ts), and
+// the web app calls it once when someone turns reminders on.
+import { parseTriggerDelivery } from "@neon/functions/triggers";
+import { sendNotification } from "web-push";
 
-declare const Deno: { env: { get(k: string): string | undefined } };
+import { env, query, signedInUserId } from "./host";
 
 // Same pool + stride as packages/core/dailyVerse.ts — keep the two in sync.
 export const DAILY_VERSES: string[] = [
@@ -289,78 +289,6 @@ export function isAllowedPushEndpoint(endpoint: string): boolean {
   );
 }
 
-export const SUBSCRIPTION_PAGE_SIZE = 1000;
-
-interface PageResult<T> {
-  data: T[] | null;
-  error: unknown;
-}
-
-/** Reads every row, a page at a time, until a short page. `fetchPage` gets
- *  inclusive row bounds (as .range() takes) and must use a stable order. */
-export async function fetchAllRows<T>(
-  fetchPage: (from: number, to: number) => PromiseLike<PageResult<T>>,
-  pageSize = SUBSCRIPTION_PAGE_SIZE
-): Promise<{ rows: T[]; error: unknown }> {
-  const rows: T[] = [];
-  for (let from = 0; ; from += pageSize) {
-    const { data, error } = await fetchPage(from, from + pageSize - 1);
-    if (error) {
-      return { error, rows };
-    }
-    const page = data ?? [];
-    rows.push(...page);
-    if (page.length < pageSize) {
-      return { error: null, rows };
-    }
-  }
-}
-
-/** Keeps the user_id list of one progress query well inside URL limits. */
-export const PROGRESS_CHUNK_SIZE = 100;
-
-interface ProgressRow {
-  user_id: string;
-  surah_tadabbur?: Record<string, TadabburEntry> | null;
-}
-
-/** surah_tadabbur for many users in one query per chunk. A user with no row,
- *  or in a chunk that failed, is simply absent (the reminder falls back to
- *  the daily verse). */
-export async function loadTadabburByUser(
-  userIds: string[],
-  fetchChunk: (ids: string[]) => PromiseLike<PageResult<ProgressRow>>,
-  chunkSize = PROGRESS_CHUNK_SIZE
-): Promise<Map<string, Record<string, TadabburEntry>>> {
-  const unique = [...new Set(userIds)];
-  const byUser = new Map<string, Record<string, TadabburEntry>>();
-  for (let i = 0; i < unique.length; i += chunkSize) {
-    try {
-      const { data, error } = await fetchChunk(unique.slice(i, i + chunkSize));
-      if (error) {
-        console.error("send-reminders: progress lookup failed for a chunk");
-        continue;
-      }
-      for (const row of data ?? []) {
-        if (row.surah_tadabbur) {
-          byUser.set(row.user_id, row.surah_tadabbur);
-        }
-      }
-    } catch {
-      console.error("send-reminders: progress lookup failed for a chunk");
-    }
-  }
-  return byUser;
-}
-
-/** Throws when an SDK write came back with `{ error }`; the SDK resolves
- *  rather than rejects, so an unread error would look like success. */
-export function assertWritten(result: { error?: unknown }, what: string): void {
-  if (result?.error) {
-    throw new Error(`${what} failed`);
-  }
-}
-
 export interface TadabburEntry {
   ayah: number;
   updatedAt: number;
@@ -546,8 +474,7 @@ export async function deliverReminders(
       } else {
         counts.failed++;
         console.error(
-          `send-reminders: push failed for ${webHost(item.endpoint)} (status ${status ?? "unknown"})`,
-          error
+          `send-reminders: push failed for ${webHost(item.endpoint)} (status ${status ?? "unknown"})`
         );
       }
       continue;
@@ -626,98 +553,41 @@ const JSON_HEADERS = { ...CORS, "Content-Type": "application/json" };
 const jsonResponse = (body: unknown, status: number): Response =>
   new Response(JSON.stringify(body), { headers: JSON_HEADERS, status });
 
-/** Never lets an internal error (or its message) reach the caller. */
-export default async function handler(req: Request): Promise<Response> {
-  try {
-    return await handle(req);
-  } catch (error) {
-    console.error("send-reminders: unhandled error", error);
-    return jsonResponse({ error: "internal error" }, 500);
-  }
-}
+const VAPID_SUBJECT = "https://mindfulverse.app";
+const PUSH_TIMEOUT_MS = 10_000;
 
-async function handle(req: Request): Promise<Response> {
-  if (req.method === "OPTIONS") {
-    return new Response(null, { headers: CORS, status: 204 });
-  }
-  // Authenticate before loading the push library or touching its secrets.
-  const auth = req.headers.get("Authorization") ?? "";
-  const cronSecret = Deno.env.get("CRON_SECRET");
-  const isCron = !!cronSecret && auth === `Bearer ${cronSecret}`;
+const sendDeps: SendDeps = {
+  expoAccessToken: process.env.EXPO_ACCESS_TOKEN || undefined,
+  fetch: (input, init) => fetch(input, init),
+  markSent: async (endpoint, today) => {
+    await query(
+      "UPDATE push_subscriptions SET last_sent_date = $2 WHERE endpoint = $1",
+      [endpoint, today]
+    );
+  },
+  prune: async (endpoint) => {
+    await query("DELETE FROM push_subscriptions WHERE endpoint = $1", [
+      endpoint,
+    ]);
+  },
+  sendWeb: async (endpoint, keys, payload) => {
+    await sendNotification(
+      { endpoint, keys: keys as { auth: string; p256dh: string } },
+      payload,
+      {
+        timeout: PUSH_TIMEOUT_MS,
+        vapidDetails: {
+          privateKey: env("VAPID_PRIVATE_KEY"),
+          publicKey: env("VAPID_PUBLIC_KEY"),
+          subject: VAPID_SUBJECT,
+        },
+      }
+    );
+  },
+};
 
-  let welcome: { endpoint: string; token: string } | null = null;
-  if (!isCron) {
-    const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
-    const endpoint = await req
-      .json()
-      .then((b: { endpoint?: unknown }) => b?.endpoint)
-      .catch(() => {});
-    if (!token || typeof endpoint !== "string" || !endpoint) {
-      return jsonResponse({ error: "unauthorized" }, 401);
-    }
-    welcome = { endpoint, token };
-  }
-
-  const { createAdminClient, createClient } = await import("npm:@insforge/sdk");
-
-  const userClient = welcome
-    ? createClient({
-        accessToken: welcome.token,
-        baseUrl: Deno.env.get("INSFORGE_BASE_URL"),
-      })
-    : null;
-  let welcomeUserId = "";
-  if (userClient) {
-    const { data: userData } = await userClient.auth.getCurrentUser();
-    if (!userData?.user?.id) {
-      return jsonResponse({ error: "unauthorized" }, 401);
-    }
-    welcomeUserId = userData.user.id;
-  }
-
-  const webpush = (await import("npm:web-push")).default;
-
-  // oxlint-disable typescript/no-non-null-assertion -- deploy-time secrets; web-push validates them
-  webpush.setVapidDetails(
-    Deno.env.get("VAPID_SUBJECT")!,
-    Deno.env.get("VAPID_PUBLIC_KEY")!,
-    Deno.env.get("VAPID_PRIVATE_KEY")!
-  );
-  // oxlint-enable typescript/no-non-null-assertion
-
-  // Transport wiring for deliverReminders(); `db` is whichever client the
-  // path runs as (admin for cron, the caller's RLS-scoped client for welcome).
-  // deno-lint-ignore no-explicit-any
-  // oxlint-disable-next-line typescript/no-explicit-any -- structural stand-in for the SDK query builder
-  function sendDeps(db: { database: { from(table: string): any } }): SendDeps {
-    return {
-      expoAccessToken: Deno.env.get("EXPO_ACCESS_TOKEN") || undefined,
-      fetch: (input, init) => fetch(input, init),
-      markSent: async (endpoint, today) => {
-        assertWritten(
-          await db.database
-            .from("push_subscriptions")
-            .update({ last_sent_date: today })
-            .eq("endpoint", endpoint),
-          "stamp"
-        );
-      },
-      prune: async (endpoint) => {
-        assertWritten(
-          await db.database
-            .from("push_subscriptions")
-            .delete()
-            .eq("endpoint", endpoint),
-          "prune"
-        );
-      },
-      sendWeb: async (endpoint, keys, payload) => {
-        await webpush.sendNotification({ endpoint, keys } as never, payload);
-      },
-    };
-  }
-
-  const now = Date.now();
+/** Builds each person's reminder. One per run, so a run loads a file once. */
+function payloads(now: number) {
   const surahCache = new Map<number, Record<string, { translation: string }>>();
   async function verseText(verseKey: string): Promise<string> {
     const [surah, ayah] = verseKey.split(":").map(Number);
@@ -800,80 +670,87 @@ async function handle(req: Request): Promise<Response> {
     return todaysPayload(timeZone, userId);
   }
 
-  // --- Welcome path: a signed-in user just subscribed on a device and asks
-  // for today's verse immediately, as live confirmation the pipeline works.
-  // Stamping last_sent_date means the scheduled send skips today (no double).
-  if (welcome && userClient) {
-    // RLS scopes this to the caller's own rows — no one can target another
-    // user's endpoint.
-    const { data: sub, error } = await userClient.database
-      .from("push_subscriptions")
-      .select("endpoint, platform, keys, timezone")
-      .eq("endpoint", welcome.endpoint)
-      .maybeSingle();
-    if (error || !sub) {
-      return jsonResponse({ error: "subscription not found" }, 404);
-    }
-    // Same transports, endpoint allowlist and stamp as the cron. Only native
-    // rows are pruned here, as before.
-    const deps = sendDeps(userClient);
-    let counts: SendCounts | null = null;
-    try {
-      counts = await deliverReminders(
-        [
-          {
-            endpoint: sub.endpoint,
-            keys: sub.keys,
-            payload: await todaysPayload(sub.timezone, welcomeUserId),
-            platform: sub.platform,
-            today: localDateInZone(now, sub.timezone),
-          },
-        ],
-        sub.platform === "expo"
-          ? deps
-          : { ...deps, prune: () => Promise.resolve() }
-      );
-    } catch (error_) {
-      console.error("send-reminders: welcome push failed", error_);
-    }
-    return counts?.sent === 1
-      ? jsonResponse({ sent: 1, writeFailed: counts.writeFailed }, 200)
-      : jsonResponse({ error: "push failed" }, 502);
-  }
+  return { reminderPayload, todaysPayload };
+}
 
-  // --- Cron path: the 15-minute schedule fanning out to everyone due.
-  const admin = createAdminClient({
-    baseUrl: Deno.env.get("INSFORGE_BASE_URL"),
-    // Admin API key: reads every user's subscriptions (bypasses RLS).
-    // oxlint-disable-next-line typescript/no-non-null-assertion -- deploy-time secret
-    apiKey: Deno.env.get("API_KEY")!,
-  });
+interface SubRow {
+  endpoint: string;
+  platform: string | null;
+  keys: unknown;
+  reminder_time: string;
+  timezone: string;
+  last_sent_date: string | null;
+  user_id: string;
+}
 
-  interface SubRow {
-    endpoint: string;
-    platform?: string | null;
-    keys: unknown;
-    reminder_time: string;
-    timezone: string;
-    last_sent_date: string | null;
-    user_id: string;
-  }
-  // Stable order so pages neither overlap nor skip rows.
-  const { rows: subs, error } = await fetchAllRows<SubRow>((from, to) =>
-    admin.database
-      .from("push_subscriptions")
-      .select(
-        "endpoint, platform, keys, reminder_time, timezone, last_sent_date, user_id"
-      )
-      .order("endpoint")
-      .range(from, to)
+const SUB_COLUMNS =
+  "endpoint, platform, keys, reminder_time, timezone, last_sent_date, user_id";
+
+/** A signed-in reader just turned reminders on and gets today's verse now, as
+ *  proof that it works. Stamping it means the schedule skips today. */
+async function sendWelcome(
+  endpoint: string,
+  userId: string
+): Promise<Response> {
+  const now = Date.now();
+  // Only the reader's own device: nobody can target someone else's.
+  const [sub] = await query<SubRow>(
+    `SELECT ${SUB_COLUMNS} FROM push_subscriptions
+     WHERE endpoint = $1 AND user_id = $2`,
+    [endpoint, userId]
   );
-  if (error) {
-    console.error("send-reminders: subscription read failed", error);
-    return jsonResponse({ error: "internal error" }, 500);
+  if (!sub) {
+    return jsonResponse({ error: "subscription not found" }, 404);
   }
-  console.log(`send-reminders: fetched ${subs.length} subscription rows`);
+  let counts: SendCounts | null = null;
+  try {
+    counts = await deliverReminders(
+      [
+        {
+          endpoint: sub.endpoint,
+          keys: sub.keys,
+          payload: await payloads(now).todaysPayload(sub.timezone, userId),
+          platform: sub.platform,
+          today: localDateInZone(now, sub.timezone),
+        },
+      ],
+      // Only native rows are pruned here.
+      sub.platform === "expo"
+        ? sendDeps
+        : { ...sendDeps, prune: () => Promise.resolve() }
+    );
+  } catch (error) {
+    console.error("send-reminders: welcome push failed", error);
+  }
+  return counts?.sent === 1
+    ? jsonResponse({ sent: 1, writeFailed: counts.writeFailed }, 200)
+    : jsonResponse({ error: "push failed" }, 502);
+}
 
+/** Where each reader paused. Without it, they get the daily verse instead. */
+async function loadTadabbur(
+  userIds: string[]
+): Promise<Map<string, Record<string, TadabburEntry> | null>> {
+  try {
+    const rows = await query<{
+      surah_tadabbur: Record<string, TadabburEntry> | null;
+      user_id: string;
+    }>(
+      "SELECT user_id, surah_tadabbur FROM progress WHERE user_id = ANY($1::uuid[])",
+      [userIds]
+    );
+    return new Map(rows.map((r) => [r.user_id, r.surah_tadabbur]));
+  } catch {
+    console.error("send-reminders: progress lookup failed");
+    return new Map();
+  }
+}
+
+async function sendDue(): Promise<Response> {
+  const now = Date.now();
+  const subs = await query<SubRow>(
+    `SELECT ${SUB_COLUMNS} FROM push_subscriptions`
+  );
   let prepFailed = 0;
   let skipped = 0;
   const dueSubs: { sub: SubRow; today: string }[] = [];
@@ -892,25 +769,17 @@ async function handle(req: Request): Promise<Response> {
       } else {
         dueSubs.push({ sub, today });
       }
-    } catch (error_) {
+    } catch {
       prepFailed++;
-      console.error(
-        `send-reminders: subscription processing failed for ${sub.timezone ?? "unknown-tz"}`,
-        error_
-      );
+      console.error("send-reminders: a subscription has a bad time or zone");
     }
   }
 
-  // One progress query per chunk of due users, not one per user.
-  const tadabburByUser = await loadTadabburByUser(
-    dueSubs.map((d) => d.sub.user_id),
-    (ids) =>
-      admin.database
-        .from("progress")
-        .select("user_id, surah_tadabbur")
-        .in("user_id", ids)
-  );
-
+  const { reminderPayload } = payloads(now);
+  const tadabburByUser =
+    dueSubs.length > 0
+      ? await loadTadabbur(dueSubs.map((d) => d.sub.user_id))
+      : new Map<string, null>();
   const due: DueSend[] = [];
   for (const { sub, today } of dueSubs) {
     // A verse-fetch failure for one row must not abort the rest.
@@ -926,21 +795,51 @@ async function handle(req: Request): Promise<Response> {
         platform: sub.platform,
         today,
       });
-    } catch (error_) {
+    } catch (error) {
       prepFailed++;
-      console.error("send-reminders: payload build failed", error_);
+      console.error("send-reminders: payload build failed", error);
     }
   }
-  const {
-    sent,
-    pruned,
-    failed: sendFailed,
-    writeFailed,
-    blocked,
-  } = await deliverReminders(due, sendDeps(admin));
-  const failed = prepFailed + sendFailed;
-  return jsonResponse(
-    { blocked, failed, pruned, sent, skipped, writeFailed },
-    200
-  );
+  const counts = await deliverReminders(due, sendDeps);
+  const result = { ...counts, failed: counts.failed + prepFailed, skipped };
+  console.log("send-reminders:", JSON.stringify(result));
+  return jsonResponse(result, 200);
 }
+
+async function handle(req: Request): Promise<Response> {
+  if (req.method === "OPTIONS") {
+    return new Response(null, { headers: CORS, status: 204 });
+  }
+  if (req.method !== "POST") {
+    return jsonResponse({ error: "use POST" }, 405);
+  }
+  // Neon strips its own headers from outside calls, so only the schedule passes.
+  if ((await parseTriggerDelivery(req)).ok) {
+    return await sendDue();
+  }
+  const auth = req.headers.get("Authorization") ?? "";
+  const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
+  const endpoint = await req
+    .json()
+    .then((b: { endpoint?: unknown } | null) => b?.endpoint)
+    .catch(() => {});
+  if (!token || typeof endpoint !== "string" || !endpoint) {
+    return jsonResponse({ error: "unauthorized" }, 401);
+  }
+  const userId = await signedInUserId(token);
+  return userId
+    ? await sendWelcome(endpoint, userId)
+    : jsonResponse({ error: "unauthorized" }, 401);
+}
+
+export default {
+  /** Never lets an internal error (or its message) reach the caller. */
+  fetch: async (req: Request): Promise<Response> => {
+    try {
+      return await handle(req);
+    } catch (error) {
+      console.error("send-reminders: unhandled error", error);
+      return jsonResponse({ error: "internal error" }, 500);
+    }
+  },
+};

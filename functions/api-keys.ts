@@ -1,4 +1,7 @@
-import { jsonError, rpcCount, sha256Hex } from "./daily-verse";
+import { resolve4, resolve6 } from "node:dns/promises";
+
+import { countHit, jsonError, sha256Hex } from "./daily-verse";
+import { query } from "./host";
 import {
   checkDomain,
   newApiKey,
@@ -274,86 +277,65 @@ export const resolveHost = async (
   ];
 };
 
-declare const Deno: {
-  env: { get: (k: string) => string | undefined };
-  resolveDns: (host: string, type: "A" | "AAAA") => Promise<string[]>;
+interface PendingRow {
+  contactEmail: string | null;
+  expiresAt: Date;
+  siteName: string;
+  termsVersion: string;
+}
+
+const deps: KeyDeps = {
+  attempt: async (bucket, day, limit) => (await countHit(bucket, day)) <= limit,
+  check: (domain, token) =>
+    checkDomain(domain, token, fetch, (host) =>
+      resolveHost(host, (h, type) => (type === "A" ? resolve4(h) : resolve6(h)))
+    ),
+  ip: clientIp,
+  issueKey: async (p) => {
+    await query("SELECT public.issue_api_key($1, $2, $3, $4, $5)", [
+      p.domain,
+      p.keyHash,
+      p.siteName,
+      p.contactEmail,
+      p.termsVersion,
+    ]);
+  },
+  loadPending: async (domain, token) => {
+    const [row] = await query<PendingRow>(
+      `SELECT site_name AS "siteName", contact_email AS "contactEmail",
+              terms_version AS "termsVersion", expires_at AS "expiresAt"
+       FROM public.api_key_verifications WHERE domain = $1 AND token = $2`,
+      [domain, token]
+    );
+    return row ? { ...row, expiresAt: row.expiresAt.toISOString() } : null;
+  },
+  now: () => Date.now(),
+  savePending: async (p) => {
+    await query(
+      "SELECT public.save_api_key_verification($1, $2, $3, $4, $5, $6)",
+      [
+        p.domain,
+        p.token,
+        p.siteName,
+        p.contactEmail,
+        p.termsVersion,
+        p.expiresAt,
+      ]
+    );
+  },
 };
 
-export default async function handler(req: Request): Promise<Response> {
-  try {
-    const { createAdminClient } = await import("npm:@insforge/sdk");
-    const db = createAdminClient({
-      apiKey: Deno.env.get("API_KEY") ?? "",
-      baseUrl: Deno.env.get("INSFORGE_BASE_URL") ?? "",
-    }).database;
-
-    return await handleApiKeys(req, {
-      attempt: async (bucket, day, limit) => {
-        const { data, error } = await db.rpc("api_hit", {
-          p_bucket: bucket,
-          p_day: day,
-        });
-        if (error) {
-          throw new Error("attempt failed");
-        }
-        return rpcCount(data) <= limit;
-      },
-      check: (domain, token) =>
-        checkDomain(domain, token, fetch, (host) =>
-          resolveHost(host, (h, type) => Deno.resolveDns(h, type))
-        ),
-      ip: clientIp,
-      issueKey: async (p) => {
-        const { error } = await db.rpc("issue_api_key", {
-          p_contact_email: p.contactEmail,
-          p_domain: p.domain,
-          p_key_hash: p.keyHash,
-          p_site_name: p.siteName,
-          p_terms_version: p.termsVersion,
-        });
-        if (error) {
-          throw new Error(error.message ?? "issueKey failed");
-        }
-      },
-      loadPending: async (domain, token) => {
-        const { data, error } = await db
-          .from("api_key_verifications")
-          .select("site_name, contact_email, terms_version, expires_at")
-          .eq("domain", domain)
-          .eq("token", token);
-        if (error) {
-          throw new Error("loadPending failed");
-        }
-        const [row] = data ?? [];
-        return row
-          ? {
-              contactEmail: row.contact_email,
-              expiresAt: row.expires_at,
-              siteName: row.site_name,
-              termsVersion: row.terms_version,
-            }
-          : null;
-      },
-      now: () => Date.now(),
-      savePending: async (p) => {
-        const { error } = await db.rpc("save_api_key_verification", {
-          p_contact_email: p.contactEmail,
-          p_domain: p.domain,
-          p_expires_at: p.expiresAt,
-          p_site_name: p.siteName,
-          p_terms_version: p.termsVersion,
-          p_token: p.token,
-        });
-        if (error) {
-          throw new Error("savePending failed");
-        }
-      },
-    });
-  } catch {
-    return jsonError(
-      HTTP_SERVER_ERROR,
-      "server_error",
-      "Something went wrong. Try again shortly."
-    );
-  }
-}
+export default {
+  fetch: async (req: Request): Promise<Response> => {
+    try {
+      return await handleApiKeys(req, deps);
+    } catch (error) {
+      console.error("api-keys: failed", error);
+      return fail(
+        HTTP_SERVER_ERROR,
+        "server_error",
+        "Something went wrong. Try again shortly."
+      );
+    }
+  },
+};

@@ -4,13 +4,14 @@ import {
   TRANSLATION_LICENSE,
   TRANSLATION_SOURCE_URL,
 } from "../packages/core/translation";
+import { query } from "./host";
 import { localDateInZone, localDayIndexInZone } from "./send-reminders";
 import { originAllowed } from "./verify-domain";
 
 export interface KeyRecord {
   id: string;
   domain: string;
-  revokedAt: string | null;
+  revokedAt: Date | string | null;
 }
 
 export interface VerseDeps {
@@ -243,29 +244,6 @@ export const pickVerse = (
   };
 };
 
-/** Read the count out of an RPC result; anything unexpected throws so limits fail closed. */
-export const rpcCount = (data: unknown): number => {
-  if (typeof data === "number" && Number.isFinite(data)) {
-    return data;
-  }
-  if (typeof data === "string" && data.trim() !== "") {
-    const n = Number(data);
-    if (Number.isFinite(n)) {
-      return n;
-    }
-  }
-  if (Array.isArray(data) && data.length === 1) {
-    return rpcCount(data[0]);
-  }
-  if (typeof data === "object" && data !== null && !Array.isArray(data)) {
-    const values = Object.values(data);
-    if (values.length === 1) {
-      return rpcCount(values[0]);
-    }
-  }
-  throw new Error("unexpected rpc result");
-};
-
 const surahCache = new Map<number, Promise<AyahRow[]>>();
 let surahList: Promise<SurahMeta[]> | null = null;
 const getJson = async <T>(path: string): Promise<T> => {
@@ -276,62 +254,61 @@ const getJson = async <T>(path: string): Promise<T> => {
   return (await res.json()) as T;
 };
 
-declare const Deno: { env: { get: (k: string) => string | undefined } };
-
-export default async function handler(req: Request): Promise<Response> {
-  try {
-    const { createAdminClient } = await import("npm:@insforge/sdk");
-    const db = createAdminClient({
-      apiKey: Deno.env.get("API_KEY") ?? "",
-      baseUrl: Deno.env.get("INSFORGE_BASE_URL") ?? "",
-    }).database;
-
-    return await handleDailyVerse(req, {
-      findKey: async (hash) => {
-        const { data, error } = await db
-          .from("api_keys")
-          .select("id, domain, revoked_at")
-          .eq("key_hash", hash);
-        if (error) {
-          throw new Error("findKey failed");
-        }
-        const [row] = data ?? [];
-        return row
-          ? { domain: row.domain, id: row.id, revokedAt: row.revoked_at }
-          : null;
-      },
-      hit: async (keyId, day) => {
-        const { data, error } = await db.rpc("api_hit", {
-          p_bucket: `key:${keyId}`,
-          p_day: day,
-        });
-        if (error) {
-          throw new Error("hit failed");
-        }
-        return rpcCount(data);
-      },
-      now: () => Date.now(),
-      verse: async (verseKey) => {
-        const [surah] = verseKey.split(":").map(Number);
-        const ayahs =
-          surahCache.get(surah) ??
-          getJson<AyahRow[]>(`/data/quran/${surah}.json`);
-        surahCache.set(surah, ayahs);
-        surahList ??= getJson<SurahMeta[]>("/data/surahs.json");
-        try {
-          return pickVerse(verseKey, await ayahs, await surahList);
-        } catch (error) {
-          surahCache.delete(surah);
-          surahList = null;
-          throw error;
-        }
-      },
-    });
-  } catch {
-    return jsonError(
-      HTTP_SERVER_ERROR,
-      "server_error",
-      "Something went wrong. Try again shortly."
-    );
+/** Counts one more hit in a bucket for the day and gives the new total. */
+export const countHit = async (
+  bucket: string,
+  day: string
+): Promise<number> => {
+  const [row] = await query<{ count: number }>(
+    "SELECT public.api_hit($1, $2) AS count",
+    [bucket, day]
+  );
+  if (typeof row?.count !== "number") {
+    throw new TypeError("api_hit gave no count");
   }
-}
+  return row.count;
+};
+
+const findKey = async (hash: string): Promise<KeyRecord | null> => {
+  const [row] = await query<KeyRecord>(
+    `SELECT id, domain, revoked_at AS "revokedAt"
+     FROM public.api_keys WHERE key_hash = $1`,
+    [hash]
+  );
+  return row ?? null;
+};
+
+const verse: VerseDeps["verse"] = async (verseKey) => {
+  const [surah] = verseKey.split(":").map(Number);
+  const ayahs =
+    surahCache.get(surah) ?? getJson<AyahRow[]>(`/data/quran/${surah}.json`);
+  surahCache.set(surah, ayahs);
+  surahList ??= getJson<SurahMeta[]>("/data/surahs.json");
+  try {
+    return pickVerse(verseKey, await ayahs, await surahList);
+  } catch (error) {
+    surahCache.delete(surah);
+    surahList = null;
+    throw error;
+  }
+};
+
+export default {
+  fetch: async (req: Request): Promise<Response> => {
+    try {
+      return await handleDailyVerse(req, {
+        findKey,
+        hit: (keyId, day) => countHit(`key:${keyId}`, day),
+        now: () => Date.now(),
+        verse,
+      });
+    } catch (error) {
+      console.error("daily-verse: failed", error);
+      return jsonError(
+        HTTP_SERVER_ERROR,
+        "server_error",
+        "Something went wrong. Try again shortly."
+      );
+    }
+  },
+};

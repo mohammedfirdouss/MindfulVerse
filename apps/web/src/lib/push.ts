@@ -9,6 +9,20 @@ function urlBase64ToUint8Array(base64: string): Uint8Array {
   return Uint8Array.from(raw, (c) => c.charCodeAt(0));
 }
 
+const serverKey = (): Uint8Array =>
+  urlBase64ToUint8Array(import.meta.env.VITE_VAPID_PUBLIC_KEY ?? "");
+
+/** A subscription only accepts pushes signed with the key it was made with, so
+ *  one made before our key changed gets nothing. */
+export function madeWithKey(sub: PushSubscription, key: Uint8Array): boolean {
+  const made = sub.options.applicationServerKey;
+  if (!made) {
+    return true;
+  }
+  const bytes = new Uint8Array(made);
+  return bytes.length === key.length && bytes.every((b, i) => b === key[i]);
+}
+
 export function pushSupport(): "ok" | "needs-install" | "unsupported" {
   if (
     "Notification" in window &&
@@ -31,7 +45,7 @@ async function currentSubscription(): Promise<PushSubscription | null> {
 
 export async function getReminder(): Promise<{ time: string } | null> {
   const sub = await currentSubscription();
-  if (!sub) {
+  if (!(sub && madeWithKey(sub, serverKey()))) {
     return null;
   }
   const { data } = await backend.database
@@ -54,14 +68,16 @@ export async function enableReminder(time: string): Promise<EnableResult> {
     return { error: "Notifications were not allowed.", welcomed: false };
   }
   const reg = await navigator.serviceWorker.ready;
-  const sub =
-    (await reg.pushManager.getSubscription()) ??
-    (await reg.pushManager.subscribe({
-      applicationServerKey: urlBase64ToUint8Array(
-        import.meta.env.VITE_VAPID_PUBLIC_KEY
-      ) as BufferSource,
-      userVisibleOnly: true,
-    }));
+  const key = serverKey();
+  let sub = await reg.pushManager.getSubscription();
+  if (sub && !madeWithKey(sub, key)) {
+    await sub.unsubscribe();
+    sub = null;
+  }
+  sub ??= await reg.pushManager.subscribe({
+    applicationServerKey: key as BufferSource,
+    userVisibleOnly: true,
+  });
   const json = sub.toJSON();
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   // endpoint is the PK: delete-then-insert acts as an upsert under RLS.
