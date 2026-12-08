@@ -42,9 +42,11 @@ Put logic that both apps need in `packages/core`, and keep screens thin. Web and
 ```bash
 npx ultracite fix                                # format and lint fixes
 npx ultracite check                              # must be clean
-npm test                                         # vitest: core, web, mobile logic, functions
+npm test                                         # vitest: core, web, mobile logic, functions, Qur'an data
 npm run build                                    # core typecheck + web build
 npm run typecheck -w @mindfulverse/mobile        # if you touched apps/mobile
+npm run typecheck:functions                      # if you touched functions
+npm run typecheck:promo                          # if you touched apps/promo
 ```
 
 - **Tests.** Pure logic gets a vitest test next to it (`*.test.ts`). Mobile screens keep their logic in plain `.ts` files so vitest can run it without React Native.
