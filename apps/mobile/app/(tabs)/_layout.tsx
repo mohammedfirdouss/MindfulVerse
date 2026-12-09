@@ -10,6 +10,7 @@ import {
   HomeIcon,
   JournalIcon,
   ReadIcon,
+  TadabburIcon,
 } from "../../src/ui/icons";
 
 type Icon = ComponentType<{ color: string; focused: boolean }>;
@@ -47,6 +48,10 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="index"
         options={{ tabBarIcon: tabIcon(HomeIcon), title: "Home" }}
+      />
+      <Tabs.Screen
+        name="tadabbur"
+        options={{ tabBarIcon: tabIcon(TadabburIcon), title: "Tadabbur" }}
       />
       <Tabs.Screen
         name="read"

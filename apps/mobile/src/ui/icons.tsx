@@ -98,9 +98,11 @@ export function AccountIcon({ color, focused, size = 24 }: IconProps) {
 /** Tadabbur: ripples spreading from a still point. */
 export function TadabburIcon({
   color,
+  focused = false,
   size = 24,
 }: {
   color: string;
+  focused?: boolean;
   size?: number;
 }) {
   return (
@@ -110,7 +112,8 @@ export function TadabburIcon({
         cx={12}
         cy={12}
         r={5.6}
-        fill="none"
+        fill={focused ? color : "none"}
+        fillOpacity={focused ? 0.18 : 0}
         stroke={color}
         strokeWidth={STROKE}
       />

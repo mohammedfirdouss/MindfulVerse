@@ -52,8 +52,8 @@ export function SurahLead({
 }) {
   return (
     <FadeRise reduce={reduce} style={{ marginTop: 6 }}>
-      <AdireCloth style={{ paddingHorizontal: 20, paddingVertical: 18 }}>
-        <View style={{ alignItems: "flex-start", gap: 14 }}>
+      <AdireCloth style={{ paddingHorizontal: 16, paddingVertical: 14 }}>
+        <View style={{ alignItems: "flex-start", gap: 10 }}>
           <LeadBody
             lead={lead}
             surahs={surahs}
@@ -81,18 +81,32 @@ function LeadBody({
   if (lead.kind === "continue") {
     return (
       <>
-        <View style={{ gap: 4 }}>
-          <Eyebrow>{CONTINUE_EYEBROW}</Eyebrow>
-          <Text variant="h2" style={{ color: cloth.strong }}>
-            {continueTitle(lead.surah, surahNames)}
-          </Text>
+        <View
+          style={{
+            alignItems: "center",
+            alignSelf: "stretch",
+            flexDirection: "row",
+            gap: 12,
+          }}
+        >
+          <View style={{ flex: 1, gap: 2, minWidth: 0 }}>
+            <Eyebrow>{CONTINUE_EYEBROW}</Eyebrow>
+            <Text
+              variant="h2"
+              style={{ color: cloth.strong, fontSize: 18.5, lineHeight: 24 }}
+            >
+              {continueTitle(lead.surah, surahNames)}
+            </Text>
+            <LeadLine>
+              {whereYouAre(lead.ayah, surahs.get(lead.surah))}
+            </LeadLine>
+          </View>
+          <Button
+            kind="cloth"
+            title={RESUME_ACTION}
+            onPress={() => router.push(surahHref(lead.surah, lead.ayah))}
+          />
         </View>
-        <LeadLine>{whereYouAre(lead.ayah, surahs.get(lead.surah))}</LeadLine>
-        <Button
-          kind="cloth"
-          title={RESUME_ACTION}
-          onPress={() => router.push(surahHref(lead.surah, lead.ayah))}
-        />
         <QuietLink
           title={surahPageLabel(surahName(lead.surah, surahs))}
           href={{
@@ -178,8 +192,8 @@ function Eyebrow({ children }: { children: string }) {
       style={{
         color: cloth.soft,
         fontFamily: fonts.readMedium,
-        fontSize: 14.5,
-        lineHeight: 20,
+        fontSize: 14,
+        lineHeight: 19,
       }}
     >
       {children}
@@ -190,7 +204,7 @@ function Eyebrow({ children }: { children: string }) {
 function LeadLine({ children }: { children: string }) {
   const cloth = useOnCloth();
   return (
-    <Text style={{ color: cloth.soft, fontSize: 16.5, lineHeight: 25 }}>
+    <Text style={{ color: cloth.soft, fontSize: 15.5, lineHeight: 22 }}>
       {children}
     </Text>
   );
@@ -209,8 +223,8 @@ function QuietLink({ title, href }: { title: string; href: Href }) {
           style={{
             color: cloth.soft,
             fontFamily: fonts.read,
-            fontSize: 16,
-            lineHeight: 22,
+            fontSize: 15,
+            lineHeight: 21,
             opacity: pressed ? 0.7 : 1,
             textDecorationLine: "underline",
           }}
