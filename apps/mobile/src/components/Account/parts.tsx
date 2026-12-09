@@ -208,7 +208,6 @@ export function CodeBoxes({
           onChangeText={onChangeText}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
-          maxLength={CODE_LENGTH}
           keyboardType="number-pad"
           inputMode="numeric"
           textContentType="oneTimeCode"

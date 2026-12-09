@@ -114,6 +114,7 @@ export function ReminderSection() {
       }
       track({ enabled: false, type: "reminder_set" });
       setReminderOn(false);
+      setReminderTime(savedTime);
       setNotice(null);
     } catch {
       setError("Couldn't turn it off. Try again.");
@@ -169,7 +170,7 @@ export function ReminderSection() {
             value={reminderOn}
             disabled={busy}
             onValueChange={(on) => void (on ? turnOn() : turnOff())}
-            trackColor={{ false: colors.lineStrong, true: colors.indigo }}
+            trackColor={{ false: colors.inkFaint, true: colors.indigo }}
             thumbColor={colors.cottonRaised}
           />
         ) : null}
