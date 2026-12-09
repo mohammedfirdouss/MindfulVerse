@@ -1,27 +1,19 @@
 # AGENTS.md
 
-<!-- INSFORGE:START -->
+## Neon backend
 
-## InsForge backend
+Accounts run on [Neon](https://neon.com): Postgres, Neon Auth (Managed Better Auth), the Data API with row-level security, and Neon Functions. Everything is declared in `neon.ts`. The project stays on the Free plan.
 
-This project uses [InsForge](https://insforge.dev): an all-in-one, open-source Postgres-based backend (BaaS) that gives this app a database, authentication, file storage, edge functions, realtime, an AI model gateway, and payments through one platform.
-
-- **Project:** **mindfulverse** (API base `https://574zppe8.us-east.insforge.app`)
-- **Skills:** these InsForge skills are installed for supported coding agents. Reach for them before implementing any InsForge feature instead of guessing the API:
-  - `insforge`: app code with the `@insforge/sdk` client (database CRUD, auth, storage, edge functions, realtime, AI, email, and Stripe payments).
-  - `insforge-cli`: backend and infrastructure via the `insforge` CLI (projects, SQL, migrations, RLS policies, storage buckets, functions, secrets, payment setup, schedules, deploys).
-  - `insforge-debug`: diagnosing failures (SDK/HTTP errors, RLS denials, auth and OAuth issues) and running security or performance audits.
-  - `insforge-integrations`: wiring external auth providers (Clerk, Auth0, WorkOS, Better Auth, etc.) for JWT-based RLS, or the OKX x402 payment facilitator.
-  - `find-skills`: discovering additional skills on demand.
-- **Credentials:** app code reads keys from `.env.local`; the CLI reads `.insforge/project.json`. Never hardcode or commit keys.
+- **Main project:** `snowy-firefly-60246548`, branch `production`. Tests use a separate branch, never production.
+- **Backups:** a second free project saves a copy every hour. See `backup/README.md` and run `npm run backup:status` weekly.
+- **Skills:** use the `neon` skills (`neon-postgres`, `neon-auth`, `neon-functions`) before changing anything on Neon instead of guessing the API.
+- **Settings:** web reads `NEON_AUTH_BASE_URL`, `NEON_BRANCH_ID`, `NEON_DATA_API_URL` and `NEON_FUNCTION_HOST_SUFFIX` at build time; Android reads the same names with `EXPO_PUBLIC_`. Function secrets come from a git-ignored env file. Never hardcode or commit keys.
 
 Key patterns:
 
-- Database inserts take an array: `insert([{ ... }])`.
-- Reference users with `auth.users(id)`; use `auth.uid()` in RLS policies.
-- For storage uploads, persist both the returned `url` and `key`.
-
-<!-- INSFORGE:END -->
+- Schema changes go in `migrations/` and are applied with `scripts/migrate.mjs`. Every table in `public` has row-level security on.
+- Functions live in `functions/`. Deploy to production only with an explicit `--project-id`, `--branch production` and `--no-env-pull`; to change one function, use `neon functions deploy <slug>`.
+- The reminder schedule runs every 30 minutes, and each run wakes the database, so keep schedules few.
 
 # Ultracite Code Standards
 
