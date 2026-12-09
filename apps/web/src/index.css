@@ -748,6 +748,7 @@ select.field-input:disabled {
 /* One choice out of a few */
 .segments {
   display: inline-flex;
+  flex-wrap: wrap;
   gap: 2px;
   margin: 0;
   padding: 3px;
@@ -778,6 +779,11 @@ select.field-input:disabled {
   transition:
     background 0.15s ease,
     color 0.15s ease;
+}
+@media (pointer: coarse) {
+  .segments span {
+    min-height: 44px;
+  }
 }
 .segments input:checked + span {
   background: var(--indigo);

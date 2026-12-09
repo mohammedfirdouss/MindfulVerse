@@ -108,6 +108,8 @@
 }
 .reminder-time select.field-input {
   width: auto;
+  /* iPhones zoom in on smaller fields. */
+  font-size: max(16px, 1rem);
   min-height: 44px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
@@ -427,6 +429,12 @@
   .reminder-time {
     gap: 4px 12px;
   }
+  .reminder-time .link-btn {
+    min-height: 44px;
+  }
+  .reminder-time .link-btn::after {
+    inset: 0 -6px;
+  }
   .switch {
     width: 44px;
     height: 26px;
@@ -480,5 +488,17 @@
   }
   .confirm h2 {
     font-size: 1.15rem;
+  }
+}
+/* Small phones, or large text: Sync now gets its own row. */
+@media (max-width: 22rem) {
+  .cloth.account-plate {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .account-sync .btn {
+    grid-column: 2;
+    grid-row: 3;
+    justify-self: start;
+    margin-top: 8px;
   }
 }

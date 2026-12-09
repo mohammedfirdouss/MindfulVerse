@@ -30,7 +30,8 @@
     background 0.15s ease;
 }
 .tab-label {
-  font-size: 0.75rem;
+  /* Five labels share the width, however large the text is set. */
+  font-size: min(0.75rem, 3.6vw);
   line-height: 1.2;
   white-space: nowrap;
 }

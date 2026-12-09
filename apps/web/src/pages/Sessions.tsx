@@ -60,7 +60,7 @@ function SurahPicker({ surahs }: { surahs: SurahMeta[] }) {
           borderRadius: "var(--radius)",
           color: "var(--ink)",
           font: "inherit",
-          fontSize: ".95rem",
+          fontSize: "1rem",
           padding: "10px 12px",
           width: "100%",
         }}
