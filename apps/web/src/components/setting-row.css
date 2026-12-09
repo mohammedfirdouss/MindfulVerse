@@ -56,3 +56,15 @@
     transition: none;
   }
 }
+@media (max-width: 719px) {
+  .set-row {
+    min-height: 50px;
+    padding: 6px 14px;
+  }
+  .set-title {
+    font-size: 0.96rem;
+  }
+  .set-note {
+    font-size: 0.85rem;
+  }
+}

@@ -230,7 +230,7 @@ export default function Sessions() {
         {latest !== null && latest !== undefined && (
           <Link
             to={`/tadabbur/${latest.surah}?v=${latest.ayah}`}
-            style={{ color: "inherit" }}
+            style={{ color: "inherit", display: "block" }}
           >
             <div className="card">
               <p className="eyebrow" style={{ margin: "0 0 4px" }}>

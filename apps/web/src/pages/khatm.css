@@ -187,3 +187,18 @@
 .khatm-intro {
   margin: 8px 0 0;
 }
+@media (max-width: 719px) {
+  .khatm-start {
+    gap: 14px;
+  }
+  .cloth.khatm-preview {
+    max-width: 320px;
+    padding: 12px 10px;
+    gap: 6px 0;
+  }
+  .khatm-preview .diamond {
+    width: 24px;
+    height: 24px;
+    font-size: 0.62rem;
+  }
+}

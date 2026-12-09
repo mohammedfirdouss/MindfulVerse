@@ -120,6 +120,15 @@ h1 {
 h2 {
   font-size: 1.4rem;
 }
+@media (max-width: 719px) {
+  h1 {
+    font-size: 1.5rem;
+    line-height: 1.2;
+  }
+  h2 {
+    font-size: 1.2rem;
+  }
+}
 
 p {
   margin: 0 0 0.9em;
@@ -138,6 +147,11 @@ html {
   max-width: var(--maxw);
   margin: 0 auto;
   padding: 40px 22px 104px;
+}
+@media (max-width: 719px) {
+  .container {
+    padding: 28px 18px 96px;
+  }
 }
 .has-install-banner .container {
   padding-bottom: 200px;
