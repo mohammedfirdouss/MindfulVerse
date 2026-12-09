@@ -1,10 +1,9 @@
-// The surah picker for tadabbur (web: the "By surah" half of pages/Sessions.tsx).
-// Home's "Choose another surah" lands here, so a chosen surah opens in tadabbur
-// rather than in the reader.
+// The Tadabbur tab: the surah picker (web: the "By surah" half of
+// pages/Sessions.tsx). Home's "Choose another surah" lands here too.
 import { loadSurahs } from "@mindfulverse/core/data";
 import { getLocalProgress } from "@mindfulverse/core/progress";
 import type { SurahMeta } from "@mindfulverse/core/types";
-import { Stack, useFocusEffect } from "expo-router";
+import { useFocusEffect } from "expo-router";
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactElement } from "react";
 import { ActivityIndicator, FlatList, TextInput, View } from "react-native";
@@ -12,7 +11,14 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { IndexDivider } from "../../src/components/Reader/IndexRows";
 import { fonts, radius, space, useTheme } from "../../src/theme";
-import { Button, Card, Diamond, LinkPressable, Text } from "../../src/ui";
+import {
+  Button,
+  Card,
+  Diamond,
+  LinkPressable,
+  Text,
+  TopBand,
+} from "../../src/ui";
 import { ChevronIcon } from "../../src/ui/icons";
 
 type Status = "loading" | "ready" | "error";
@@ -104,7 +110,10 @@ export default function TadabburPicker() {
 
   const header = (
     <View style={{ gap: space.md, paddingBottom: space.md }}>
-      <Text variant="soft">Its background, then verse by verse.</Text>
+      <View>
+        <Text variant="h1">Tadabbur</Text>
+        <Text variant="muted">Its background, then verse by verse.</Text>
+      </View>
       {status === "ready" ? (
         <TextInput
           value={query}
@@ -165,7 +174,7 @@ export default function TadabburPicker() {
 
   return (
     <View style={{ backgroundColor: colors.cotton, flex: 1 }}>
-      <Stack.Screen options={{ title: "Tadabbur" }} />
+      <TopBand />
       <FlatList
         data={status === "ready" ? filtered : []}
         extraData={pondered}

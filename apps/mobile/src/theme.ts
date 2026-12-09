@@ -74,8 +74,8 @@ export const radius = { md: 4, sm: 3 } as const;
 export const type = {
   body: { fontSize: 17, lineHeight: 28 }, // 1.65
   small: { fontSize: 14.5, lineHeight: 22 }, // .85rem eyebrow / meta
-  h1: { fontSize: 34, lineHeight: 39 }, // 2.1rem, 1.15
-  h2: { fontSize: 24, lineHeight: 28 }, // 1.4rem
+  h1: { fontSize: 26, lineHeight: 31 }, // web phones: 1.5rem, 1.2
+  h2: { fontSize: 20, lineHeight: 25 }, // web phones: 1.2rem
   translation: { fontSize: 17.7, lineHeight: 29 }, // 1.04rem
   // 1.9rem at line-height 2.3: tall lines so stacked tashkeel isn't clipped.
   arabic: { fontSize: 32, lineHeight: 74 },
