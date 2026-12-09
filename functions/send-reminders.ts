@@ -297,6 +297,14 @@ export function dueOccurrence(
   return lastSentDate && lastSentDate >= date ? null : date;
 }
 
+/** The day to mark as sent after the verse that proves reminders work. Only
+ *  when the chosen time has just passed: a time still to come gets its own. */
+export const welcomeStamp = (
+  reminderTime: string,
+  nowMs: number,
+  timeZone: string
+): string | null => dueOccurrence(reminderTime, nowMs, timeZone, null);
+
 /** Web Push services we are willing to POST to. A stored endpoint is user
  *  input, so anything else is skipped rather than fetched. */
 const PUSH_HOSTS = new Set([
@@ -724,7 +732,7 @@ const SUB_COLUMNS =
   "endpoint, platform, keys, reminder_time, timezone, last_sent_date, user_id";
 
 /** A signed-in reader just turned reminders on and gets today's verse now, as
- *  proof that it works. Stamping it means the schedule skips today. */
+ *  proof that it works. */
 async function sendWelcome(
   endpoint: string,
   userId: string
@@ -741,6 +749,13 @@ async function sendWelcome(
   }
   let counts: SendCounts | null = null;
   try {
+    const stamp = welcomeStamp(sub.reminder_time, now, sub.timezone);
+    const deps: SendDeps = {
+      ...sendDeps,
+      ...(stamp ? {} : { markSent: () => Promise.resolve() }),
+      // Only native rows are pruned here.
+      ...(sub.platform === "expo" ? {} : { prune: () => Promise.resolve() }),
+    };
     counts = await deliverReminders(
       [
         {
@@ -748,13 +763,10 @@ async function sendWelcome(
           keys: sub.keys,
           payload: await payloads(now).todaysPayload(sub.timezone, userId),
           platform: sub.platform,
-          today: localDateInZone(now, sub.timezone),
+          today: stamp ?? "",
         },
       ],
-      // Only native rows are pruned here.
-      sub.platform === "expo"
-        ? sendDeps
-        : { ...sendDeps, prune: () => Promise.resolve() }
+      deps
     );
   } catch (error) {
     console.error("send-reminders: welcome push failed", error);
