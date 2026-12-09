@@ -19,7 +19,9 @@ import type { Ayah, JournalEntry } from "@mindfulverse/core/types";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
+import { HeartIcon, TadabburIcon } from "../components/Adire";
 import EntryBody from "../components/EntryBody";
+import { SettingRow } from "../components/SettingRow";
 import {
   buildJournalText,
   formatDate,
@@ -28,35 +30,39 @@ import {
 } from "../lib/journalExport";
 import type { ExportInput } from "../lib/journalExport";
 
-import "./journal-empty.css";
 import "./surah-journal.css";
 
 const VERSE_KEY_RE = /^\d{1,3}:\d{1,3}$/u;
 
-/** Empty state: two quiet lines under the heading and two ways to begin:
- *  today's verse, or the surah they were pondering (a fresh one if none). */
+/** Nothing written yet: what the journal is for, and two ways to begin. */
 function EmptyJournal() {
   const deeper = latestSurahTadabbur();
   return (
-    <div className="journal-empty">
-      <p className="journal-empty-lead">Nothing here yet.</p>
-      <p className="soft">
-        When a verse stops you, write it down. Your reflections gather here, by
-        surah and by day.
+    <>
+      <p className="soft journal-empty">
+        When a verse stops you, write it down. It will be kept here.
       </p>
-      <div className="journal-empty-actions">
-        <Link to="/checkin" className="btn secondary">
-          Reflect on today’s verse
-        </Link>
+      <div className="set-group">
+        <SettingRow
+          icon={<HeartIcon />}
+          title="Reflect on today’s verse"
+          to="/checkin"
+        />
         {deeper ? (
-          <Link to={`/tadabbur/${deeper.surah}?v=${deeper.ayah}`}>
-            Carry on with your surah
-          </Link>
+          <SettingRow
+            icon={<TadabburIcon />}
+            title="Carry on with your surah"
+            to={`/tadabbur/${deeper.surah}?v=${deeper.ayah}`}
+          />
         ) : (
-          <Link to="/sessions">Ponder a surah</Link>
+          <SettingRow
+            icon={<TadabburIcon />}
+            title="Ponder a surah"
+            to="/sessions"
+          />
         )}
       </div>
-    </div>
+    </>
   );
 }
 

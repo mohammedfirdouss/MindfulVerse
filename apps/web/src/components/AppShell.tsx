@@ -155,7 +155,14 @@ const tabs = [
 
 /** Pages of lists and choices, which use the extra room on a wide screen.
  *  Reading pages keep a comfortable line length. */
-const WIDE_PATHS = new Set(["/", "/read", "/sessions", "/topics", "/circles"]);
+const WIDE_PATHS = new Set([
+  "/",
+  "/account",
+  "/circles",
+  "/read",
+  "/sessions",
+  "/topics",
+]);
 
 /** A section can own a second route prefix: surah tadabbur lives under
  *  /tadabbur but belongs to the Tadabbur item, which links to /sessions. */

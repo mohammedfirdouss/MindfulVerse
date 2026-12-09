@@ -19,6 +19,7 @@ import { onSyncStatus } from "@mindfulverse/core/sync/engine";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
+import { Diamond } from "../components/Adire";
 import BackLink from "../components/BackLink";
 
 import "./khatm.css";
@@ -27,6 +28,71 @@ import "./khatm.css";
 function addDays(day: string, delta: number): string {
   const [y, m, d] = day.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d + delta)).toISOString().slice(0, 10);
+}
+
+type Choice = "today" | "tomorrow" | "other";
+const CHOICES: [Choice, string][] = [
+  ["today", "Today"],
+  ["tomorrow", "Tomorrow"],
+  ["other", "Another day"],
+];
+
+/** Picks the first day, and says when the last juz would be. */
+function KhatmStart({ onStart }: { onStart: (day: string) => void }) {
+  const [choice, setChoice] = useState<Choice>("today");
+  const [picked, setPicked] = useState(today);
+  const min = addDays(today(), 1 - KHATM_DAYS);
+  const max = addDays(today(), 365);
+  const other = picked < min || picked > max ? today() : picked;
+  const day = {
+    other,
+    today: today(),
+    tomorrow: addDays(today(), 1),
+  }[choice];
+  return (
+    <div className="khatm-start">
+      <ol className="cloth khatm-preview" aria-hidden="true">
+        {Array.from({ length: KHATM_DAYS }, (_, i) => (
+          <li key={i}>
+            <Diamond n={i + 1} />
+          </li>
+        ))}
+      </ol>
+      <fieldset className="khatm-when">
+        <legend>First day</legend>
+        <div className="segments">
+          {CHOICES.map(([value, text]) => (
+            <label key={value}>
+              <input
+                type="radio"
+                name="khatm-start"
+                checked={choice === value}
+                onChange={() => setChoice(value)}
+              />
+              <span>{text}</span>
+            </label>
+          ))}
+        </div>
+        {choice === "other" && (
+          <input
+            type="date"
+            aria-label="First day"
+            className="field-input khatm-date"
+            value={picked}
+            min={min}
+            max={max}
+            onChange={(e) => setPicked(e.target.value || today())}
+          />
+        )}
+      </fieldset>
+      <p className="soft khatm-start-note" role="status">
+        {`Juz 1 on ${shortDate(day)}, juz 30 on ${shortDate(addDays(day, KHATM_DAYS - 1))}.`}
+      </p>
+      <button type="button" className="btn" onClick={() => onStart(day)}>
+        Start a Khatm plan
+      </button>
+    </div>
+  );
 }
 
 /** The Khatm plan: start one, see all 30 juz, mark any done or not, end it. */
@@ -44,7 +110,6 @@ export default function Khatm() {
   );
   const [picked, setPicked] = useState<number | null>(null);
   const [confirmEnd, setConfirmEnd] = useState(false);
-  const [startDay, setStartDay] = useState(today);
   // How each juz begins, for the picked one (a help, never a blocker).
   const [openings, setOpenings] = useState<Map<number, string>>(new Map());
 
@@ -74,49 +139,12 @@ export default function Khatm() {
         <BackLink to="/read">The Qur’an</BackLink>
         <header>
           <h1>Khatm plan</h1>
-          <p className="soft">
+          <p className="soft khatm-intro">
             Read the whole Qur’an in 30 days, a juz a day. Tap Done when you’ve
             read it, here or from your own mushaf.
           </p>
         </header>
-        <div className="card stack khatm-start">
-          <label htmlFor="khatm-start" className="khatm-start-label">
-            First day
-          </label>
-          <input
-            id="khatm-start"
-            type="date"
-            className="khatm-date"
-            value={startDay}
-            min={addDays(today(), -29)}
-            max={addDays(today(), 365)}
-            onChange={(e) => setStartDay(e.target.value || today())}
-            aria-describedby="khatm-start-note"
-          />
-          <p id="khatm-start-note" className="soft khatm-start-note">
-            {startDay === today()
-              ? "Starts today."
-              : `Starts ${shortDate(startDay)}.`}
-          </p>
-          <div>
-            <button
-              type="button"
-              className="btn"
-              onClick={() =>
-                setPlan(
-                  startKhatm(
-                    startDay < addDays(today(), -29) ||
-                      startDay > addDays(today(), 365)
-                      ? today()
-                      : startDay
-                  )
-                )
-              }
-            >
-              Start a Khatm plan
-            </button>
-          </div>
-        </div>
+        <KhatmStart onStart={(day) => setPlan(startKhatm(day))} />
       </div>
     );
   }
@@ -136,7 +164,7 @@ export default function Khatm() {
       <BackLink to="/read">The Qur’an</BackLink>
       <header>
         <h1>Khatm plan</h1>
-        <p className="soft">
+        <p className="soft khatm-intro">
           {finished
             ? "You’ve completed the Qur’an. May Allah accept it."
             : notStarted

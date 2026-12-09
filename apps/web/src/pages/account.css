@@ -1,0 +1,376 @@
+/* Account. Signed out: cloth above the form. Signed in: whose account it is
+   on cloth, then the settings. */
+.account h1 {
+  margin: 0;
+}
+.cloth.account-plate {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 18px 16px;
+  padding: 24px 22px 20px;
+}
+.account-initial.diamond {
+  width: 64px;
+  height: 64px;
+  font-size: 1.5rem;
+  background: var(--on-cloth);
+  color: var(--cloth-ground);
+}
+.account-who p,
+.account-sync p {
+  margin: 0;
+}
+.account-name {
+  font-size: 1.3rem;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+.account-email {
+  font-size: 0.92rem;
+  color: var(--on-cloth-soft);
+  overflow-wrap: anywhere;
+}
+.account-sync {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  font-size: 0.95rem;
+}
+.account-sync .btn:disabled {
+  border-color: var(--on-cloth-soft);
+  color: var(--on-cloth-soft);
+}
+.account-settings {
+  display: grid;
+  gap: 18px;
+  margin-top: 18px;
+}
+.account-notice {
+  margin: 0;
+}
+.account-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.account-leave {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.account .account-delete {
+  color: var(--kola);
+}
+.account .account-note {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.55;
+  color: var(--ink-faint);
+}
+
+/* Reminder details */
+.set-more {
+  display: grid;
+  gap: 10px;
+  padding: 0 16px 0 52px;
+  font-size: 0.92rem;
+  color: var(--ink-soft);
+}
+.set-more > :last-child:not(:empty),
+.set-more > :nth-last-child(2):has(+ :empty) {
+  margin-bottom: 16px;
+}
+.set-more > :empty {
+  display: none;
+}
+.set-more p,
+.set-more ol {
+  margin: 0;
+  line-height: 1.5;
+}
+.set-more ol {
+  padding-left: 18px;
+}
+.reminder-time {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  color: var(--ink);
+}
+.reminder-time select.field-input {
+  width: auto;
+  min-height: 44px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Switch: a diamond that slides along the cloth. */
+.switch {
+  position: relative;
+  flex: none;
+  width: 52px;
+  height: 30px;
+  padding: 0;
+  border: 1.5px solid var(--ink-faint);
+  border-radius: 15px;
+  background: transparent;
+  cursor: pointer;
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease;
+}
+.switch::after {
+  content: "";
+  position: absolute;
+  inset: -8px -6px;
+}
+.switch i {
+  position: absolute;
+  top: 6px;
+  left: 7px;
+  width: 15px;
+  height: 15px;
+  border-radius: 2px;
+  background: var(--ink-faint);
+  transform: rotate(45deg);
+  transition:
+    translate 0.2s var(--ease-out),
+    background 0.18s ease;
+}
+.switch[aria-checked="true"] {
+  border-color: var(--indigo);
+  background: var(--indigo);
+}
+.switch[aria-checked="true"] i {
+  translate: 20px 0;
+  background: var(--cotton-raised);
+}
+.switch[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: progress;
+}
+.switch:focus-visible {
+  border-radius: 15px;
+}
+
+/* Signed out */
+.account-out {
+  max-width: 440px;
+  margin-inline: auto;
+}
+.cloth.account-welcome {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 18px;
+}
+.account-welcome h2 {
+  font-size: 1.05rem;
+}
+.account-welcome p {
+  margin: 2px 0 0;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+.cloth-mark {
+  flex: none;
+  width: 48px;
+  color: var(--on-cloth);
+}
+.account-form {
+  display: grid;
+  gap: 18px;
+  margin-top: 26px;
+}
+.account-fields {
+  display: grid;
+  gap: 18px;
+}
+.account .account-wide {
+  width: 100%;
+  min-height: 48px;
+  font-size: 1rem;
+}
+.account-form .field-input {
+  min-height: 48px;
+}
+.account-lead {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.account-lead strong {
+  font-weight: 600;
+  color: var(--ink);
+}
+.password-box {
+  position: relative;
+}
+.password-box .field-input {
+  padding-right: 72px;
+}
+.password-show {
+  position: absolute;
+  inset: 2px 2px 2px auto;
+  min-width: 60px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--indigo);
+  cursor: pointer;
+}
+.password-show:focus-visible {
+  outline-offset: -3px;
+}
+.field-note {
+  margin: 6px 0 0;
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+}
+.account-forgot {
+  margin-top: 10px;
+}
+.account-switch {
+  display: grid;
+  gap: 8px;
+  font-size: 0.95rem;
+}
+.account-switch p {
+  margin: 0;
+}
+.account-form .set-group {
+  margin-top: 8px;
+}
+
+.code-boxes {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+.code-box {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 56px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--cotton-raised);
+  font-size: 1.45rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.code-box.is-active {
+  border-color: var(--indigo);
+  box-shadow: 0 0 0 3px var(--indigo-wash);
+}
+.code-box i {
+  width: 2px;
+  height: 24px;
+  background: var(--indigo);
+  animation: code-caret 1.1s steps(2, jump-none) infinite;
+}
+@keyframes code-caret {
+  to {
+    opacity: 0;
+  }
+}
+
+.confirm {
+  width: min(440px, calc(100vw - 32px));
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--cotton-raised);
+  color: var(--ink);
+  animation: fade-rise 200ms var(--ease-out);
+}
+.confirm::backdrop {
+  background: var(--scrim);
+}
+.confirm h2 {
+  font-size: 1.3rem;
+}
+.confirm-body p {
+  margin: 12px 0 0;
+  line-height: 1.55;
+  color: var(--ink-soft);
+}
+.confirm-body .confirm-who {
+  font-weight: 600;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 22px;
+}
+.btn.danger {
+  border-color: var(--kola);
+  background: var(--kola);
+  color: var(--cotton-raised);
+}
+.btn.danger:hover {
+  filter: brightness(0.92);
+}
+
+/* The code step is only about the code. */
+.account-code > .cloth.account-welcome {
+  display: none;
+}
+.account-code > .account-form {
+  margin-top: 0;
+}
+
+@media (min-width: 1000px) {
+  .account-in {
+    display: grid;
+    align-items: start;
+    gap: 40px;
+  }
+  .account-in {
+    grid-template-columns: 300px minmax(0, 1fr);
+  }
+  .account-in .account-settings {
+    margin-top: 0;
+  }
+  .cloth.account-plate {
+    position: sticky;
+    top: 40px;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 32px 26px 26px;
+  }
+  .account-initial.diamond {
+    width: 88px;
+    height: 88px;
+    font-size: 2rem;
+  }
+  .account-sync {
+    margin-top: 22px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .confirm,
+  .code-box i {
+    animation: none;
+  }
+  .switch i {
+    transition: none;
+  }
+}

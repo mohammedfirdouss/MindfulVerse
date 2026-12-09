@@ -629,12 +629,7 @@ p.eyebrow + h1 {
   margin-top: 6px;
 }
 
-/* --- Account: one quiet card, plain boxed inputs, nothing else --- */
-/* The sign-in form sits on the page itself: no card around it. */
-.auth-card,
-.account-page {
-  max-width: 420px;
-}
+/* --- Form fields --- */
 .field {
   display: block;
 }
@@ -692,12 +687,6 @@ select.field-input:disabled {
 .field-input::placeholder {
   color: var(--ink-faint);
 }
-.otp .field-input {
-  font-size: 1.35rem;
-  letter-spacing: 0.4em;
-  text-align: center;
-  max-width: 220px;
-}
 .form-error {
   color: var(--kola);
   font-weight: 500;
@@ -742,43 +731,50 @@ select.field-input:disabled {
 .delete-quiet:hover {
   text-decoration: underline;
 }
-.auth-section {
-  border-top: 1px solid var(--line);
-  padding-top: 18px;
-}
-/* Light / Night as one quiet segmented control. */
-.appearance-choices {
+/* One choice out of a few */
+.segments {
   display: inline-flex;
-  padding: 3px;
   gap: 2px;
+  margin: 0;
+  padding: 3px;
   border: 1px solid var(--line-strong);
   border-radius: 6px;
-  background: var(--cotton-raised);
+  background: var(--cotton);
 }
-.appearance-choice {
-  min-height: 38px;
-  min-width: 84px;
-  padding: 0 16px;
-  font: inherit;
-  font-size: 0.92rem;
+.segments label {
+  position: relative;
   cursor: pointer;
-  border: none;
+}
+.segments input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.segments span {
+  display: grid;
+  place-items: center;
+  min-width: 68px;
+  min-height: 36px;
+  padding: 0 12px;
   border-radius: 4px;
-  background: none;
+  font-size: 0.92rem;
   color: var(--ink-soft);
   transition:
-    transform 140ms var(--ease-out),
-    background-color 140ms ease,
-    color 140ms ease;
+    background 0.15s ease,
+    color 0.15s ease;
 }
-.appearance-choice:active {
-  transform: scale(0.97);
-}
-.appearance-choice.on {
-  background: var(--indigo-wash);
-  color: var(--indigo);
+.segments input:checked + span {
+  background: var(--indigo);
+  color: var(--cotton-raised);
   font-weight: 500;
 }
+.segments input:focus-visible + span {
+  outline: 2px solid var(--indigo);
+  outline-offset: 3px;
+}
+
 .notice-wash {
   background: var(--indigo-wash);
   border-radius: var(--radius);

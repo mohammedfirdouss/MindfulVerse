@@ -4,6 +4,9 @@
 const EMAIL = "mindfulverse.app@gmail.com";
 const GREETING = "Salaam alaykum warahmatullah wabarakatuh!\n\n";
 
+export const feedbackHref = (subject: string): string =>
+  `mailto:${EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(GREETING)}`;
+
 export default function FeedbackLink({
   // Per-surface subject: identifies which moment prompted the message
   // without having to ask.
@@ -13,10 +16,9 @@ export default function FeedbackLink({
   subject?: string;
   label?: string;
 }) {
-  const href = `mailto:${EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(GREETING)}`;
   return (
     <a
-      href={href}
+      href={feedbackHref(subject)}
       className="soft"
       style={{ fontSize: ".9rem", textDecoration: "underline" }}
     >
