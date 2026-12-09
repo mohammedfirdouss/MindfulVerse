@@ -1,8 +1,8 @@
 // Small presentational pieces of the Account screen: web's .field,
-// .notice-wash, .form-error, .link-btn and .auth-section.
-import { forwardRef } from "react";
+// .notice-wash, .form-error, .link-btn and the code boxes.
+import { forwardRef, useState } from "react";
 import type { ReactNode } from "react";
-import { Pressable, TextInput, View } from "react-native";
+import { Platform, Pressable, TextInput, View } from "react-native";
 import type { TextInputInstance, TextInputProps } from "react-native";
 
 import { fonts, radius, space, type as scale, useTheme } from "../../theme";
@@ -40,9 +40,9 @@ export const Field = forwardRef<
             borderWidth: 1,
             color: colors.ink,
             fontFamily: fonts.read,
-            minHeight: 48,
-            paddingHorizontal: 14,
-            paddingVertical: 10,
+            minHeight: 46,
+            paddingHorizontal: 12,
+            paddingVertical: 8,
           },
           style,
         ]}
@@ -126,45 +126,108 @@ export function LinkButton({
   );
 }
 
-/** Web's .auth-section: a ruled-off block inside the account card. */
-export function Section({
-  title,
-  children,
-  aside,
-}: {
-  title?: string;
-  children: ReactNode;
-  aside?: string;
-}) {
-  const { colors } = useTheme();
-  return (
-    <View
-      style={{
-        borderTopColor: colors.line,
-        borderTopWidth: 1,
-        gap: space.sm,
-        paddingTop: space.md,
-      }}
-    >
-      {title ? (
-        <Text
-          accessibilityRole="header"
-          style={{ fontFamily: fonts.readSemiBold }}
-        >
-          {title}
-          {aside ? <Text variant="soft">{` (${aside})`}</Text> : null}
-        </Text>
-      ) : null}
-      {children}
-    </View>
-  );
-}
-
 /** Small print (web's `.soft` at .9rem). */
 export function Small({ children }: { children: ReactNode }) {
   return (
     <Text variant="soft" style={{ fontSize: 15, lineHeight: 23 }}>
       {children}
     </Text>
+  );
+}
+
+const CODE_LENGTH = 6;
+
+/** The 6-digit code from an email, one box a digit (web's CodeInput). It is
+ *  one field under the boxes, so pasting and the phone's own suggestion fill
+ *  it at once. */
+export function CodeBoxes({
+  label,
+  value,
+  onChangeText,
+  onSubmitEditing,
+  returnKeyType,
+  editable,
+}: {
+  label: string;
+  value: string;
+  onChangeText: (t: string) => void;
+  onSubmitEditing: () => void;
+  returnKeyType: "go" | "next";
+  editable: boolean;
+}) {
+  const { colors } = useTheme();
+  const [focused, setFocused] = useState(true);
+  const active = Math.min(value.length, CODE_LENGTH - 1);
+  return (
+    <View style={{ gap: space.xs }}>
+      <Text
+        variant="eyebrow"
+        importantForAccessibility="no"
+        accessibilityElementsHidden
+      >
+        {label}
+      </Text>
+      <View>
+        <View
+          style={{ flexDirection: "row", gap: space.sm }}
+          importantForAccessibility="no-hide-descendants"
+          accessibilityElementsHidden
+        >
+          {Array.from({ length: CODE_LENGTH }, (_, i) => (
+            <View
+              key={i}
+              style={{
+                alignItems: "center",
+                backgroundColor: colors.cottonRaised,
+                borderColor:
+                  focused && i === active ? colors.indigo : colors.lineStrong,
+                borderRadius: radius.md,
+                borderWidth: focused && i === active ? 2 : 1,
+                flex: 1,
+                height: 52,
+                justifyContent: "center",
+              }}
+            >
+              <Text
+                style={{
+                  color: colors.ink,
+                  fontFamily: fonts.readMedium,
+                  fontSize: 22,
+                  fontVariant: ["tabular-nums"],
+                  lineHeight: 28,
+                }}
+              >
+                {value[i] ?? ""}
+              </Text>
+            </View>
+          ))}
+        </View>
+        <TextInput
+          accessibilityLabel={label}
+          value={value}
+          onChangeText={onChangeText}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          keyboardType="number-pad"
+          inputMode="numeric"
+          textContentType="oneTimeCode"
+          autoComplete={Platform.OS === "android" ? "sms-otp" : "one-time-code"}
+          returnKeyType={returnKeyType}
+          onSubmitEditing={onSubmitEditing}
+          editable={editable}
+          autoFocus
+          caretHidden
+          selectionColor="transparent"
+          style={{
+            bottom: 0,
+            color: "transparent",
+            left: 0,
+            position: "absolute",
+            right: 0,
+            top: 0,
+          }}
+        />
+      </View>
+    </View>
   );
 }

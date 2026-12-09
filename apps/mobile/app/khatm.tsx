@@ -15,59 +15,147 @@ import {
 import { Stack } from "expo-router";
 import { useState } from "react";
 import { Alert, Pressable, View } from "react-native";
+import Svg, { Path } from "react-native-svg";
 
 import { addDays, clampStart } from "../src/components/Khatm/khatmModel";
 import { useJuzHref, useKhatm } from "../src/components/Khatm/useKhatm";
 import { tapSuccess, tickSelection } from "../src/platform/haptics";
 import { fonts, radius, space, useTheme } from "../src/theme";
-import { Button, Card, Diamond, LinkPressable, Screen, Text } from "../src/ui";
+import {
+  AdireCloth,
+  Button,
+  Card,
+  Diamond,
+  LinkPressable,
+  Screen,
+  Segments,
+  Text,
+  useOnCloth,
+} from "../src/ui";
 
 const JUZ = Array.from({ length: KHATM_DAYS }, (_, i) => i + 1);
 
-function StartForm({ today, onStart }: { today: string; onStart: () => void }) {
-  const { colors } = useTheme();
-  const [startDay, setStartDay] = useState(today);
-  const step = (delta: number) => {
-    tickSelection();
-    setStartDay((d) => clampStart(addDays(d, delta), today));
-  };
-  const label = startDay === today ? "Today" : shortDate(startDay);
+type Choice = "today" | "tomorrow" | "other";
+const CHOICES = [
+  { label: "Today", value: "today" },
+  { label: "Tomorrow", value: "tomorrow" },
+  { label: "Another day", value: "other" },
+] as const;
+
+/** The 30 juz as small cotton diamonds on dyed cloth: what the plan is. */
+function PlanPreview() {
+  const cloth = useOnCloth();
   return (
-    <Card style={{ gap: space.md }}>
-      <Text variant="soft">
-        Finish the Qur’an in 30 days, a juz a day. You mark each juz done
-        yourself, however you read it.
-      </Text>
-      <Text style={{ fontFamily: fonts.readSemiBold }}>First day</Text>
-      <View
-        style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}
-      >
-        <Button
-          kind="secondary"
-          title="Earlier"
-          accessibilityLabel="One day earlier"
-          disabled={startDay <= addDays(today, -(KHATM_DAYS - 1))}
-          onPress={() => step(-1)}
-        />
-        <Text
-          accessibilityLiveRegion="polite"
+    <AdireCloth style={{ flexDirection: "row", flexWrap: "wrap", padding: 10 }}>
+      {JUZ.map((n) => (
+        <View
+          key={n}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
           style={{
-            color: colors.ink,
-            flex: 1,
-            fontFamily: fonts.readSemiBold,
-            fontSize: 17,
-            textAlign: "center",
+            alignItems: "center",
+            aspectRatio: 1,
+            justifyContent: "center",
+            width: "10%",
           }}
         >
-          {label}
-        </Text>
-        <Button
-          kind="secondary"
-          title="Later"
-          accessibilityLabel="One day later"
-          onPress={() => step(1)}
+          <Svg
+            width="86%"
+            height="86%"
+            viewBox="0 0 24 24"
+            style={{ position: "absolute" }}
+          >
+            <Path d="M12 1 L23 12 L12 23 L1 12Z" fill={cloth.strong} />
+          </Svg>
+          <Text
+            style={{
+              color: cloth.ground,
+              fontFamily: fonts.readSemiBold,
+              fontSize: 9,
+              lineHeight: 11,
+            }}
+          >
+            {n}
+          </Text>
+        </View>
+      ))}
+    </AdireCloth>
+  );
+}
+
+function StartForm({ today, onStart }: { today: string; onStart: () => void }) {
+  const { colors } = useTheme();
+  const [choice, setChoice] = useState<Choice>("today");
+  const [other, setOther] = useState(addDays(today, 2));
+  const step = (delta: number) => {
+    tickSelection();
+    setOther((d) => clampStart(addDays(d, delta), today));
+  };
+  const startDay = {
+    other,
+    today,
+    tomorrow: addDays(today, 1),
+  }[choice];
+  return (
+    <View style={{ gap: space.md }}>
+      <Text variant="soft">
+        Read the whole Qur’an in 30 days, a juz a day. Tap Done when you’ve read
+        it, here or from your own mushaf.
+      </Text>
+      <PlanPreview />
+      <View style={{ gap: space.sm }}>
+        <Text style={{ fontFamily: fonts.readSemiBold }}>First day</Text>
+        <Segments
+          label="First day"
+          options={CHOICES}
+          value={choice}
+          onChange={(c) => {
+            tickSelection();
+            setChoice(c);
+          }}
         />
+        {choice === "other" ? (
+          <View
+            style={{
+              alignItems: "center",
+              flexDirection: "row",
+              gap: space.sm,
+            }}
+          >
+            <Button
+              kind="secondary"
+              title="Earlier"
+              accessibilityLabel="One day earlier"
+              disabled={other <= addDays(today, -(KHATM_DAYS - 1))}
+              onPress={() => step(-1)}
+            />
+            <Text
+              accessibilityLiveRegion="polite"
+              style={{
+                color: colors.ink,
+                flex: 1,
+                fontFamily: fonts.readSemiBold,
+                textAlign: "center",
+              }}
+            >
+              {shortDate(other)}
+            </Text>
+            <Button
+              kind="secondary"
+              title="Later"
+              accessibilityLabel="One day later"
+              onPress={() => step(1)}
+            />
+          </View>
+        ) : null}
       </View>
+      <Text
+        variant="soft"
+        accessibilityLiveRegion="polite"
+        style={{ fontSize: 15, lineHeight: 22 }}
+      >
+        {`Juz 1 on ${shortDate(startDay)}, juz 30 on ${shortDate(addDays(startDay, KHATM_DAYS - 1))}.`}
+      </Text>
       <View style={{ alignItems: "flex-start" }}>
         <Button
           title="Start a Khatm plan"
@@ -78,7 +166,7 @@ function StartForm({ today, onStart }: { today: string; onStart: () => void }) {
           }}
         />
       </View>
-    </Card>
+    </View>
   );
 }
 

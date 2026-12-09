@@ -2,7 +2,13 @@ import { loadSearchIndex, loadSurahs } from "@mindfulverse/core/data";
 import { Stack } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import type { ReactElement } from "react";
-import { ActivityIndicator, FlatList, TextInput, View } from "react-native";
+import {
+  ActivityIndicator,
+  FlatList,
+  Pressable,
+  TextInput,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ResultRow } from "../src/components/Search/ResultRow";
@@ -22,6 +28,14 @@ import { fonts, radius, space, useTheme } from "../src/theme";
 import { Button, Card, Text } from "../src/ui";
 
 const DEBOUNCE_MS = 300;
+const WORDS_TO_TRY = [
+  "mercy",
+  "patience",
+  "gratitude",
+  "hope",
+  "parents",
+  "Musa",
+] as const;
 
 type IndexStatus = "idle" | "loading" | "ready" | "error";
 
@@ -81,9 +95,48 @@ export default function Search() {
   let empty: ReactElement | null = null;
   if (!wantsSearch) {
     empty = (
-      <Text variant="muted">
-        Search the English translation for a word or phrase.
-      </Text>
+      <View style={{ gap: space.sm }}>
+        <Text variant="muted">
+          Search the English translation for a word or phrase.
+        </Text>
+        <Text
+          accessibilityRole="header"
+          style={{ fontFamily: fonts.readSemiBold, marginTop: space.sm }}
+        >
+          Words to try
+        </Text>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
+          {WORDS_TO_TRY.map((word) => (
+            <Pressable
+              key={word}
+              accessibilityRole="button"
+              accessibilityHint="Searches for this word"
+              onPress={() => setInput(word)}
+              style={({ pressed }) => ({
+                backgroundColor: pressed
+                  ? colors.indigoWash
+                  : colors.cottonRaised,
+                borderColor: colors.lineStrong,
+                borderRadius: 22,
+                borderWidth: 1,
+                justifyContent: "center",
+                minHeight: 44,
+                paddingHorizontal: 14,
+              })}
+            >
+              <Text
+                style={{
+                  color: colors.inkSoft,
+                  fontSize: 15.5,
+                  lineHeight: 21,
+                }}
+              >
+                {word}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      </View>
     );
   } else if (status === "error") {
     empty = (

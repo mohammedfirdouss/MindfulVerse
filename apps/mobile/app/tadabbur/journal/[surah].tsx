@@ -33,8 +33,16 @@ import { surahPageLabel } from "../../../src/components/Tadabbur/intention";
 import { parseSurahParam } from "../../../src/components/Tadabbur/logic";
 import { SurahReflection } from "../../../src/components/Tadabbur/SurahReflection";
 import { space, useTheme } from "../../../src/theme";
-import { Button, Card, Screen, Text } from "../../../src/ui";
+import {
+  Button,
+  Card,
+  Screen,
+  SettingGroup,
+  SettingRow,
+  Text,
+} from "../../../src/ui";
 import { FadeRise, useReducedMotion } from "../../../src/ui/FadeRise";
+import { TadabburIcon } from "../../../src/ui/icons";
 
 type Exporting = "pdf" | "txt" | null;
 
@@ -184,11 +192,11 @@ function SurahJournalPage({ surah }: { surah: number | null }) {
         </View>
 
         {page.isEmpty ? (
-          <View style={{ alignItems: "flex-start", gap: space.sm }}>
+          <View style={{ gap: space.md }}>
             <Text variant="soft">{`Nothing written on ${name} yet.`}</Text>
-            <View style={{ alignItems: "flex-start" }}>
-              <Button
-                kind="secondary"
+            <SettingGroup>
+              <SettingRow
+                icon={TadabburIcon}
                 title="Begin pondering"
                 onPress={() =>
                   router.push({
@@ -197,7 +205,7 @@ function SurahJournalPage({ surah }: { surah: number | null }) {
                   })
                 }
               />
-            </View>
+            </SettingGroup>
           </View>
         ) : (
           <>

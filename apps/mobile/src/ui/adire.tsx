@@ -254,6 +254,16 @@ export function AdireCloth({
 export function useOnCloth() {
   const { scheme, colors } = useTheme();
   return scheme === "dark"
-    ? { accent: "#c5cff2", soft: colors.inkSoft, strong: colors.ink }
-    : { accent: "#b9c4ec", soft: "#d6d9ea", strong: colors.cottonRaised };
+    ? {
+        accent: "#c5cff2",
+        ground: colors.indigoWash,
+        soft: colors.inkSoft,
+        strong: colors.ink,
+      }
+    : {
+        accent: "#b9c4ec",
+        ground: colors.indigoDeep,
+        soft: "#d6d9ea",
+        strong: colors.cottonRaised,
+      };
 }
