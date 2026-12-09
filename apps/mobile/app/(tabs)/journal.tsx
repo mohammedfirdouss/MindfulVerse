@@ -22,7 +22,6 @@ import { Link, router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { SectionList, Share, View } from "react-native";
 
-import { LinkButton } from "../../src/components/Account/parts";
 import { EntryCard } from "../../src/components/Journal/EntryCard";
 import {
   buildJournalText,
@@ -31,43 +30,52 @@ import {
   toSections,
 } from "../../src/components/Journal/journalText";
 import { space, useTheme } from "../../src/theme";
-import { Button, LinkPressable, Screen, Text } from "../../src/ui";
+import {
+  Button,
+  LinkPressable,
+  Screen,
+  SettingGroup,
+  SettingRow,
+  Text,
+} from "../../src/ui";
+import { HeartIcon, TadabburIcon } from "../../src/ui/icons";
 
-/** Empty state: two quiet lines and two ways to begin: today's verse, or
- *  the surah they were pondering (a fresh one if none). */
+/** Nothing written yet: what the journal is for, and two ways to begin:
+ *  today's verse, or the surah they were pondering (a fresh one if none). */
 function EmptyJournal() {
   const deeper = latestSurahTadabbur();
   return (
-    <View style={{ alignItems: "flex-start", gap: 4 }}>
-      <Text variant="body" style={{ fontSize: 18 }}>
-        Nothing here yet.
-      </Text>
+    <View style={{ gap: space.md }}>
       <Text variant="soft">
-        When a verse stops you, write it down. Your reflections gather here, by
-        surah and by day.
+        When a verse stops you, write it down. It will be kept here.
       </Text>
-      <Button
-        kind="secondary"
-        title="Reflect on today’s verse"
-        style={{ marginTop: 14 }}
-        onPress={() => router.push("/checkin")}
-      />
-      <LinkButton
-        title={deeper ? "Carry on with your surah" : "Ponder a surah"}
-        hint={
-          deeper
-            ? "Opens the surah you were pondering, at your verse"
-            : "Opens the list of surahs to ponder"
-        }
-        onPress={() =>
-          deeper
-            ? router.push({
-                params: { surah: String(deeper.surah), v: String(deeper.ayah) },
-                pathname: "/tadabbur/[surah]",
-              })
-            : router.push("/tadabbur")
-        }
-      />
+      <SettingGroup>
+        <SettingRow
+          icon={HeartIcon}
+          title="Reflect on today’s verse"
+          onPress={() => router.push("/checkin")}
+        />
+        <SettingRow
+          icon={TadabburIcon}
+          title={deeper ? "Carry on with your surah" : "Ponder a surah"}
+          hint={
+            deeper
+              ? "Opens the surah you were pondering, at your verse"
+              : "Opens the list of surahs to ponder"
+          }
+          onPress={() =>
+            deeper
+              ? router.push({
+                  params: {
+                    surah: String(deeper.surah),
+                    v: String(deeper.ayah),
+                  },
+                  pathname: "/tadabbur/[surah]",
+                })
+              : router.push("/tadabbur")
+          }
+        />
+      </SettingGroup>
     </View>
   );
 }

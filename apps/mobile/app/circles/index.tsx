@@ -36,8 +36,17 @@ import {
   SIGNED_OUT_LINE,
   startView,
 } from "../../src/components/Circles/circleModel";
+import { CirclesIcon } from "../../src/components/Circles/CirclesIcon";
 import { space, useTheme } from "../../src/theme";
-import { Button, Card, Screen, Text } from "../../src/ui";
+import {
+  Button,
+  Card,
+  ClothLead,
+  ClothText,
+  Screen,
+  Text,
+  useOnCloth,
+} from "../../src/ui";
 
 const SURAH_COUNT = 114;
 
@@ -48,6 +57,7 @@ type MineState =
 
 export default function Circles() {
   const { colors } = useTheme();
+  const cloth = useOnCloth();
   const { user, loading: accountLoading } = useAccount();
   const [surahList, setSurahList] = useState<SurahMeta[]>([]);
   const surahs = useMemo(
@@ -188,11 +198,19 @@ export default function Circles() {
       ) : null}
 
       {start === "signed-out" ? (
-        <View style={{ alignItems: "flex-start", gap: space.sm }}>
-          <Text>{CIRCLES_INTRO}</Text>
-          <Text variant="soft">{SIGNED_OUT_LINE}</Text>
-          <Button title="Sign in" onPress={() => router.navigate("/account")} />
-        </View>
+        <ClothLead
+          title={CIRCLES_INTRO}
+          mark={<CirclesIcon color={cloth.strong} size={34} />}
+          actions={
+            <Button
+              title="Sign in"
+              kind="cloth"
+              onPress={() => router.navigate("/account")}
+            />
+          }
+        >
+          <ClothText>{SIGNED_OUT_LINE}</ClothText>
+        </ClothLead>
       ) : null}
 
       {start === "form" ? (

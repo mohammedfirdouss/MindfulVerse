@@ -3,7 +3,7 @@
 import { track } from "@mindfulverse/core/analytics";
 import { useEffect, useRef, useState } from "react";
 import type { TextInputInstance } from "react-native";
-import { Platform, View } from "react-native";
+import { View } from "react-native";
 
 import {
   confirmEmail,
@@ -22,7 +22,7 @@ import {
   validateOtp,
   validatePassword,
 } from "./logic";
-import { Field, FormError, LinkButton, Small } from "./parts";
+import { CodeBoxes, Field, FormError, LinkButton, Small } from "./parts";
 
 export type AuthMode = "signin" | "signup" | "reset";
 
@@ -69,20 +69,13 @@ function CodeField({
   editable: boolean;
 }) {
   return (
-    <Field
+    <CodeBoxes
       label={label}
       value={value}
       onChangeText={(t) => onChange(normalizeOtp(t))}
-      keyboardType="number-pad"
-      inputMode="numeric"
-      textContentType="oneTimeCode"
-      autoComplete={Platform.OS === "android" ? "sms-otp" : "one-time-code"}
-      placeholder="123456"
       returnKeyType={last ? "go" : "next"}
       onSubmitEditing={onSubmit}
       editable={editable}
-      autoFocus
-      style={{ letterSpacing: 4 }}
     />
   );
 }

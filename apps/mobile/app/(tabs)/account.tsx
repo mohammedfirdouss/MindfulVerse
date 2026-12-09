@@ -1,6 +1,5 @@
 import { track } from "@mindfulverse/core/analytics";
 import { leaveCircle } from "@mindfulverse/core/circles";
-import { SITE_ORIGIN } from "@mindfulverse/core/shareText";
 import { useAccount } from "@mindfulverse/core/sync/auth";
 import { backend } from "@mindfulverse/core/sync/backend";
 import { deleteAccount } from "@mindfulverse/core/sync/deleteAccount";
@@ -18,24 +17,24 @@ import { useEffect, useRef, useState } from "react";
 import {
   Alert,
   KeyboardAvoidingView,
-  Linking,
   Platform,
+  Pressable,
   View,
 } from "react-native";
 
 import { AuthForm } from "../../src/components/Account/AuthForm";
 import type { AuthMode } from "../../src/components/Account/AuthForm";
 import { deletedCircleCodes } from "../../src/components/Account/logic";
-import {
-  FormError,
-  LinkButton,
-  Notice,
-  Section,
-  Small,
-} from "../../src/components/Account/parts";
+import { FormError, Notice } from "../../src/components/Account/parts";
 import { ReminderSection } from "../../src/components/Account/ReminderSection";
-import { SettingsSection } from "../../src/components/Account/SettingsSection";
-import { SyncSection } from "../../src/components/Account/SyncSection";
+import {
+  AppearanceRow,
+  MoreRows,
+} from "../../src/components/Account/SettingsSection";
+import {
+  AccountPlate,
+  SwitchedAccount,
+} from "../../src/components/Account/SyncSection";
 import { disableLocalReminder } from "../../src/localReminder";
 import {
   disableReminder,
@@ -43,8 +42,15 @@ import {
   unregisterPush,
 } from "../../src/push";
 import { signOut as endSession } from "../../src/session";
-import { fonts, space } from "../../src/theme";
-import { Button, Card, Screen, Text } from "../../src/ui";
+import { fonts, space, useTheme } from "../../src/theme";
+import {
+  Button,
+  ClothLead,
+  ClothText,
+  Screen,
+  SettingGroup,
+  Text,
+} from "../../src/ui";
 
 function confirm(
   title: string,
@@ -71,6 +77,7 @@ const AUTH_TITLES: Record<AuthMode, string> = {
 };
 
 export default function Account() {
+  const { colors } = useTheme();
   const { user, loading, refresh } = useAccount();
   const [status, setStatus] = useState<SyncStatus>(getSyncStatus());
   const [mode, setMode] = useState<AuthMode>("signin");
@@ -194,13 +201,42 @@ export default function Account() {
     setNotice("Your account is deleted. Entries on this device stay here.");
   }
 
-  const header = (
-    <View>
-      <Text variant="h1">
-        {loading || user ? "Your account" : AUTH_TITLES[mode]}
-      </Text>
+  const leave = user ? (
+    <View
+      style={{
+        alignItems: "center",
+        flexDirection: "row",
+        flexWrap: "wrap",
+        gap: space.md,
+        justifyContent: "space-between",
+      }}
+    >
+      <Button
+        title="Sign out"
+        kind="secondary"
+        disabled={busy}
+        busy={busy}
+        onPress={() => void signOut()}
+      />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityHint="Asks for confirmation, then deletes your account and synced data and signs you out"
+        accessibilityState={{ disabled: busy }}
+        disabled={busy}
+        onPress={() => void deleteMyData(user.id, user.email)}
+        style={({ pressed }) => ({
+          justifyContent: "center",
+          minHeight: 44,
+          opacity: busy ? 0.5 : pressed ? 0.6 : 1,
+          paddingHorizontal: 4,
+        })}
+      >
+        <Text style={{ color: colors.kola, fontFamily: fonts.readMedium }}>
+          Delete account
+        </Text>
+      </Pressable>
     </View>
-  );
+  ) : null;
 
   return (
     <KeyboardAvoidingView
@@ -208,82 +244,55 @@ export default function Account() {
       behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
       <Screen>
-        {header}
-
-        {notice ? <Notice>{notice}</Notice> : null}
-
         {loading ? (
-          <Card>
-            <Text variant="soft" accessibilityLiveRegion="polite">
-              Loading…
-            </Text>
-          </Card>
+          <Text variant="soft" accessibilityLiveRegion="polite">
+            Loading…
+          </Text>
         ) : user ? (
-          <Card>
-            <View accessible>
-              <Text style={{ fontFamily: fonts.readSemiBold, fontSize: 19 }}>
-                {user.name ?? user.email}
-              </Text>
-              {user.name ? <Small>{user.email}</Small> : null}
-            </View>
-
-            <SyncSection status={status} setNotice={setNotice} />
+          <>
+            <AccountPlate
+              name={user.name ?? null}
+              email={user.email}
+              status={status}
+            />
+            {notice ? <Notice>{notice}</Notice> : null}
             <FormError message={error} />
-
-            <ReminderSection />
-
-            <Section>
-              <View
-                style={{
-                  alignItems: "center",
-                  flexDirection: "row",
-                  flexWrap: "wrap",
-                  gap: space.md,
-                }}
-              >
-                <Button
-                  title="Sign out"
-                  kind="secondary"
-                  disabled={busy}
-                  busy={busy}
-                  onPress={() => void signOut()}
-                />
-                <LinkButton
-                  title="Delete account"
-                  danger
-                  disabled={busy}
-                  onPress={() => void deleteMyData(user.id, user.email)}
-                  hint="Asks for confirmation, then deletes your account and synced data and signs you out"
-                />
-              </View>
-            </Section>
-          </Card>
+            <SwitchedAccount status={status} setNotice={setNotice} />
+            <SettingGroup>
+              <ReminderSection />
+              <AppearanceRow />
+            </SettingGroup>
+            <MoreRows
+              withExport
+              feedbackSubject="About my MindfulVerse account"
+            />
+            {leave}
+          </>
         ) : (
-          <AuthForm
-            mode={mode}
-            onModeChange={setMode}
-            onSignedIn={onSignedIn}
-            setNotice={setNotice}
-          />
+          <>
+            <ClothLead title="Your journal, on every device">
+              <ClothText>
+                An account backs up what you write. Everything else works
+                without one.
+              </ClothText>
+            </ClothLead>
+            <Text variant="h1">{AUTH_TITLES[mode]}</Text>
+            {notice ? <Notice>{notice}</Notice> : null}
+            <AuthForm
+              mode={mode}
+              onModeChange={setMode}
+              onSignedIn={onSignedIn}
+              setNotice={setNotice}
+            />
+            <SettingGroup>
+              <AppearanceRow />
+            </SettingGroup>
+            <MoreRows
+              withExport={false}
+              feedbackSubject="Feedback on MindfulVerse"
+            />
+          </>
         )}
-
-        <SettingsSection
-          feedbackSubject={
-            user ? "About my MindfulVerse account" : "Feedback on MindfulVerse"
-          }
-        />
-
-        <Small>
-          We anonymously count days the app is opened. Your writing stays on
-          this device unless you sync.
-        </Small>
-        <LinkButton
-          title="Privacy"
-          onPress={() =>
-            void Linking.openURL(`${SITE_ORIGIN}/privacy`).catch(() => {})
-          }
-          hint="Opens the privacy policy in your browser"
-        />
       </Screen>
     </KeyboardAvoidingView>
   );

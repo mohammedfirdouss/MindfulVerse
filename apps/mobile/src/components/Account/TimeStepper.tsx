@@ -35,7 +35,7 @@ function StepButton({
         borderRadius: radius.sm,
         borderWidth: 1,
         justifyContent: "center",
-        minHeight: 48,
+        minHeight: 44,
         minWidth: 48,
         opacity: disabled ? 0.5 : 1,
         paddingHorizontal: space.sm,
@@ -64,14 +64,6 @@ export function TimeStepper({
   const step = TIME_STEP_MINUTES;
   return (
     <View style={{ gap: space.sm }}>
-      {/* Spoken as part of the adjustable readout below. */}
-      <Text
-        variant="soft"
-        importantForAccessibility="no"
-        accessibilityElementsHidden
-      >
-        {label}
-      </Text>
       <View
         accessible
         accessibilityRole="adjustable"
@@ -90,13 +82,22 @@ export function TimeStepper({
             onChange(shiftTime(value, -step));
           }
         }}
+        style={{
+          alignItems: "baseline",
+          flexDirection: "row",
+          flexWrap: "wrap",
+          gap: space.sm,
+        }}
       >
+        <Text variant="soft" style={{ fontSize: 15, lineHeight: 22 }}>
+          {label}
+        </Text>
         <Text
           style={{
             color: colors.indigoDeep,
             fontFamily: fonts.readSemiBold,
-            fontSize: 26,
-            lineHeight: 32,
+            fontSize: 20,
+            lineHeight: 26,
           }}
         >
           {formatTime(value)}
