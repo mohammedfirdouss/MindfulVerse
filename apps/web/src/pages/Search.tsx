@@ -8,8 +8,18 @@ import { useEffect, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
+import "./search.css";
+
 const MAX_RESULTS = 50;
 const SNIPPET_RADIUS = 90;
+const WORDS_TO_TRY = [
+  "mercy",
+  "patience",
+  "gratitude",
+  "hope",
+  "parents",
+  "Musa",
+];
 
 interface Result {
   verseKey: string;
@@ -156,6 +166,7 @@ export default function Search() {
   const [outcome, setOutcome] = useState<SearchOutcome | null>(null);
   const [error, setError] = useState(false);
   const reqId = useRef(0);
+  const box = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     document.title = "Search | MindfulVerse";
@@ -190,14 +201,18 @@ export default function Search() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  function find(term: string) {
+    setInput(term);
+    setParams({ q: term }, { replace: true });
+    void search(term);
+  }
+
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
     const term = input.trim();
-    if (!term) {
-      return;
+    if (term) {
+      find(term);
     }
-    setParams({ q: term }, { replace: true });
-    void search(term);
   }
 
   return (
@@ -212,6 +227,7 @@ export default function Search() {
         style={{ display: "flex", gap: 10 }}
       >
         <input
+          ref={box}
           type="search"
           value={input}
           onChange={(e) => setInput(e.target.value)}
@@ -224,6 +240,30 @@ export default function Search() {
           Search
         </button>
       </form>
+
+      {!outcome && !loadingIndex && !error && (
+        <section className="search-start" aria-labelledby="search-start">
+          <h2 id="search-start">Words to try</h2>
+          <div className="search-words">
+            {WORDS_TO_TRY.map((word) => (
+              <button
+                key={word}
+                type="button"
+                className="search-word"
+                onClick={() => {
+                  find(word);
+                  box.current?.focus({ preventScroll: true });
+                }}
+              >
+                {word}
+              </button>
+            ))}
+          </div>
+          <Link to="/topics" className="search-topics">
+            Find verses by topic
+          </Link>
+        </section>
+      )}
 
       {loadingIndex && <p className="muted">Loading the search index…</p>}
 

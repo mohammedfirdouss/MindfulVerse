@@ -1,0 +1,44 @@
+.search-start {
+  margin-top: 28px;
+}
+.search-start h2 {
+  font-size: 1.05rem;
+}
+.search-words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.search-word {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--cotton-raised);
+  font-family: var(--font-read);
+  font-size: 1rem;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .search-word:hover {
+    background: var(--indigo-wash);
+    color: var(--ink);
+  }
+}
+.search-topics {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 12px;
+}
+@media (max-width: 719px) {
+  .search-start {
+    margin-top: 20px;
+  }
+  .search-word {
+    padding: 0 14px;
+    font-size: 0.94rem;
+  }
+}

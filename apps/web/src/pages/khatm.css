@@ -68,16 +68,6 @@
   margin: 2px 0 0;
   font-size: 0.85rem;
 }
-.khatm-date {
-  min-height: 44px;
-  max-width: 220px;
-  padding: 8px 10px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--ink);
-  font: inherit;
-}
 /* Thirty juz as small adire diamonds. */
 .khatm-grid {
   list-style: none;
@@ -135,9 +125,6 @@
     max-width: 520px;
   }
 }
-.khatm-start-label {
-  font-weight: 600;
-}
 .khatm-start-note {
   margin: 0;
   font-size: 0.95rem;
@@ -153,9 +140,65 @@
   font-size: 1.35rem;
   line-height: 1.8;
 }
-/* Label, date, note and button stacked, each its own width. */
 .khatm-start {
   display: grid;
   justify-items: start;
-  gap: 8px;
+  gap: 18px;
+}
+.cloth.khatm-preview {
+  list-style: none;
+  width: 100%;
+  max-width: 440px;
+  margin: 0;
+  padding: 16px 12px;
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 8px 0;
+  justify-items: center;
+}
+.khatm-preview li {
+  display: flex;
+}
+.khatm-preview .diamond {
+  width: 28px;
+  height: 28px;
+  font-size: 0.68rem;
+  background: var(--on-cloth);
+  color: var(--cloth-ground);
+}
+.khatm-when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.khatm-when legend {
+  margin-bottom: 10px;
+  padding: 0;
+  font-weight: 600;
+}
+.khatm-date.field-input {
+  width: auto;
+  min-height: 44px;
+}
+.khatm-intro {
+  margin: 8px 0 0;
+}
+@media (max-width: 719px) {
+  .khatm-start {
+    gap: 14px;
+  }
+  .cloth.khatm-preview {
+    max-width: 320px;
+    padding: 12px 10px;
+    gap: 6px 0;
+  }
+  .khatm-preview .diamond {
+    width: 24px;
+    height: 24px;
+    font-size: 0.62rem;
+  }
 }

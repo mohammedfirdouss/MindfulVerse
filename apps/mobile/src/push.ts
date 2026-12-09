@@ -1,4 +1,5 @@
 import { isDuplicateKeyError } from "@mindfulverse/core/dbErrors";
+import { reminderTimeChange } from "@mindfulverse/core/reminderTime";
 import { backend } from "@mindfulverse/core/sync/backend";
 // Daily-reminder registration for native, mirroring apps/web/src/lib/push.ts
 // (same function names and results) over the Phase 3 contract:
@@ -195,7 +196,7 @@ export async function updateReminderTime(
   }
   const { error } = await backend.database
     .from("push_subscriptions")
-    .update({ reminder_time: time })
+    .update(reminderTimeChange(time))
     .eq("endpoint", token);
   return { error: error ? error.message : null };
 }

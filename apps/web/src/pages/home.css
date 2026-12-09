@@ -194,3 +194,75 @@ a.home-entry:active {
   display: inline-flex;
   gap: 18px;
 }
+
+/* Phones: your surah in one short box, with Resume beside it. */
+@media (max-width: 719px) {
+  .home-date {
+    margin-top: 0;
+    font-size: 0.88rem;
+  }
+  .home-greeting {
+    font-size: 1.4rem;
+  }
+  .cloth.home-lead {
+    margin: 16px 0 12px;
+    padding: 14px 16px;
+  }
+  .home-lead-title {
+    font-size: 1.15rem;
+  }
+  .home-lead-line {
+    margin-top: 2px;
+    font-size: 0.92rem;
+  }
+  .home-lead-actions,
+  .home-lead-suggestions {
+    margin-top: 12px;
+  }
+  .home-lead-quiet {
+    font-size: 0.9rem;
+  }
+  .home-lead-continue {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 12px;
+  }
+  .cloth.home-lead-continue {
+    padding-bottom: 4px;
+  }
+  .home-lead-continue > * {
+    grid-column: 1;
+  }
+  .home-lead-continue .home-lead-actions {
+    display: contents;
+  }
+  .home-lead-continue .btn {
+    grid-column: 2;
+    grid-row: 1 / 4;
+    align-self: center;
+  }
+  .home-lead-continue .home-lead-quiet {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+  .home-verse {
+    margin: 12px 0;
+    padding: 14px 16px;
+  }
+  .home-verse .arabic {
+    font-size: calc(1.3rem * var(--read-scale, 1));
+    line-height: 2;
+  }
+  .home-verse-translation {
+    margin-top: 4px;
+    font-size: calc(0.96rem * var(--read-scale, 1));
+    line-height: 1.55;
+  }
+  .home-verse-ref {
+    margin-top: 6px;
+    font-size: 0.86rem;
+  }
+  .home-today {
+    margin-top: 12px;
+  }
+}

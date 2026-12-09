@@ -1,5 +1,6 @@
 // Web Push subscription management. A subscription row belongs to this
 // device+account pair; a user can hold one row per device.
+import { reminderTimeChange } from "@mindfulverse/core/reminderTime";
 import { backend } from "@mindfulverse/core/sync/backend";
 
 function urlBase64ToUint8Array(base64: string): Uint8Array {
@@ -100,19 +101,24 @@ export async function enableReminder(time: string): Promise<EnableResult> {
     return { error: error.message, welcomed: false };
   }
 
-  // Deliver today's verse to this device right away — the same push the
-  // daily schedule sends, through the same pipeline, so enabling doubles as
-  // a live end-to-end test. Best-effort: the subscription stands either way.
-  let welcomed = false;
+  return { error: null, welcomed: await sendVerseNow() };
+}
+
+/** Sends today's verse to this device the way the schedule does, so people can
+ *  see that it works. True when the push service took it. */
+export async function sendVerseNow(): Promise<boolean> {
   try {
-    const { error: fnError } = await backend.invoke("send-reminders", {
+    const sub = await currentSubscription();
+    if (!sub) {
+      return false;
+    }
+    const { error } = await backend.invoke("send-reminders", {
       endpoint: sub.endpoint,
     });
-    welcomed = !fnError;
+    return !error;
   } catch {
-    /* welcome push is a bonus — never fail the toggle over it */
+    return false;
   }
-  return { error: null, welcomed };
 }
 
 /** Persist a new reminder time for this device's existing subscription.
@@ -126,7 +132,7 @@ export async function updateReminderTime(
   }
   const { error } = await backend.database
     .from("push_subscriptions")
-    .update({ reminder_time: time })
+    .update(reminderTimeChange(time))
     .eq("endpoint", sub.endpoint);
   return { error: error ? error.message : null };
 }

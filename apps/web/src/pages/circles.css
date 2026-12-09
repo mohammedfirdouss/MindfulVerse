@@ -136,3 +136,6 @@
     margin: 0;
   }
 }
+.readers-seats {
+  fill: var(--cloth-ground);
+}

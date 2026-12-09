@@ -150,7 +150,10 @@ function SurahLead({
     const meta = surahs.get(current.surah);
     const name = surahLabel(current.surah, meta);
     return (
-      <section aria-label="Your surah" className="cloth home-lead fade-rise">
+      <section
+        aria-label="Your surah"
+        className="cloth home-lead home-lead-continue fade-rise"
+      >
         <p className="cloth-eyebrow">Your surah</p>
         <h2 className="home-lead-title">Continue {name}</h2>
         <p className="cloth-soft home-lead-line">

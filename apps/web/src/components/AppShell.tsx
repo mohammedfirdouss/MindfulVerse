@@ -135,8 +135,8 @@ function PersonIcon({ active }: NavIconProps) {
   );
 }
 
-// The desktop sidebar lists every section. The phone tab bar keeps four, as
-// the mobile app does: check-in and tadabbur both start from Home.
+// The desktop sidebar lists every section. The phone tab bar keeps five:
+// check-in and circles start from Home.
 const tabs = [
   { Icon: HomeIcon, end: true, label: "Home", phone: true, to: "/" },
   { Icon: HeartIcon, label: "Check-in", phone: false, to: "/checkin" },
@@ -144,7 +144,7 @@ const tabs = [
     Icon: TadabburNavIcon,
     also: "/tadabbur",
     label: "Tadabbur",
-    phone: false,
+    phone: true,
     to: "/sessions",
   },
   { Icon: CirclesNavIcon, label: "Circles", phone: false, to: "/circles" },
@@ -155,7 +155,14 @@ const tabs = [
 
 /** Pages of lists and choices, which use the extra room on a wide screen.
  *  Reading pages keep a comfortable line length. */
-const WIDE_PATHS = new Set(["/", "/read", "/sessions", "/topics", "/circles"]);
+const WIDE_PATHS = new Set([
+  "/",
+  "/account",
+  "/circles",
+  "/read",
+  "/sessions",
+  "/topics",
+]);
 
 /** A section can own a second route prefix: surah tadabbur lives under
  *  /tadabbur but belongs to the Tadabbur item, which links to /sessions. */

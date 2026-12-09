@@ -35,6 +35,7 @@ import { Link } from "react-router-dom";
 
 import CircleCount from "../components/CircleCount";
 import CircleQr from "../components/CircleQr";
+import ClothLead from "../components/ClothLead";
 import {
   checkCircleForm,
   CIRCLES_INTRO,
@@ -528,6 +529,29 @@ function CircleCard({
   );
 }
 
+/** Three readers around one centre, as on the Circles tab. */
+function ReadersMark() {
+  return (
+    <svg
+      className="cloth-mark"
+      aria-hidden="true"
+      focusable="false"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1"
+    >
+      <circle cx="12" cy="13" r="8.6" strokeDasharray="0.6 1.8" />
+      <g className="readers-seats">
+        <circle cx="12" cy="4.4" r="2.6" />
+        <circle cx="4.6" cy="17.3" r="2.6" />
+        <circle cx="19.4" cy="17.3" r="2.6" />
+      </g>
+      <path d="M12 10.6 14.4 13 12 15.4 9.6 13Z" fill="currentColor" />
+    </svg>
+  );
+}
+
 export default function Circles() {
   const { user, loading } = useAccount();
   const [surahs, setSurahs] = useState<SurahMap>(new Map());
@@ -653,15 +677,19 @@ export default function Circles() {
     start = null;
   } else if (!user) {
     start = (
-      <section aria-label="Start a circle" className="stack">
-        <p className="circles-intro">{CIRCLES_INTRO}</p>
-        <p className="soft circles-intro">
+      <ClothLead
+        title={CIRCLES_INTRO}
+        mark={<ReadersMark />}
+        actions={
+          <Link to="/account" className="btn cloth-btn">
+            Sign in
+          </Link>
+        }
+      >
+        <p className="cloth-soft">
           Sign in to start one. Joining needs no account.
         </p>
-        <Link to="/account" className="btn">
-          Sign in
-        </Link>
-      </section>
+      </ClothLead>
     );
   } else if (showForm) {
     start = (

@@ -8,13 +8,14 @@ import type { Ayah } from "@mindfulverse/core/types";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
+import { TadabburIcon } from "../components/Adire";
 import BackLink from "../components/BackLink";
 import EntryBody, { PartList } from "../components/EntryBody";
+import { SettingRow } from "../components/SettingRow";
 import SurahReflection from "../components/SurahReflection";
 import { buildJournalText, formatDate, saveFile } from "../lib/journalExport";
 import { surahJournalSections } from "../lib/surahJournalExport";
 
-import "./journal-empty.css";
 import "./surah-journal.css";
 
 const MAX_SURAH = 114;
@@ -178,12 +179,16 @@ function SurahJournalPage() {
       </header>
 
       {page.isEmpty ? (
-        <div className="journal-empty">
-          <p className="soft">{`Nothing written on ${name} yet.`}</p>
-          <Link to={`/tadabbur/${surahNumber}`} className="btn secondary">
-            Begin pondering
-          </Link>
-        </div>
+        <>
+          <p className="soft journal-empty">{`Nothing written on ${name} yet.`}</p>
+          <div className="set-group">
+            <SettingRow
+              icon={<TadabburIcon />}
+              title="Begin pondering"
+              to={`/tadabbur/${surahNumber}`}
+            />
+          </div>
+        </>
       ) : (
         <>
           <div className="sj-actions">

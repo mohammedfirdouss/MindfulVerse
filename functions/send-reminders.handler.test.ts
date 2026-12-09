@@ -74,7 +74,22 @@ describe("send-reminders", () => {
     expect(query).not.toHaveBeenCalled();
   });
 
-  it("welcomes only the caller's own device, and stamps it", async () => {
+  it.each(["08:00", "12:30", "20:00"])(
+    "leaves the %s reminder to the schedule when someone turns it on at noon",
+    async (time) => {
+      vi.mocked(signedInUserId).mockResolvedValue("user-1");
+      vi.mocked(query).mockResolvedValueOnce([row({ reminder_time: time })]);
+      const res = await post(
+        { endpoint: ENDPOINT },
+        { Authorization: "Bearer token" }
+      );
+      expect(res.status).toBe(200);
+      expect(sendNotification).toHaveBeenCalledOnce();
+      expect(query).toHaveBeenCalledOnce();
+    }
+  );
+
+  it("welcomes only the caller's own device, and stamps a time that just passed", async () => {
     vi.mocked(signedInUserId).mockResolvedValue("user-1");
     vi.mocked(query).mockResolvedValueOnce([row()]).mockResolvedValue([]);
     const res = await post(
