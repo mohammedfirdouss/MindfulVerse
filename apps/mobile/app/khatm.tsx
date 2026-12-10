@@ -1,5 +1,6 @@
 // The Khatm plan (web: apps/web/src/pages/Khatm.tsx): start one on a chosen
-// day, then 30 diamonds, one per juz, each marked done by the reader.
+// day for 30 days (a juz a day) or 7 (a manzil a day), then a diamond per
+// part, each marked done by the reader.
 import {
   doneCount,
   endKhatm,
@@ -7,18 +8,29 @@ import {
   isDone,
   isFinished,
   KHATM_DAYS,
+  MANZIL_DAYS,
   markJuz,
+  partName,
+  partWord,
   planDay,
+  planLength,
   shortDate,
   startKhatm,
 } from "@mindfulverse/core/khatm";
+import type { KhatmLength } from "@mindfulverse/core/khatm";
 import { Stack } from "expo-router";
 import { useState } from "react";
 import { Alert, Pressable, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 
-import { addDays, clampStart } from "../src/components/Khatm/khatmModel";
-import { useJuzHref, useKhatm } from "../src/components/Khatm/useKhatm";
+import {
+  addDays,
+  clampStart,
+  earliestStart,
+  manzilRange,
+} from "../src/components/Khatm/khatmModel";
+import { usePartHref, useKhatm } from "../src/components/Khatm/useKhatm";
+import { useSurahNames } from "../src/components/Sessions/useSurahNames";
 import { tapSuccess, tickSelection } from "../src/platform/haptics";
 import { fonts, radius, space, useTheme } from "../src/theme";
 import {
@@ -33,7 +45,7 @@ import {
   useOnCloth,
 } from "../src/ui";
 
-const JUZ = Array.from({ length: KHATM_DAYS }, (_, i) => i + 1);
+const parts = (length: number) => Array.from({ length }, (_, i) => i + 1);
 
 type Choice = "today" | "tomorrow" | "other";
 const CHOICES = [
@@ -42,12 +54,18 @@ const CHOICES = [
   { label: "Another day", value: "other" },
 ] as const;
 
-/** The 30 juz as small cotton diamonds on dyed cloth: what the plan is. */
-function PlanPreview() {
+type LengthChoice = "30" | "7";
+const LENGTHS = [
+  { label: "30 days", value: "30" },
+  { label: "7 days", value: "7" },
+] as const;
+
+/** The plan's parts as small cotton diamonds on dyed cloth: what the plan is. */
+function PlanPreview({ length }: { length: KhatmLength }) {
   const cloth = useOnCloth();
   return (
     <AdireCloth style={{ flexDirection: "row", flexWrap: "wrap", padding: 10 }}>
-      {JUZ.map((n) => (
+      {parts(length).map((n) => (
         <View
           key={n}
           accessibilityElementsHidden
@@ -56,7 +74,8 @@ function PlanPreview() {
             alignItems: "center",
             aspectRatio: 1,
             justifyContent: "center",
-            width: "10%",
+            // Ten to a row for 30; all 7 on one row.
+            width: length === MANZIL_DAYS ? "14.28%" : "10%",
           }}
         >
           <Svg
@@ -85,12 +104,15 @@ function PlanPreview() {
 
 function StartForm({ today, onStart }: { today: string; onStart: () => void }) {
   const { colors } = useTheme();
+  const [lengthChoice, setLengthChoice] = useState<LengthChoice>("30");
+  const length: KhatmLength = lengthChoice === "7" ? MANZIL_DAYS : KHATM_DAYS;
   const [choice, setChoice] = useState<Choice>("today");
   const [other, setOther] = useState(addDays(today, 2));
   const step = (delta: number) => {
     tickSelection();
-    setOther((d) => clampStart(addDays(d, delta), today));
+    setOther((d) => clampStart(addDays(d, delta), today, length));
   };
+  const word = length === MANZIL_DAYS ? "manzil" : "juz";
   const startDay = {
     other,
     today,
@@ -99,10 +121,25 @@ function StartForm({ today, onStart }: { today: string; onStart: () => void }) {
   return (
     <View style={{ gap: space.md }}>
       <Text variant="soft">
-        Read the whole Qur’an in 30 days, a juz a day. Tap Done when you’ve read
-        it, here or from your own mushaf.
+        Read the whole Qur’an in 30 days, a juz a day, or in 7 days, a manzil a
+        day. Tap Done when you’ve read it, here or from your own mushaf.
       </Text>
-      <PlanPreview />
+      <View style={{ gap: space.sm }}>
+        <Text style={{ fontFamily: fonts.readSemiBold }}>How long</Text>
+        <Segments
+          label="How long"
+          options={LENGTHS}
+          value={lengthChoice}
+          onChange={(c) => {
+            tickSelection();
+            setLengthChoice(c);
+            // A shorter plan can't start as far back.
+            const next = c === "7" ? MANZIL_DAYS : KHATM_DAYS;
+            setOther((d) => clampStart(d, today, next));
+          }}
+        />
+      </View>
+      <PlanPreview length={length} />
       <View style={{ gap: space.sm }}>
         <Text style={{ fontFamily: fonts.readSemiBold }}>First day</Text>
         <Segments
@@ -126,7 +163,7 @@ function StartForm({ today, onStart }: { today: string; onStart: () => void }) {
               kind="secondary"
               title="Earlier"
               accessibilityLabel="One day earlier"
-              disabled={other <= addDays(today, -(KHATM_DAYS - 1))}
+              disabled={other <= earliestStart(today, length)}
               onPress={() => step(-1)}
             />
             <Text
@@ -154,13 +191,13 @@ function StartForm({ today, onStart }: { today: string; onStart: () => void }) {
         accessibilityLiveRegion="polite"
         style={{ fontSize: 15, lineHeight: 22 }}
       >
-        {`Juz 1 on ${shortDate(startDay)}, juz 30 on ${shortDate(addDays(startDay, KHATM_DAYS - 1))}.`}
+        {`${word === "juz" ? "Juz" : "Manzil"} 1 on ${shortDate(startDay)}, ${word} ${length} on ${shortDate(addDays(startDay, length - 1))}.`}
       </Text>
       <View style={{ alignItems: "flex-start" }}>
         <Button
           title="Start a Khatm plan"
           onPress={() => {
-            startKhatm(startDay);
+            startKhatm(startDay, length);
             tapSuccess();
             onStart();
           }}
@@ -173,7 +210,8 @@ function StartForm({ today, onStart }: { today: string; onStart: () => void }) {
 export default function KhatmScreen() {
   const { colors } = useTheme();
   const { plan, day, refresh } = useKhatm();
-  const juzHref = useJuzHref();
+  const partHref = usePartHref(plan);
+  const surahNames = useSurahNames();
   const [chosen, setChosen] = useState<number | null>(null);
 
   function confirmEnd() {
@@ -201,6 +239,9 @@ export default function KhatmScreen() {
 
   const current = planDay(plan, day);
   const finished = isFinished(plan);
+  const length = planLength(plan);
+  const word = partWord(plan);
+  const range = chosen === null ? null : manzilRange(chosen, surahNames);
 
   return (
     <Screen edges="bottom">
@@ -212,13 +253,13 @@ export default function KhatmScreen() {
       ) : current === 0 ? (
         <Text variant="soft">{formatStartNote(plan.startDay)}</Text>
       ) : null}
-      <Text variant="muted">{`${doneCount(plan)} of ${KHATM_DAYS} done`}</Text>
+      <Text variant="muted">{`${doneCount(plan)} of ${length} done`}</Text>
 
       <View
         accessibilityRole="list"
         style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}
       >
-        {JUZ.map((n) => {
+        {parts(length).map((n) => {
           const done = isDone(plan, n);
           const isToday = n === current;
           const state = done ? ", done" : isToday ? ", today" : "";
@@ -226,7 +267,7 @@ export default function KhatmScreen() {
             <Pressable
               key={n}
               accessibilityRole="button"
-              accessibilityLabel={`Juz ${n}${state}`}
+              accessibilityLabel={`${partName(plan, n)}${state}`}
               accessibilityState={{ selected: chosen === n }}
               onPress={() => {
                 tickSelection();
@@ -256,8 +297,11 @@ export default function KhatmScreen() {
       {chosen === null ? null : (
         <Card style={{ gap: space.sm }}>
           <Text style={{ fontFamily: fonts.readSemiBold, fontSize: 17 }}>
-            {`Juz ${chosen}`}
+            {partName(plan, chosen)}
           </Text>
+          {word === "manzil" && range ? (
+            <Text variant="soft">{range}</Text>
+          ) : null}
           <View
             style={{
               alignItems: "center",
@@ -266,7 +310,7 @@ export default function KhatmScreen() {
             }}
           >
             <LinkPressable
-              href={juzHref(chosen)}
+              href={partHref(chosen)}
               accessibilityRole="button"
               style={({ pressed }) => ({
                 justifyContent: "center",
@@ -277,7 +321,7 @@ export default function KhatmScreen() {
               <Text
                 style={{ color: colors.indigo, fontFamily: fonts.readSemiBold }}
               >
-                {`Read juz ${chosen}`}
+                {`Read ${word} ${chosen}`}
               </Text>
             </LinkPressable>
             <Button
@@ -285,8 +329,8 @@ export default function KhatmScreen() {
               title={isDone(plan, chosen) ? "Not done" : "Done"}
               accessibilityLabel={
                 isDone(plan, chosen)
-                  ? `Mark juz ${chosen} as not done`
-                  : `Mark juz ${chosen} as done`
+                  ? `Mark ${word} ${chosen} as not done`
+                  : `Mark ${word} ${chosen} as done`
               }
               onPress={() => {
                 const was = isDone(plan, chosen);

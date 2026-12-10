@@ -1,4 +1,4 @@
-import { loadDivisions } from "@mindfulverse/core/data";
+import { loadDivisions, loadSurahs } from "@mindfulverse/core/data";
 import {
   doneCount,
   endKhatm,
@@ -6,15 +6,21 @@ import {
   getKhatm,
   isDone,
   isFinished,
+  isManzilPlan,
   KHATM_DAYS,
+  MANZIL_DAYS,
+  manzilSurahs,
   markJuz,
+  partName,
+  partWord,
   planDay,
+  planLength,
   shortDate,
   startKhatm,
   today,
   todayJuz,
 } from "@mindfulverse/core/khatm";
-import type { KhatmPlan } from "@mindfulverse/core/khatm";
+import type { KhatmLength, KhatmPlan } from "@mindfulverse/core/khatm";
 import { onSyncStatus } from "@mindfulverse/core/sync/engine";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -37,13 +43,26 @@ const CHOICES: [Choice, string][] = [
   ["other", "Another day"],
 ];
 
-/** Picks the first day, and says when the last juz would be. */
-function KhatmStart({ onStart }: { onStart: (day: string) => void }) {
+const LENGTHS: [KhatmLength, string][] = [
+  [KHATM_DAYS, "30 days"],
+  [MANZIL_DAYS, "7 days"],
+];
+
+/** Picks the length and the first day, and says when the last part would
+ *  be. */
+function KhatmStart({
+  onStart,
+}: {
+  onStart: (day: string, length: KhatmLength) => void;
+}) {
+  const [length, setLength] = useState<KhatmLength>(KHATM_DAYS);
   const [choice, setChoice] = useState<Choice>("today");
   const [picked, setPicked] = useState(today);
-  const min = addDays(today(), 1 - KHATM_DAYS);
+  const word = length === MANZIL_DAYS ? "manzil" : "juz";
+  const Word = length === MANZIL_DAYS ? "Manzil" : "Juz";
+  const min = addDays(today(), 1 - length);
   const max = addDays(today(), 365);
-  const other = picked < min || picked > max ? today() : picked;
+  const other = picked < min ? min : picked > max ? max : picked;
   const day = {
     other,
     today: today(),
@@ -51,13 +70,32 @@ function KhatmStart({ onStart }: { onStart: (day: string) => void }) {
   }[choice];
   return (
     <div className="khatm-start">
-      <ol className="cloth khatm-preview" aria-hidden="true">
-        {Array.from({ length: KHATM_DAYS }, (_, i) => (
+      <ol
+        className={`cloth khatm-preview${length === MANZIL_DAYS ? " is-week" : ""}`}
+        aria-hidden="true"
+      >
+        {Array.from({ length }, (_, i) => (
           <li key={i}>
             <Diamond n={i + 1} />
           </li>
         ))}
       </ol>
+      <fieldset className="khatm-when">
+        <legend>How long</legend>
+        <div className="segments">
+          {LENGTHS.map(([value, text]) => (
+            <label key={value}>
+              <input
+                type="radio"
+                name="khatm-length"
+                checked={length === value}
+                onChange={() => setLength(value)}
+              />
+              <span>{text}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <fieldset className="khatm-when">
         <legend>First day</legend>
         <div className="segments">
@@ -78,7 +116,7 @@ function KhatmStart({ onStart }: { onStart: (day: string) => void }) {
             type="date"
             aria-label="First day"
             className="field-input khatm-date"
-            value={picked}
+            value={other}
             min={min}
             max={max}
             onChange={(e) => setPicked(e.target.value || today())}
@@ -86,16 +124,21 @@ function KhatmStart({ onStart }: { onStart: (day: string) => void }) {
         )}
       </fieldset>
       <p className="soft khatm-start-note" role="status">
-        {`Juz 1 on ${shortDate(day)}, juz 30 on ${shortDate(addDays(day, KHATM_DAYS - 1))}.`}
+        {`${Word} 1 on ${shortDate(day)}, ${word} ${length} on ${shortDate(addDays(day, length - 1))}.`}
       </p>
-      <button type="button" className="btn" onClick={() => onStart(day)}>
+      <button
+        type="button"
+        className="btn"
+        onClick={() => onStart(day, length)}
+      >
         Start a Khatm plan
       </button>
     </div>
   );
 }
 
-/** The Khatm plan: start one, see all 30 juz, mark any done or not, end it. */
+/** The Khatm plan: start one, see all its juz or manzil, mark any done or
+ *  not, end it. */
 export default function Khatm() {
   const [plan, setPlan] = useState<KhatmPlan | null>(getKhatm);
   // A plan started or marked on another device arrives with a sync.
@@ -112,6 +155,8 @@ export default function Khatm() {
   const [confirmEnd, setConfirmEnd] = useState(false);
   // How each juz begins, for the picked one (a help, never a blocker).
   const [openings, setOpenings] = useState<Map<number, string>>(new Map());
+  // Surah names, for the surahs a picked manzil covers.
+  const [names, setNames] = useState<Map<number, string>>(new Map());
 
   useEffect(() => {
     let active = true;
@@ -121,6 +166,13 @@ export default function Khatm() {
           setOpenings(
             new Map(d.juz.flatMap((j) => (j.opening ? [[j.n, j.opening]] : [])))
           );
+        }
+      })
+      .catch(() => {});
+    loadSurahs()
+      .then((list) => {
+        if (active) {
+          setNames(new Map(list.map((s) => [s.number, s.name])));
         }
       })
       .catch(() => {});
@@ -140,11 +192,14 @@ export default function Khatm() {
         <header>
           <h1>Khatm plan</h1>
           <p className="soft khatm-intro">
-            Read the whole Qur’an in 30 days, a juz a day. Tap Done when you’ve
-            read it, here or from your own mushaf.
+            Read the whole Qur’an in 30 days, a juz a day, or in 7 days, a
+            manzil a day. Tap Done when you’ve read it, here or from your own
+            mushaf.
           </p>
         </header>
-        <KhatmStart onStart={(day) => setPlan(startKhatm(day))} />
+        <KhatmStart
+          onStart={(day, length) => setPlan(startKhatm(day, length))}
+        />
       </div>
     );
   }
@@ -154,6 +209,11 @@ export default function Khatm() {
   const notStarted = planDay(plan, day) === 0;
   const finished = isFinished(plan);
   const todayCell = finished ? null : current;
+  const length = planLength(plan);
+  const word = partWord(plan);
+  const manzil = isManzilPlan(plan);
+  const surahName = (n: number) => names.get(n) ?? `Surah ${n}`;
+  const range = picked === null ? null : manzilSurahs(picked);
 
   function toggle(n: number) {
     setPlan(markJuz(n, !isDone(plan as KhatmPlan, n)));
@@ -170,15 +230,18 @@ export default function Khatm() {
             : notStarted
               ? formatStartNote(plan.startDay)
               : current === null
-                ? `${doneCount(plan)} of 30 juz read.`
-                : `Day ${planDay(plan, day)} of 30. ${doneCount(plan)} juz read.`}
+                ? `${doneCount(plan)} of ${length} ${word} read.`
+                : `Day ${planDay(plan, day)} of ${length}. ${doneCount(plan)} ${word} read.`}
         </p>
       </header>
 
-      <ol className="khatm-grid" aria-label="The 30 juz">
-        {Array.from({ length: KHATM_DAYS }, (_, i) => i + 1).map((n) => {
+      <ol
+        className={`khatm-grid${manzil ? " is-week" : ""}`}
+        aria-label={`The ${length} ${word}`}
+      >
+        {Array.from({ length }, (_, i) => i + 1).map((n) => {
           const done = isDone(plan, n);
-          const label = `Juz ${n}${done ? ", done" : ""}${n === todayCell ? ", today" : ""}`;
+          const label = `${partName(plan, n)}${done ? ", done" : ""}${n === todayCell ? ", today" : ""}`;
           return (
             <li key={n}>
               <button
@@ -199,10 +262,15 @@ export default function Khatm() {
         <div
           className="card khatm-picked"
           role="group"
-          aria-label={`Juz ${picked}`}
+          aria-label={partName(plan, picked)}
         >
-          <p className="khatm-line">{`Juz ${picked}`}</p>
-          {openings.get(picked) && (
+          <p className="khatm-line">{partName(plan, picked)}</p>
+          {manzil && range && (
+            <p className="soft khatm-range">
+              {`${surahName(range.first)} to ${surahName(range.last)}`}
+            </p>
+          )}
+          {!manzil && openings.get(picked) && (
             <p className="khatm-opening">
               <span className="soft">Begins </span>
               <span className="arabic khatm-opening-ar" lang="ar" dir="rtl">
@@ -211,8 +279,13 @@ export default function Khatm() {
             </p>
           )}
           <div className="khatm-actions">
-            <Link to={`/read/juz/${picked}`} className="btn">
-              {`Read juz ${picked}`}
+            <Link
+              to={
+                manzil && range ? `/read/${range.first}` : `/read/juz/${picked}`
+              }
+              className="btn"
+            >
+              {`Read ${word} ${picked}`}
             </Link>
             <button
               type="button"

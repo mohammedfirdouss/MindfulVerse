@@ -1,11 +1,19 @@
-// The Khatm plan: finish the Qur'an in 30 days, a juz a day, following the
-// calendar. Day 1 is the chosen start day and day N is juz N. A juz is done
-// only when the reader taps Done; missed juz simply wait. Saved on the device
-// and synced with an account as part of progress.
+// The Khatm plan: finish the Qur'an in 30 days (a juz a day) or 7 days (a
+// manzil a day), following the calendar. Day 1 is the chosen start day and
+// day N is part N. A part is done only when the reader taps Done; missed parts
+// simply wait. Saved on the device and synced with an account as part of
+// progress.
 import { localDay } from "./installId";
 import { markProgressDirty } from "./syncFlags";
 
 export const KHATM_DAYS = 30;
+export const MANZIL_DAYS = 7;
+export type KhatmLength = typeof KHATM_DAYS | typeof MANZIL_DAYS;
+
+/** The surah each manzil begins with. A manzil is whole surahs, so manzil N
+ *  runs to the surah before the next one (QUL quran-metadata-manzil). */
+export const MANZIL_FIRST_SURAH = [1, 5, 10, 17, 26, 37, 50] as const;
+const LAST_SURAH = 114;
 export const KHATM_KEY = "mindfulverse.khatm.v1";
 const DAY_MS = 86_400_000;
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/u;
@@ -18,6 +26,8 @@ export interface JuzMark {
 
 export interface KhatmPlan {
   id: string;
+  /** 7 for a manzil a day. Missing on 30-day plans, including older ones. */
+  days?: typeof MANZIL_DAYS;
   /** Day 1, as the device's local "YYYY-MM-DD". */
   startDay: string;
   createdAt: number;
@@ -41,7 +51,43 @@ export function validDay(day: unknown): day is string {
   );
 }
 
-const inRange = (n: number) => Number.isInteger(n) && n >= 1 && n <= KHATM_DAYS;
+const inRange = (n: number, max: number = KHATM_DAYS) =>
+  Number.isInteger(n) && n >= 1 && n <= max;
+
+// Older app versions drop fields they don't know, so a 7-day plan's id says
+// so too, and the plan stays 7 days after one of them syncs it.
+const MANZIL_ID = "7d-";
+
+/** How many days, and parts, the plan has. */
+export const planLength = (plan: KhatmPlan): KhatmLength =>
+  plan.days === MANZIL_DAYS || plan.id.startsWith(MANZIL_ID)
+    ? MANZIL_DAYS
+    : KHATM_DAYS;
+
+export const isManzilPlan = (plan: KhatmPlan): boolean =>
+  planLength(plan) === MANZIL_DAYS;
+
+/** "juz" or "manzil", for lines like "Today: juz 4". */
+export const partWord = (plan: KhatmPlan): string =>
+  isManzilPlan(plan) ? "manzil" : "juz";
+
+/** "Juz 4" or "Manzil 4". */
+export function partName(plan: KhatmPlan, n: number): string {
+  const word = partWord(plan);
+  return `${word[0]?.toUpperCase()}${word.slice(1)} ${n}`;
+}
+
+/** The first and last surah of manzil `n`, or null outside 1 to 7. */
+export function manzilSurahs(
+  n: number
+): { first: number; last: number } | null {
+  if (!inRange(n, MANZIL_DAYS)) {
+    return null;
+  }
+  const first = MANZIL_FIRST_SURAH[n - 1] as number;
+  const next = MANZIL_FIRST_SURAH[n];
+  return { first, last: next === undefined ? LAST_SURAH : next - 1 };
+}
 
 export function today(): string {
   return localDay(new Date());
@@ -49,12 +95,22 @@ export function today(): string {
 
 export function startPlan(
   startDay: string,
-  now: number = Date.now()
+  now: number = Date.now(),
+  length: KhatmLength = KHATM_DAYS
 ): KhatmPlan {
-  return { createdAt: now, id: String(now), juz: {}, startDay };
+  return length === MANZIL_DAYS
+    ? {
+        createdAt: now,
+        days: MANZIL_DAYS,
+        id: `${MANZIL_ID}${now}`,
+        juz: {},
+        startDay,
+      }
+    : { createdAt: now, id: String(now), juz: {}, startDay };
 }
 
-/** The plan's day for `day`: 1 on the start day, 0 before it, past 30 after. */
+/** The plan's day for `day`: 1 on the start day, 0 before it, past the last
+ *  day after. */
 export function planDay(plan: KhatmPlan, day: string): number {
   const diff = dayNumber(day) - dayNumber(plan.startDay);
   return diff < 0 ? 0 : diff + 1;
@@ -65,7 +121,7 @@ export const isDone = (plan: KhatmPlan, n: number): boolean =>
 
 export function doneCount(plan: KhatmPlan): number {
   let count = 0;
-  for (let n = 1; n <= KHATM_DAYS; n += 1) {
+  for (let n = 1; n <= planLength(plan); n += 1) {
     if (isDone(plan, n)) {
       count += 1;
     }
@@ -74,18 +130,18 @@ export function doneCount(plan: KhatmPlan): number {
 }
 
 export const isFinished = (plan: KhatmPlan): boolean =>
-  doneCount(plan) === KHATM_DAYS;
+  doneCount(plan) === planLength(plan);
 
-/** Today's juz, or null before the start and after day 30. */
+/** Today's part, or null before the start and after the last day. */
 export function todayJuz(plan: KhatmPlan, day: string): number | null {
   const d = planDay(plan, day);
-  return d >= 1 && d <= KHATM_DAYS ? d : null;
+  return d >= 1 && d <= planLength(plan) ? d : null;
 }
 
-/** Juz from earlier days not yet done, the most recent first. Today's juz is
- *  not among them. After day 30, every undone juz waits. */
+/** Parts from earlier days not yet done, the most recent first. Today's part
+ *  is not among them. After the last day, every undone part waits. */
 export function waitingJuz(plan: KhatmPlan, day: string): number[] {
-  const upTo = Math.min(planDay(plan, day) - 1, KHATM_DAYS);
+  const upTo = Math.min(planDay(plan, day) - 1, planLength(plan));
   const out: number[] = [];
   for (let n = upTo; n >= 1; n -= 1) {
     if (!isDone(plan, n)) {
@@ -101,7 +157,7 @@ export function setDone(
   done: boolean,
   now: number = Date.now()
 ): KhatmPlan {
-  if (!inRange(n)) {
+  if (!inRange(n, planLength(plan))) {
     return plan;
   }
   return { ...plan, juz: { ...plan.juz, [String(n)]: { at: now, done } } };
@@ -118,7 +174,10 @@ export function mergeKhatm(
     return a ?? b;
   }
   if (a.id !== b.id) {
-    return a.createdAt >= b.createdAt ? a : b;
+    if (a.createdAt !== b.createdAt) {
+      return a.createdAt > b.createdAt ? a : b;
+    }
+    return a.id > b.id ? a : b;
   }
   const juz: Record<string, JuzMark> = { ...a.juz };
   for (const [key, mark] of Object.entries(b.juz)) {
@@ -132,6 +191,7 @@ export function mergeKhatm(
   );
   return {
     ...a,
+    ...(b.days === MANZIL_DAYS ? { days: MANZIL_DAYS } : {}),
     juz,
     ...(ends.length > 0 ? { endedAt: Math.max(...ends) } : {}),
   };
@@ -152,11 +212,15 @@ export function parseKhatm(raw: unknown): KhatmPlan | null {
   ) {
     return null;
   }
+  const max =
+    o.days === MANZIL_DAYS || o.id.startsWith(MANZIL_ID)
+      ? MANZIL_DAYS
+      : KHATM_DAYS;
   const juz: Record<string, JuzMark> = {};
   for (const [key, mark] of Object.entries(o.juz as Record<string, unknown>)) {
     const m = mark as Partial<JuzMark> | null;
     if (
-      inRange(Number(key)) &&
+      inRange(Number(key), max) &&
       m &&
       typeof m.done === "boolean" &&
       typeof m.at === "number"
@@ -169,6 +233,7 @@ export function parseKhatm(raw: unknown): KhatmPlan | null {
     id: o.id,
     juz,
     startDay: o.startDay,
+    ...(max === MANZIL_DAYS ? { days: MANZIL_DAYS } : {}),
     ...(typeof o.endedAt === "number" ? { endedAt: o.endedAt } : {}),
   };
 }
@@ -237,8 +302,13 @@ function save(plan: KhatmPlan): KhatmPlan {
   return plan;
 }
 
-export function startKhatm(startDay: string = today()): KhatmPlan {
-  return save(startPlan(validDay(startDay) ? startDay : today()));
+export function startKhatm(
+  startDay: string = today(),
+  length: KhatmLength = KHATM_DAYS
+): KhatmPlan {
+  return save(
+    startPlan(validDay(startDay) ? startDay : today(), Date.now(), length)
+  );
 }
 
 export function markJuz(n: number, done: boolean): KhatmPlan | null {

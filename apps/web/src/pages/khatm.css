@@ -202,3 +202,21 @@
     font-size: 0.62rem;
   }
 }
+/* Seven manzil: four and three on a phone, one row on a wide screen. */
+.khatm-grid.is-week {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  max-width: 320px;
+}
+.cloth.khatm-preview.is-week {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  max-width: 280px;
+}
+.khatm-range {
+  margin: 0;
+}
+@media (min-width: 720px) {
+  .khatm-grid.is-week {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    max-width: 520px;
+  }
+}
