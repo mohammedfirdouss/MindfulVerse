@@ -83,3 +83,36 @@ SELECT
 FROM returns
 GROUP BY circle_code
 ORDER BY installs DESC, circle_code NULLS LAST;
+
+-- Testers: installs that sent at least one row while signed in. Most testers
+-- started before rows said so, so this counts weeks, not first days: of the
+-- testers active in a week, how many were active again the week after. Only
+-- weeks from the first full week with signed-in rows are shown; earlier weeks
+-- would leave out testers who stopped before then, and look too good.
+WITH testers AS (
+  SELECT install_id
+  FROM public.active_days
+  GROUP BY install_id
+  HAVING BOOL_OR(signed_in)
+),
+weeks AS (
+  SELECT DISTINCT a.install_id, date_trunc('week', a.day)::date AS week
+  FROM public.active_days a
+  JOIN testers t ON t.install_id = a.install_id
+)
+SELECT
+  w.week,
+  COUNT(*) AS active_testers,
+  COUNT(n.install_id) AS back_next_week,
+  ROUND(100.0 * COUNT(n.install_id) / COUNT(*), 1) AS back_pct,
+  w.week + 14 <= CURRENT_DATE AS next_week_over
+FROM weeks w
+LEFT JOIN weeks n
+  ON n.install_id = w.install_id AND n.week = w.week + 7
+WHERE w.week >= (
+  SELECT date_trunc('week', MIN(day))::date + 7
+  FROM public.active_days
+  WHERE signed_in IS NOT NULL
+)
+GROUP BY w.week
+ORDER BY w.week DESC;

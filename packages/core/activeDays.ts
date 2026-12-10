@@ -1,6 +1,6 @@
 // Anonymous "active today" signal: a random install id, the local day, the
 // platform and the joined circle's code (if any), sent once per local day to
-// the `active_days` table.
+// the `active_days` table. The server adds whether it came signed in.
 // Nothing else leaves the device. Never throws and never blocks startup.
 import { getJoinedCircle } from "./circles";
 import { isDuplicateKeyError } from "./dbErrors";
