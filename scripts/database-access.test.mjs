@@ -313,6 +313,40 @@ describe("database access", () => {
       }
     );
 
+    it("active_days notes whether it was sent signed in", async () => {
+      const signedIn = async (as, sent = "") => {
+        let value;
+        await db.transaction(async (tx) => {
+          await tx.query(
+            "SELECT set_config('request.jwt.claim.sub', $1, true)",
+            [as ?? ""]
+          );
+          await tx.exec(`SET LOCAL ROLE ${as ? "authenticated" : "anonymous"}`);
+          const insert = sent
+            ? `(install_id, day, platform, signed_in) VALUES ('${INSTALL}', current_date, 'web', ${sent})`
+            : ADD_ONLY.active_days();
+          await tx.query(`INSERT INTO active_days ${insert}`);
+          await tx.exec("RESET ROLE");
+          const { rows } = await tx.query(
+            "SELECT signed_in FROM active_days WHERE install_id = $1",
+            [INSTALL]
+          );
+          value = rows[0]?.signed_in;
+          await tx.rollback();
+        });
+        return { signedIn: value };
+      };
+      await expect(signedIn(AMINA)).resolves.toStrictEqual({ signedIn: true });
+      await expect(signedIn(null)).resolves.toStrictEqual({ signedIn: false });
+      // A client can't choose the value.
+      await expect(signedIn(null, "true")).resolves.toStrictEqual({
+        signedIn: false,
+      });
+      await expect(signedIn(AMINA, "null")).resolves.toStrictEqual({
+        signedIn: true,
+      });
+    });
+
     it.each(["active_days", "circle_reflections"])(
       "%s refuses a day that isn't now",
       async (table) => {

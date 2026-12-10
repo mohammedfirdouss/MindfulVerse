@@ -36,9 +36,10 @@ export default function Privacy() {
       <ul>
         <li>
           <strong>A daily “opened today” signal.</strong> A random number made
-          on your device, the date and whether it is the web app or the Android
-          app. It is how we count how many people come back. It holds no name,
-          email or writing.
+          on your device, the date, whether it is the web app or the Android
+          app, and whether you were signed in. It is how we count how many
+          people come back. It holds no name, email or writing, and it is not
+          linked to your account.
         </li>
         <li>
           <strong>Circle counts.</strong> If you join a circle, the same random
