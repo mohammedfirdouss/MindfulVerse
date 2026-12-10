@@ -1,6 +1,7 @@
 // Home's Khatm plan card (web: apps/web/src/components/KhatmCard.tsx): today's
-// juz with Read and Done, then any juz still waiting. Nothing without a plan.
-import { formatStartNote, markJuz } from "@mindfulverse/core/khatm";
+// juz or manzil with Read and Done, then any still waiting. Nothing without a
+// plan.
+import { formatStartNote, markJuz, partWord } from "@mindfulverse/core/khatm";
 import { View } from "react-native";
 
 import { tapSuccess } from "../../platform/haptics";
@@ -8,15 +9,18 @@ import { fonts, space, useTheme } from "../../theme";
 import { Button, Card, LinkPressable, Text } from "../../ui";
 import { ChevronIcon } from "../../ui/icons";
 import { cardState, dayLine } from "../Khatm/khatmModel";
-import { useJuzHref, useKhatm } from "../Khatm/useKhatm";
+import { usePartHref, useKhatm } from "../Khatm/useKhatm";
 
-function JuzActions({
+function PartActions({
   n,
+  word,
   href,
   onDone,
 }: {
   n: number;
-  href: ReturnType<ReturnType<typeof useJuzHref>>;
+  /** "juz" or "manzil". */
+  word: string;
+  href: ReturnType<ReturnType<typeof usePartHref>>;
   onDone: () => void;
 }) {
   const { colors } = useTheme();
@@ -25,7 +29,7 @@ function JuzActions({
       <LinkPressable
         href={href}
         accessibilityRole="button"
-        accessibilityLabel={`Read juz ${n}`}
+        accessibilityLabel={`Read ${word} ${n}`}
         style={({ pressed }) => ({
           justifyContent: "center",
           minHeight: 44,
@@ -34,13 +38,13 @@ function JuzActions({
         })}
       >
         <Text style={{ color: colors.indigo, fontFamily: fonts.readSemiBold }}>
-          {`Read juz ${n}`}
+          {`Read ${word} ${n}`}
         </Text>
       </LinkPressable>
       <Button
         kind="secondary"
         title="Done"
-        accessibilityLabel={`Mark juz ${n} as done`}
+        accessibilityLabel={`Mark ${word} ${n} as done`}
         onPress={onDone}
       />
     </View>
@@ -50,12 +54,13 @@ function JuzActions({
 export function KhatmCard() {
   const { colors } = useTheme();
   const { plan, day, refresh } = useKhatm();
-  const juzHref = useJuzHref();
+  const partHref = usePartHref(plan);
   const state = cardState(plan, day);
 
-  if (state.kind === "none") {
+  if (!plan || state.kind === "none") {
     return null;
   }
+  const word = partWord(plan);
 
   function done(n: number) {
     markJuz(n, true);
@@ -102,11 +107,12 @@ export function KhatmCard() {
 
       {state.kind === "active" ? (
         <>
-          <Text variant="soft">{dayLine(state.day, state.today)}</Text>
+          <Text variant="soft">{dayLine(plan, state.day, state.today)}</Text>
           {state.today === null ? null : (
-            <JuzActions
+            <PartActions
               n={state.today}
-              href={juzHref(state.today)}
+              word={word}
+              href={partHref(state.today)}
               onDone={() => done(state.today as number)}
             />
           )}
@@ -114,10 +120,11 @@ export function KhatmCard() {
             <View style={{ gap: 2, marginTop: space.xs }}>
               <Text variant="muted">Also waiting</Text>
               {state.waiting.slice(0, 3).map((n) => (
-                <JuzActions
+                <PartActions
                   key={n}
                   n={n}
-                  href={juzHref(n)}
+                  word={word}
+                  href={partHref(n)}
                   onDone={() => done(n)}
                 />
               ))}

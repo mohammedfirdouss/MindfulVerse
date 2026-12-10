@@ -1,14 +1,17 @@
 // Pure helpers for the Khatm screens: stepping the start day, where a juz
-// begins, and the card's lines. The plan's rules live in core (khatm.ts).
+// or manzil begins, and the card's lines. The plan's rules live in core (khatm.ts).
 import {
   isDone,
   isFinished,
   KHATM_DAYS,
+  manzilSurahs,
+  partWord,
   planDay,
+  planLength,
   todayJuz,
   waitingJuz,
 } from "@mindfulverse/core/khatm";
-import type { KhatmPlan } from "@mindfulverse/core/khatm";
+import type { KhatmLength, KhatmPlan } from "@mindfulverse/core/khatm";
 import type { Division } from "@mindfulverse/core/types";
 
 const DAY_MS = 86_400_000;
@@ -22,13 +25,22 @@ export function addDays(day: string, delta: number): string {
   return `${t.getUTCFullYear()}-${mm}-${dd}`;
 }
 
-/** A start day can be up to 29 days back (to catch up on what you read
- *  elsewhere) and up to a year ahead. */
+/** A start day can be up to a plan's length less one day back (to catch up on
+ *  what you read elsewhere) and up to a year ahead. */
 export const MAX_DAYS_AHEAD = 365;
 
-export function clampStart(day: string, today: string): string {
-  // Up to 29 days back, so someone who began on paper can catch up here.
-  const earliest = addDays(today, -(KHATM_DAYS - 1));
+/** The earliest start day: the plan's last day is today. */
+export const earliestStart = (
+  today: string,
+  length: KhatmLength = KHATM_DAYS
+): string => addDays(today, -(length - 1));
+
+export function clampStart(
+  day: string,
+  today: string,
+  length: KhatmLength = KHATM_DAYS
+): string {
+  const earliest = earliestStart(today, length);
   if (day < earliest) {
     return earliest;
   }
@@ -49,6 +61,20 @@ export function juzStart(
   return Number.isInteger(surah) && Number.isInteger(ayah)
     ? { ayah, surah }
     : null;
+}
+
+/** "Al-Fatihah to An-Nisa", the surahs manzil `n` covers ("Surah 1 to
+ *  Surah 4" until names load), or null outside 1 to 7. */
+export function manzilRange(
+  n: number,
+  names: Map<number, string>
+): string | null {
+  const range = manzilSurahs(n);
+  if (!range) {
+    return null;
+  }
+  const name = (s: number) => names.get(s) ?? `Surah ${s}`;
+  return `${name(range.first)} to ${name(range.last)}`;
 }
 
 export type CardState =
@@ -78,12 +104,19 @@ export function cardState(plan: KhatmPlan | null, day: string): CardState {
   };
 }
 
-/** "Day 14 of 30. Today: juz 14", or the day line alone after day 30. */
-export function dayLine(day: number, today: number | null): string {
-  if (day > KHATM_DAYS) {
-    return "Your 30 days are over. Read the rest at your own pace.";
+/** "Day 14 of 30. Today: juz 14" (or manzil), or the day line alone after
+ *  the last day. */
+export function dayLine(
+  plan: KhatmPlan,
+  day: number,
+  today: number | null
+): string {
+  const length = planLength(plan);
+  const word = partWord(plan);
+  if (day > length) {
+    return `Your ${length} days are over. Read the rest at your own pace.`;
   }
   return today === null
-    ? `Day ${day} of ${KHATM_DAYS}. Today’s juz is done.`
-    : `Day ${day} of ${KHATM_DAYS}. Today: juz ${today}`;
+    ? `Day ${day} of ${length}. Today’s ${word} is done.`
+    : `Day ${day} of ${length}. Today: ${word} ${today}`;
 }

@@ -189,7 +189,7 @@ export default function Read() {
       <LinkPressable
         href="/khatm"
         accessibilityRole="button"
-        accessibilityHint="Finish the Qur'an in 30 days, a juz a day"
+        accessibilityHint="Finish the Qur’an in 30 days, a juz a day, or in 7 days, a manzil a day"
         style={({ pressed }) => ({
           alignItems: "center",
           flexDirection: "row",

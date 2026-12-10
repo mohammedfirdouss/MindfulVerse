@@ -4,7 +4,7 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
-import { KHATM_DAYS, mergeKhatm, parseKhatm } from "../khatm";
+import { KHATM_DAYS, MANZIL_DAYS, mergeKhatm, parseKhatm } from "../khatm";
 import type { KhatmPlan } from "../khatm";
 import type { JournalEntry, JournalTombstone, LocalProgress } from "../types";
 import {
@@ -33,15 +33,20 @@ const khatm: fc.Arbitrary<KhatmPlan> = fc
     {
       createdAt: fc.integer({ max: 2, min: 1 }),
       endedAt: small,
+      week: fc.boolean(),
       juz: marks,
     },
-    { ...plain, requiredKeys: ["createdAt", "juz"] }
+    { ...plain, requiredKeys: ["createdAt", "juz", "week"] }
   )
-  .map((p) => ({
-    ...p,
-    id: String(p.createdAt),
-    startDay: `2027-02-0${p.createdAt}`,
-  }));
+  .map(
+    ({ week, ...p }) =>
+      parseKhatm({
+        ...p,
+        ...(week ? { days: MANZIL_DAYS } : {}),
+        id: `${week ? "7d-" : ""}${p.createdAt}`,
+        startDay: `2027-02-0${p.createdAt}`,
+      }) as KhatmPlan
+  );
 
 const progress: fc.Arbitrary<LocalProgress> = fc.record(
   {

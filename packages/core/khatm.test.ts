@@ -15,7 +15,11 @@ import {
   isDone,
   isFinished,
   KHATM_DAYS,
+  manzilSurahs,
+  MANZIL_DAYS,
   markJuz,
+  partName,
+  planLength,
   mergeKhatm,
   parseKhatm,
   planDay,
@@ -85,6 +89,81 @@ describe("done and finished", () => {
     const plan = startPlan("2027-02-08", 1);
     expect(setDone(plan, 31, true, 2)).toStrictEqual(plan);
     expect(setDone(plan, 0, true, 2)).toStrictEqual(plan);
+  });
+});
+
+describe("the 7-day plan", () => {
+  const plan = startPlan("2027-02-08", 1, MANZIL_DAYS);
+
+  it("has 7 days, a manzil a day", () => {
+    expect(planLength(plan)).toBe(7);
+    expect(partName(plan, 3)).toBe("Manzil 3");
+    expect(partName(startPlan("2027-02-08", 1), 3)).toBe("Juz 3");
+    expect(todayJuz(plan, "2027-02-14")).toBe(7);
+    expect(todayJuz(plan, "2027-02-15")).toBeNull();
+  });
+
+  it("finishes after 7 and ignores parts past 7", () => {
+    const p = doneThrough(plan, 7);
+    expect(doneCount(p)).toBe(7);
+    expect(isFinished(p)).toBeTruthy();
+    expect(setDone(plan, 8, true, 2)).toStrictEqual(plan);
+  });
+
+  it("keeps every undone manzil waiting after day 7", () => {
+    const p = doneThrough(plan, 4);
+    expect(waitingJuz(p, "2027-02-20")).toStrictEqual([7, 6, 5]);
+  });
+
+  it("covers every surah once, in order", () => {
+    const surahs: number[] = [];
+    for (let n = 1; n <= MANZIL_DAYS; n += 1) {
+      const m = manzilSurahs(n);
+      for (let s = m?.first ?? 0; s <= (m?.last ?? -1); s += 1) {
+        surahs.push(s);
+      }
+    }
+    expect(surahs).toStrictEqual(Array.from({ length: 114 }, (_, i) => i + 1));
+    expect(manzilSurahs(1)).toStrictEqual({ first: 1, last: 4 });
+    expect(manzilSurahs(7)).toStrictEqual({ first: 50, last: 114 });
+    expect(manzilSurahs(8)).toBeNull();
+  });
+
+  it("stays 7 days when an older app drops the days field", () => {
+    const { days: _dropped, ...old } = setDone(plan, 2, true, 3);
+    const back = parseKhatm(old);
+    expect(back && planLength(back)).toBe(7);
+    expect(back?.days).toBe(7);
+    expect(back && isDone(back, 2)).toBeTruthy();
+  });
+
+  it("drops marks past 7 when reading a 7-day plan", () => {
+    const back = parseKhatm({
+      ...plan,
+      juz: { "3": { at: 2, done: true }, "9": { at: 2, done: true } },
+    });
+    expect(back?.juz).toStrictEqual({ "3": { at: 2, done: true } });
+  });
+
+  it("reads a 30-day plan saved before 7-day plans existed", () => {
+    const back = parseKhatm({
+      createdAt: 1,
+      id: "1",
+      juz: { "30": { at: 2, done: true } },
+      startDay: "2027-02-08",
+    });
+    expect(back && planLength(back)).toBe(30);
+    expect(back?.days).toBeUndefined();
+    expect(back && isDone(back, 30)).toBeTruthy();
+  });
+
+  it("keeps 7 days through a merge", () => {
+    const merged = mergeKhatm(
+      setDone(plan, 1, true, 5),
+      setDone(plan, 2, true, 6)
+    );
+    expect(merged && planLength(merged)).toBe(7);
+    expect(merged && doneCount(merged)).toBe(2);
   });
 });
 
@@ -178,6 +257,8 @@ describe("saved on the device", () => {
     expect(getKhatm() && isDone(getKhatm() as KhatmPlan, 1)).toBeTruthy();
     endKhatm();
     expect(getKhatm()).toBeNull();
+    startKhatm("2027-02-08", MANZIL_DAYS);
+    expect(planLength(getKhatm() as KhatmPlan)).toBe(7);
     localStorage.setItem("mindfulverse.khatm.v1", "{bad json");
     expect(getKhatm()).toBeNull();
   });

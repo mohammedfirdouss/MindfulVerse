@@ -2,8 +2,13 @@ import {
   formatStartNote,
   getKhatm,
   isFinished,
+  isManzilPlan,
+  manzilSurahs,
   markJuz,
+  partName,
+  partWord,
   planDay,
+  planLength,
   today,
   todayJuz,
   waitingJuz,
@@ -15,7 +20,7 @@ import { Link } from "react-router-dom";
 
 import "../pages/khatm.css";
 
-/** The Khatm plan on Home: today's juz, anything still waiting, and Done.
+/** The Khatm plan on Home: today's juz or manzil, anything still waiting, and Done.
  *  Shows nothing until a plan is started. */
 export default function KhatmCard() {
   const [plan, setPlan] = useState<KhatmPlan | null>(getKhatm);
@@ -33,6 +38,8 @@ export default function KhatmCard() {
     return null;
   }
   const day = today();
+  const length = planLength(plan);
+  const word = partWord(plan);
 
   function done(n: number) {
     setPlan(markJuz(n, true));
@@ -54,14 +61,14 @@ export default function KhatmCard() {
       <>
         {n === null ? (
           <p className="khatm-line">
-            Your 30 days are over. Read the rest at your own pace.
+            {`Your ${length} days are over. Read the rest at your own pace.`}
           </p>
         ) : plan.juz[String(n)]?.done === true ? (
-          <p className="khatm-line">{`Day ${planDay(plan, day)} of 30. Today’s juz is done.`}</p>
+          <p className="khatm-line">{`Day ${planDay(plan, day)} of ${length}. Today’s ${word} is done.`}</p>
         ) : (
           <>
-            <p className="khatm-line">{`Day ${planDay(plan, day)} of 30. Today: juz ${n}`}</p>
-            <JuzActions n={n} done={false} onDone={done} />
+            <p className="khatm-line">{`Day ${planDay(plan, day)} of ${length}. Today: ${word} ${n}`}</p>
+            <JuzActions plan={plan} n={n} done={false} onDone={done} />
           </>
         )}
         {waiting.length > 0 && (
@@ -70,8 +77,14 @@ export default function KhatmCard() {
             <ul>
               {waiting.slice(0, 3).map((w) => (
                 <li key={w}>
-                  <span>{`Juz ${w}`}</span>
-                  <JuzActions n={w} done={false} onDone={done} compact />
+                  <span>{partName(plan, w)}</span>
+                  <JuzActions
+                    plan={plan}
+                    n={w}
+                    done={false}
+                    onDone={done}
+                    compact
+                  />
                 </li>
               ))}
             </ul>
@@ -91,7 +104,7 @@ export default function KhatmCard() {
           Khatm plan
         </h2>
         <Link to="/khatm" className="khatm-open">
-          See all 30
+          {`See all ${length}`}
         </Link>
       </div>
       {body}
@@ -99,12 +112,22 @@ export default function KhatmCard() {
   );
 }
 
+/** Where to read part `n`: a juz, or a manzil's first surah. */
+function readPath(plan: KhatmPlan, n: number): string {
+  const range = manzilSurahs(n);
+  return isManzilPlan(plan) && range
+    ? `/read/${range.first}`
+    : `/read/juz/${n}`;
+}
+
 function JuzActions({
+  plan,
   n,
   done,
   onDone,
   compact = false,
 }: {
+  plan: KhatmPlan;
   n: number;
   done: boolean;
   onDone: (n: number) => void;
@@ -112,8 +135,8 @@ function JuzActions({
 }) {
   return (
     <div className={`khatm-actions${compact ? " is-compact" : ""}`}>
-      <Link to={`/read/juz/${n}`} className={compact ? "khatm-read" : "btn"}>
-        {compact ? "Read" : `Read juz ${n}`}
+      <Link to={readPath(plan, n)} className={compact ? "khatm-read" : "btn"}>
+        {compact ? "Read" : `Read ${partWord(plan)} ${n}`}
       </Link>
       {done ? (
         <span className="soft khatm-done-note">Done ✓</span>
@@ -121,7 +144,7 @@ function JuzActions({
         <button
           type="button"
           className={compact ? "khatm-read" : "btn secondary"}
-          aria-label={`Mark juz ${n} as done`}
+          aria-label={`Mark ${partWord(plan)} ${n} as done`}
           onClick={() => onDone(n)}
         >
           Done
