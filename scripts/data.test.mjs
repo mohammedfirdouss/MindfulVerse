@@ -159,6 +159,31 @@ describe("every verse reference exists", () => {
     }
   });
 
+  it("in similar wording, and every shared word is in its verse", () => {
+    const similar = read("similar.json");
+    const words = new Map(
+      ayahs.map((a) => [
+        a.verseKey,
+        a.arabic.split(/\s+/u).filter((w) => w !== "۞").length,
+      ])
+    );
+    const bad = [];
+    for (const [key, matches] of Object.entries(similar)) {
+      expect(matches.length).toBeGreaterThan(0);
+      for (const [other, ranges] of matches) {
+        const count = words.get(other) ?? 0;
+        const fits = ranges.every(
+          ([from, to]) => from >= 1 && from <= to && to <= count
+        );
+        if (!words.has(key) || other === key || !fits) {
+          bad.push(`${key} ${other}`);
+        }
+      }
+    }
+    expect(Object.keys(similar).length).toBeGreaterThan(1000);
+    expect(bad).toStrictEqual([]);
+  });
+
   it("in divisions, and each juz opens with its own first words", () => {
     const { hizb, juz, rub, sajda } = read("divisions.json");
     const ranges = [...juz, ...hizb].flatMap((d) => [d.first, d.last]);

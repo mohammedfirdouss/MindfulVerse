@@ -17,6 +17,7 @@ import {
 } from "./commentary";
 import type { TafsirIndex } from "./commentary";
 import { RelatedVerses, SectionHeading } from "./RelatedVerses";
+import { SimilarWording } from "./SimilarWording";
 import type { Tafsir } from "./useTafsir";
 import { VerseBrief } from "./VerseBrief";
 import { VerseWords } from "./VerseWords";
@@ -65,6 +66,7 @@ export function CommentaryBody({
       <VerseWords ayah={ayah} />
       <VerseBrief ayah={ayah} />
       <RelatedVerses ayah={ayah} onOpenVerse={openVerse} />
+      <SimilarWording ayah={ayah} onOpenVerse={openVerse} />
       <SectionHeading>{commentaryTitle(ayah, source)}</SectionHeading>
       <Pressable
         accessibilityRole="button"

@@ -36,6 +36,7 @@
     "./readingPrefs": "./readingPrefs.ts",
     "./reflectionPrompts": "./reflectionPrompts.ts",
     "./relatedVerses": "./relatedVerses.ts",
+    "./similar": "./similar.ts",
     "./rhythm": "./rhythm.ts",
     "./shareText": "./shareText.ts",
     "./surahNames": "./surahNames.ts",

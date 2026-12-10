@@ -643,6 +643,24 @@ p.eyebrow + h1 {
   margin-top: 6px;
 }
 
+/* Similar wording: the shared words get a quiet indigo wash, not a highlighter. */
+.similar .arabic {
+  margin: 0 0 6px;
+  font-size: calc(1.5rem * var(--read-scale, 1));
+  line-height: 2.1;
+}
+.similar mark {
+  background: var(--indigo-wash);
+  color: inherit;
+  border-radius: 3px;
+  padding: 0 2px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.similar > .commentary-open {
+  margin-top: 0;
+}
+
 /* --- Form fields --- */
 .field {
   display: block;

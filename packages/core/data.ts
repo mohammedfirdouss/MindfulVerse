@@ -5,6 +5,7 @@
 // configureData() at startup, before any loader runs. Results are cached per
 // path for the session (tafsir: the last few surahs only).
 
+import type { SimilarVerses } from "./similar";
 import type {
   Ayah,
   SurahInfo,
@@ -116,6 +117,7 @@ export const loadSurahWords = (surah: number) =>
 
 /** Topics and the verses under each (~80KB), read when a verse is opened. */
 export const loadVerseTopics = () => getJson<VerseTopic[]>("topics.json");
+export const loadSimilarVerses = () => getJson<SimilarVerses>("similar.json");
 
 /** Parse "2:255" -> { surah: 2, ayah: 255 }. */
 export function parseVerseKey(vk: string): { surah: number; ayah: number } {

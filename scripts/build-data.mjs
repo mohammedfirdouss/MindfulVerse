@@ -340,6 +340,28 @@ function build(dir) {
   );
   fs.writeFileSync(path.join(dir, "topics.json"), JSON.stringify(topics));
 
+  // ---- similar.json ----
+  // Verses worded almost the same, from QUL's matching ayahs, best match
+  // first. Each match keeps the word positions it shares (1-based, counting
+  // only words, so not NOT_A_WORD marks) as inclusive [from, to] ranges.
+  const matching = readJSON(
+    path.join(QUL, "Similar Ayah", "matching-ayah.json")
+  );
+  const similar = {};
+  for (const [key, matches] of Object.entries(matching)) {
+    const kept = matches
+      .filter((m) => m.matched_ayah_key !== key)
+      .toSorted((a, b) => b.score - a.score)
+      .map((m) => [
+        m.matched_ayah_key,
+        m.match_words.map((r) => [r[0], r.at(-1)]),
+      ]);
+    if (kept.length > 0) {
+      similar[key] = kept;
+    }
+  }
+  fs.writeFileSync(path.join(dir, "similar.json"), JSON.stringify(similar));
+
   // ---- words/{surah}.json ----
   // English word meanings by Dr. Shehnaz Shaikh and Ms. Kausar Khatri, as
   // published on quranwbw.com, used with the authors' permission and copied
