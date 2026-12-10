@@ -27,12 +27,10 @@ Quran.com is where you read. **MindfulVerse is where you sit with one surah, wri
 
 ## Next
 
-| #   | What                   | Why                               | Effort   |
-| --- | ---------------------- | --------------------------------- | -------- |
-| 1   | Promote the Khatm plan | Ramadan starts around 8 February  | Not code |
-| 2   | 7-day khatm            | A manzil a day                    | Low      |
-| 3   | Similar wording        | Verses with almost the same words | Low      |
-| 4   | Contents on Android    | Same as the web reader            | Low      |
+| # | What | Why | Effort |
+| --- | --- | --- | --- |
+| 1 | Promote the Khatm plan | Ramadan starts around 8 February. Now 30 or 7 days | Not code |
+| 2 | Recitation | Abdul Basit, verse by verse, words lit as recited | Medium |
 
 ## Later
 
@@ -45,7 +43,6 @@ Quran.com is where you read. **MindfulVerse is where you sit with one surah, wri
 | Arabic tafsirs | Sa'di and Ibn Uthaymeen. Data in hand |
 | Memorising practice | Similar verses (mutashabihat). Data in hand |
 | Mushaf page view | Data in hand. Heavy work |
-| Recitation | Needs a licence first |
 
 ## QUL data
 
@@ -59,10 +56,10 @@ Quran.com is where you read. **MindfulVerse is where you sit with one surah, wri
 | Ayah themes | Passages, Contents, Circles and the surah in brief |
 | Topics | Mentioned elsewhere: 720 topics, up to 50 verses each |
 | Juz | Reader and the Khatm plan |
-| Manzil | Not yet. Next: 7-day khatm |
-| Similar ayahs | Not yet. Next: similar wording |
+| Manzil | The 7-day Khatm plan |
+| Similar ayahs | Similar wording in Deeper look |
 | Mutashabihat, Arabic tafsirs, mushaf layouts | Not yet. Later |
-| Recitation | Not yet. Needs a licence |
+| Recitation | Word timings for 5 reciters. Next: Abdul Basit (murattal), whose audio is on quranicaudio.com and covered by the Quran Foundation developer terms. The other 4 are on Tarteel’s server: ask Tarteel first |
 
 ## Shipped
 
@@ -76,4 +73,5 @@ Quran.com is where you read. **MindfulVerse is where you sit with one surah, wri
 | 29 November | Understand the whole surah, Contents on web, shorter theme list, Stats removed |
 | 29 November to 1 December | Khatm plan, 720 topics, search by Arabic names, Circles fixes, new feedback email |
 | 6 December | Contents on Android |
+| 10 December | 7-day Khatm plan (a manzil a day), similar wording |
 | Dropped | Subscriptions. MindfulVerse stays free |

@@ -7,6 +7,7 @@ import { useCallback, useId, useState } from "react";
 import { coveringAyah } from "../lib/tafsirCovering";
 import RelatedVerses from "./RelatedVerses";
 import Sheet from "./Sheet";
+import SimilarWording from "./SimilarWording";
 import VerseBrief from "./VerseBrief";
 import VerseWords from "./VerseWords";
 
@@ -123,6 +124,7 @@ export function CommentaryBody({
       <VerseWords ayah={ayah} />
       <VerseBrief ayah={ayah} />
       <RelatedVerses ayah={ayah} onNavigate={onNavigate} />
+      <SimilarWording ayah={ayah} onNavigate={onNavigate} />
       <h3 className="deeper-heading">{commentaryTitle(ayah, source)}</h3>
       <button
         type="button"
