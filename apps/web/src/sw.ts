@@ -34,6 +34,9 @@ registerRoute(
   })
 );
 
+// Recitation audio and timings come from other hosts, which match no route
+// here, so they are never stored, as Quran Foundation's terms ask.
+
 // /data is served from the cache at once (so it works offline) and refreshed
 // in the background, so a changed file reaches people on their next visit.
 // It used to be CacheFirst, which never checked again: renaming the cache was
@@ -44,7 +47,8 @@ registerRoute(
 // for growth; at 500 a wide reader had older surahs evicted and lost them
 // offline.
 registerRoute(
-  ({ url }) => url.pathname.startsWith("/data/"),
+  ({ url }) =>
+    url.origin === self.location.origin && url.pathname.startsWith("/data/"),
   new StaleWhileRevalidate({
     cacheName: "quran-data-v3",
     plugins: [

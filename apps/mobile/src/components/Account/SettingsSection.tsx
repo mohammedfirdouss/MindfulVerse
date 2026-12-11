@@ -90,6 +90,14 @@ export function MoreRows({
             void Linking.openURL(`${SITE_ORIGIN}/privacy`).catch(() => {})
           }
         />
+        <SettingRow
+          icon={ShieldIcon}
+          title="Terms of use"
+          hint="Opens the terms of use in your browser"
+          onPress={() =>
+            void Linking.openURL(`${SITE_ORIGIN}/terms`).catch(() => {})
+          }
+        />
       </SettingGroup>
       {mailFailed ? (
         <Small>No email app found. Write to {FEEDBACK_EMAIL}.</Small>

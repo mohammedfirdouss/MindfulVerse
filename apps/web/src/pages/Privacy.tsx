@@ -16,7 +16,7 @@ export default function Privacy() {
     <article className="stack privacy">
       <header>
         <h1>Privacy</h1>
-        <p className="soft">Last updated 9 December 2026</p>
+        <p className="soft">Last updated 11 December 2026</p>
       </header>
 
       <p>
@@ -121,10 +121,16 @@ export default function Privacy() {
           <strong>Google</strong> handles sign-in, only if you choose “Continue
           with Google”.
         </li>
+        <li>
+          <strong>Quran Foundation</strong> provides the recitations through its
+          API. When you play one, our server asks their API when each verse and
+          word is recited, sending only the reciter and surah. The audio streams
+          from their server, which sees your IP address like any website.
+        </li>
       </ul>
       <p>
         The Qur’an text, translation, commentary and fonts are part of the app
-        itself, so reading never calls anyone else.
+        itself, so reading never calls anyone else. Only listening does.
       </p>
 
       <h2>Deleting your data</h2>
@@ -160,6 +166,11 @@ export default function Privacy() {
         for people 13 and over, or with a parent’s permission. If you think a
         child under 13 has made an account without one, write to us and we will
         delete it.
+      </p>
+
+      <p>
+        Using the app also means agreeing to our{" "}
+        <Link to="/terms">terms of use</Link>.
       </p>
 
       <h2>Questions</h2>

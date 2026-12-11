@@ -4,7 +4,7 @@ import {
   loadTafsirIndex,
   loadThemes,
 } from "@mindfulverse/core/data";
-import { verseId } from "@mindfulverse/core/divisions";
+import { parseVerseId, verseId } from "@mindfulverse/core/divisions";
 import { recordLastRead } from "@mindfulverse/core/progress";
 import {
   getReadView,
@@ -31,10 +31,13 @@ import ContentsSheet from "../components/ContentsSheet";
 import type { ContentsTarget } from "../components/ContentsSheet";
 import ReaderTools from "../components/ReaderTools";
 import ReadingText, { BASMALAH } from "../components/ReadingText";
+import RecitationDock from "../components/RecitationDock";
 import VerseBlock from "../components/VerseBlock";
 import VerseSheet from "../components/VerseSheet";
 import { findVerseElement, useHoldVerse } from "../lib/useHoldVerse";
 import { useLastReadTracker } from "../lib/useLastReadTracker";
+import { usePrefersReducedMotion } from "../lib/usePrefersReducedMotion";
+import { RECITATION_URL, useRecitation } from "../lib/useRecitation";
 import NotFound from "./NotFound";
 
 import "./reader.css";
@@ -44,6 +47,18 @@ type Status = "loading" | "ready" | "error";
 const SURAH_PARAM_RE = /^\d{1,3}$/u;
 const SURAH_COUNT = 114;
 const FLASH_MS = 1600;
+// Room the recitation bar and tab bar take at the foot of the screen.
+const BAR_ROOM = 190;
+
+/** The first verse showing below the top of the screen. */
+function verseInView(): number {
+  for (const el of document.querySelectorAll("article.verse, .rv")) {
+    if (el.getBoundingClientRect().bottom > 80) {
+      return parseVerseId(el.id)?.ayah ?? 1;
+    }
+  }
+  return 1;
+}
 
 // Keyed on the surah so moving to the next one starts from clean state — an
 // in-flight tafsir fetch can't land on the wrong surah.
@@ -80,6 +95,11 @@ function SurahReader() {
   const [allSurahs, setAllSurahs] = useState<SurahMeta[]>([]);
   const [contentsOpen, setContentsOpen] = useState(false);
   const navigate = useNavigate();
+  const canListen = RECITATION_URL !== null;
+  const recitation = useRecitation(surahNumber, RECITATION_URL ?? "");
+  const reciting = "ayah" in recitation.state ? recitation.state : null;
+  const recitingAyah = reciting?.ayah ?? null;
+  const reducedMotion = usePrefersReducedMotion();
 
   useEffect(() => {
     let active = true;
@@ -168,6 +188,25 @@ function SurahReader() {
     const t = window.setTimeout(() => setFlashKey(null), FLASH_MS);
     return () => window.clearTimeout(t);
   }, [flashKey]);
+
+  // Keep the verse being recited on screen, moving only when it leaves.
+  useEffect(() => {
+    if (recitingAyah === null) {
+      return;
+    }
+    const el = findVerseElement(surahNumber, recitingAyah, surahNumber);
+    if (!el) {
+      return;
+    }
+    const { top, bottom } = el.getBoundingClientRect();
+    if (top >= 16 && bottom <= window.innerHeight - BAR_ROOM) {
+      return;
+    }
+    el.scrollIntoView({
+      behavior: reducedMotion ? "auto" : "smooth",
+      block: el.classList.contains("rv") ? "center" : "start",
+    });
+  }, [recitingAyah, surahNumber, view, reducedMotion]);
 
   useLastReadTracker(status === "ready", surahNumber, view);
   const holdVerse = useHoldVerse(view, surahNumber);
@@ -287,6 +326,12 @@ function SurahReader() {
                 ayahs={ayahs}
                 headings={false}
                 activeKey={selected?.verseKey ?? flashKey}
+                reciting={
+                  reciting && {
+                    verseKey: `${surahNumber}:${reciting.ayah}`,
+                    words: reciting.words,
+                  }
+                }
                 onSelect={setSelected}
               />
             </>
@@ -308,6 +353,8 @@ function SurahReader() {
                   index={index}
                   onCommentary={setOpenAyah}
                   flash={flashKey === a.verseKey}
+                  reciting={reciting?.ayah === a.ayah ? reciting.words : null}
+                  onListen={canListen ? recitation.play : undefined}
                 />
               ))}
             </>
@@ -337,6 +384,14 @@ function SurahReader() {
           index={index}
           tafsir={tafsir}
           onClose={() => setSelected(null)}
+          onListen={canListen ? recitation.play : undefined}
+        />
+      )}
+
+      {status === "ready" && canListen && (
+        <RecitationDock
+          recitation={recitation}
+          onListen={() => recitation.play(verseInView())}
         />
       )}
     </div>

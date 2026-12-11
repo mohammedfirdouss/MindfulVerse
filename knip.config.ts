@@ -12,7 +12,7 @@ const config: KnipConfig = {
         "neon.ts",
         "scripts/*.mjs",
         "backup/{neon,save-copy}.ts",
-        "functions/{api-keys,daily-verse,delete-account,send-reminders}.ts",
+        "functions/{api-keys,daily-verse,delete-account,recitation,send-reminders}.ts",
       ],
     },
     "apps/mobile": {

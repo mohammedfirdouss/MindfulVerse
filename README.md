@@ -99,6 +99,8 @@ The short explanation of each verse is from the English edition of Al-Mukhtasar 
 
 The English word meanings are from [The Glorious Qur'an Word-for-Word Translation](https://amzn.to/3NVyXoB) by Dr. Shehnaz Shaikh and Ms. Kausar Khatri. They are shown exactly as the authors wrote them, with their kind permission for this free app. That permission is for MindfulVerse only, so please ask the authors before reusing them.
 
+The recitations are by Mahmoud Khalil al-Husary (murattal), Muhammad Siddiq al-Minshawi (murattal), Abdur-Rahman as-Sudais and Sa’ud ash-Shuraym, from [Quran Foundation](https://quran.foundation). The audio streams from their server when you press Listen. The timings that light each verse and word come from their Content API through the `recitation` server function, which keeps them for at most 7 days, as their developer terms allow. Neither is stored in this repo or the app.
+
 ## Accounts and sync
 
 You don't need to sign in. The whole app works signed out, offline, on your device. An account only backs up your journal and progress, so they follow you to another device. [Neon](https://neon.com) provides sign in and the database. Without the Neon settings below, the app runs signed out.
@@ -110,6 +112,8 @@ You don't need to sign in. The whole app works signed out, offline, on your devi
 | `NEON_BRANCH_ID`, `NEON_FUNCTION_HOST_SUFFIX` | Together, the address of the server functions |
 | `VITE_VAPID_PUBLIC_KEY` | The public key for the daily verse reminder in the browser |
 | `VAPID_PRIVATE_KEY` | Its private half. Only `neon deploy` needs it; never put it on the website's host |
+| `QF_CLIENT_ID`, `QF_CLIENT_SECRET` | Quran Foundation API keys for the recitation timings. Only `neon deploy` needs them; never put them on the website's host |
+| `QF_ENV` | `production` for Quran Foundation's live API; anything else uses their prelive API, which has only surahs 1 and 2 |
 
 For local work, run `neon link`, then `neon env pull` to write the Neon settings to `.env`. That file also gets the database password, so never commit it or add a `VITE_` name for it. On Vercel, add only the settings above under Project, Settings, Environment Variables, for Production only, then redeploy. Previews run signed out, so they never touch real accounts. Vite builds them into the app, so a change needs a new deploy.
 

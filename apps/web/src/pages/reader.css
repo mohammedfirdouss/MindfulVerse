@@ -434,3 +434,132 @@
   margin: 12px 0 0;
   font-size: 0.8rem;
 }
+
+/* --- Recitation --- */
+/* Sticks to the foot of the reading column, above the phone's tab bar. Only
+   its controls take taps, so the text behind stays reachable. */
+.listen-dock {
+  position: sticky;
+  bottom: calc(72px + env(safe-area-inset-bottom));
+  z-index: 15;
+  margin-top: 16px;
+  pointer-events: none;
+}
+@media (min-width: 900px) {
+  .listen-dock {
+    bottom: 16px;
+  }
+}
+.listen-dock > * {
+  pointer-events: auto;
+}
+.listen-idle {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  pointer-events: none;
+}
+.listen-idle > * {
+  pointer-events: auto;
+}
+.listen-btn {
+  border-radius: 999px;
+  padding-inline: 18px;
+  box-shadow: 0 4px 16px rgb(27 37 89 / 0.18);
+}
+.listen-note {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 0 8px auto;
+  padding: 8px 12px;
+  font-size: 0.9rem;
+  line-height: 1.4;
+  color: var(--ink);
+  background: var(--cotton-raised);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+}
+/* Kept in the page (not display: none) so the message is announced. */
+.listen-note:empty {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.listen-bar {
+  padding: 10px 14px 8px;
+  background: var(--cotton-raised);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  box-shadow: 0 6px 24px rgb(27 37 89 / 0.12);
+}
+.listen-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.listen-bar-line {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-family: var(--font-read);
+  font-weight: 500;
+  color: var(--indigo-deep);
+}
+.listen-bar-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-top: 6px;
+}
+.listen-reciter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-read);
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+.listen-reciter select {
+  min-height: 38px;
+  padding: 4px 8px;
+  font: inherit;
+  color: var(--indigo-deep);
+  background: var(--cotton-raised);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+}
+.listen-idle .listen-reciter {
+  padding: 4px 4px 4px 10px;
+  background: var(--cotton-raised);
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+}
+.listen-idle .listen-reciter select {
+  border-color: transparent;
+}
+.listen-credit {
+  flex: 1 1 220px;
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: var(--ink-faint);
+}
+.verse.reciting {
+  background: var(--indigo-wash);
+  margin-inline: -12px;
+  padding-inline: 12px;
+  border-radius: var(--radius);
+}
+.rv.reciting {
+  background: var(--indigo-wash);
+}
+/* The word being recited: a firm underline in the verse's wash. */
+.word-now {
+  color: var(--indigo);
+  border-radius: 3px;
+  box-shadow: inset 0 -0.12em var(--indigo);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}

@@ -441,6 +441,11 @@ export default function Account() {
               href={feedbackHref("About my MindfulVerse account")}
             />
             <SettingRow icon={<ShieldIcon />} title="Privacy" to="/privacy" />
+            <SettingRow
+              icon={<ShieldIcon />}
+              title="Terms of use"
+              to="/terms"
+            />
           </div>
           <div className="account-leave">
             <button

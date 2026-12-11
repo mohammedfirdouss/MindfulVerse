@@ -1,4 +1,5 @@
 import { commentaryParagraphs } from "@mindfulverse/core/commentaryText";
+import { listenFromLabel } from "@mindfulverse/core/recitation";
 import { TAFSIR_CREDIT } from "@mindfulverse/core/tafsirCredit";
 import type { Ayah } from "@mindfulverse/core/types";
 import { useRouter } from "expo-router";
@@ -158,11 +159,13 @@ export function VerseSheet({
   index,
   tafsir,
   onClose,
+  onListen,
 }: {
   ayah: Ayah;
   index: TafsirIndex | null;
   tafsir: Tafsir;
   onClose: () => void;
+  onListen?: (ayah: number) => void;
 }) {
   const router = useRouter();
   const [showCommentary, setShowCommentary] = useState(false);
@@ -230,6 +233,16 @@ export function VerseSheet({
               accessibilityLabel={`Share verse ${ayah.verseKey}`}
               onPress={() => void share.share(ayah)}
             />
+            {onListen ? (
+              <ActionLink
+                title="Listen"
+                accessibilityLabel={listenFromLabel(ayah.verseKey)}
+                onPress={() => {
+                  onListen(ayah.ayah);
+                  onClose();
+                }}
+              />
+            ) : null}
             <ActionLink title="Reflect on this verse" onPress={reflect} />
           </View>
         </View>

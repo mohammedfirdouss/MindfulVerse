@@ -1,15 +1,21 @@
+import { listenFromLabel } from "@mindfulverse/core/recitation";
 import type { Ayah } from "@mindfulverse/core/types";
+import { memo } from "react";
 
 import { useShareFeedback } from "../lib/useShareFeedback";
 import { commentaryLabel, coveringFor } from "./Commentary";
 import type { TafsirIndex } from "./Commentary";
+import RecitedArabic from "./RecitedArabic";
 
-export default function VerseBlock({
+// Memoised: while a surah is recited, only the verse being read re-renders.
+function VerseBlock({
   ayah,
   id,
   index,
   onCommentary,
   flash = false,
+  reciting = null,
+  onListen,
 }: {
   ayah: Ayah;
   id: string;
@@ -17,13 +23,17 @@ export default function VerseBlock({
   onCommentary: (a: Ayah) => void;
   /** Briefly highlighted after a deep link lands here. */
   flash?: boolean;
+  /** The words being recited, when this verse is. */
+  reciting?: readonly number[] | null;
+  /** Plays the recitation from this verse. */
+  onListen?: (ayah: number) => void;
 }) {
   const share = useShareFeedback("reader");
   const covering = coveringFor(index, ayah);
   return (
     <article
       id={id}
-      className={flash ? "verse flash" : "verse"}
+      className={reciting ? "verse reciting" : flash ? "verse flash" : "verse"}
       style={{ scrollMarginTop: 16 }}
     >
       <div className="verse-head">
@@ -31,7 +41,11 @@ export default function VerseBlock({
         <span className="rule" />
       </div>
       <p className="arabic" lang="ar" dir="rtl">
-        {ayah.arabic}
+        {reciting ? (
+          <RecitedArabic arabic={ayah.arabic} words={reciting} />
+        ) : (
+          ayah.arabic
+        )}
       </p>
       <p className="translation">{ayah.translation}</p>
       <div
@@ -57,7 +71,19 @@ export default function VerseBlock({
         >
           {share.label ?? "Share"}
         </button>
+        {onListen && (
+          <button
+            type="button"
+            className="commentary-open"
+            aria-label={listenFromLabel(ayah.verseKey)}
+            onClick={() => onListen(ayah.ayah)}
+          >
+            Listen
+          </button>
+        )}
       </div>
     </article>
   );
 }
+
+export default memo(VerseBlock);

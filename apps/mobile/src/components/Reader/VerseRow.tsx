@@ -1,3 +1,4 @@
+import { listenFromLabel } from "@mindfulverse/core/recitation";
 import type { Ayah } from "@mindfulverse/core/types";
 import { memo } from "react";
 import { View } from "react-native";
@@ -8,6 +9,7 @@ import { ArabicText, Text } from "../../ui";
 import { ActionLink } from "./ActionLink";
 import { commentaryLabel, coveringFor } from "./commentary";
 import type { TafsirIndex } from "./commentary";
+import { RecitedWords } from "./RecitedWords";
 
 /** Web's `.roundel`: the verse number on an indigo diamond. */
 function Roundel({ n }: { n: number }) {
@@ -54,12 +56,17 @@ export const VerseRow = memo(
     index,
     flash,
     onCommentary,
+    reciting = null,
+    onListen,
   }: {
     ayah: Ayah;
     scale: number;
     index: TafsirIndex | null;
     flash: boolean;
     onCommentary: (a: Ayah) => void;
+    /** The words being recited, when this verse is. */
+    reciting?: readonly number[] | null;
+    onListen?: (ayah: number) => void;
   }) => {
     const { colors } = useTheme();
     const share = useShareVerse("reader");
@@ -68,7 +75,8 @@ export const VerseRow = memo(
       <View
         accessibilityLabel={`Verse ${ayah.ayah}`}
         style={{
-          backgroundColor: flash ? colors.indigoWash : "transparent",
+          backgroundColor:
+            flash || reciting ? colors.indigoWash : "transparent",
           marginHorizontal: -space.sm,
           paddingHorizontal: space.sm,
           paddingVertical: space.lg,
@@ -88,7 +96,11 @@ export const VerseRow = memo(
           />
         </View>
         <ArabicText scale={scale} style={{ marginBottom: 14, marginTop: 4 }}>
-          {ayah.arabic}
+          {reciting ? (
+            <RecitedWords arabic={ayah.arabic} words={reciting} />
+          ) : (
+            ayah.arabic
+          )}
         </ArabicText>
         <Text variant="translation" scale={scale}>
           {ayah.translation}
@@ -117,6 +129,13 @@ export const VerseRow = memo(
             accessibilityLabel={`Share verse ${ayah.verseKey}`}
             onPress={() => void share.share(ayah)}
           />
+          {onListen ? (
+            <ActionLink
+              title="Listen"
+              accessibilityLabel={listenFromLabel(ayah.verseKey)}
+              onPress={() => onListen(ayah.ayah)}
+            />
+          ) : null}
         </View>
       </View>
     );
