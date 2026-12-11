@@ -30,7 +30,7 @@ Quran.com is where you read. **MindfulVerse is where you sit with one surah, wri
 | # | What | Why | Effort |
 | --- | --- | --- | --- |
 | 1 | Promote the Khatm plan | Ramadan starts around 8 February. Now 30 or 7 days | Not code |
-| 2 | Recitation | Abdul Basit, verse by verse, words lit as recited | Medium |
+| 2 | Al-Baqarah recitation | Its QUL timings overlap, so it has no Listen yet. Needs better timings | Low |
 
 ## Later
 
@@ -59,7 +59,7 @@ Quran.com is where you read. **MindfulVerse is where you sit with one surah, wri
 | Manzil | The 7-day Khatm plan |
 | Similar ayahs | Similar wording in Deeper look |
 | Mutashabihat, Arabic tafsirs, mushaf layouts | Not yet. Later |
-| Recitation | Word timings for 5 reciters. Next: Abdul Basit (murattal), whose audio is on quranicaudio.com and covered by the Quran Foundation developer terms. The other 4 are on Tarteel’s server: ask Tarteel first |
+| Recitation | Abdul Basit (murattal) in the reader, streamed from quranicaudio.com under the Quran Foundation developer terms. Every surah but Al-Baqarah. The other 4 reciters are on Tarteel’s server: ask Tarteel first |
 
 ## Shipped
 
