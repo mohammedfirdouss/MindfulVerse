@@ -62,7 +62,9 @@ export default defineConfig({
       srcDir: "src",
       filename: "sw.ts",
       injectManifest: {
-        globPatterns: ["**/*.{js,css,html,svg,woff2}"],
+        // The front page's screenshot too, so it opens offline. A browser
+        // picks the AVIF or WebP; the PNG is only for ones that take neither.
+        globPatterns: ["**/*.{js,css,html,svg,woff2}", "front/*.{avif,webp}"],
         // The journal PDF builder (pdf-lib + fontkit, ~500KB gzipped) loads on
         // demand only — don't make every install download it up front.
         globIgnores: ["**/journalPdf-*.js"],

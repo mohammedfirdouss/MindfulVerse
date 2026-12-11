@@ -95,3 +95,32 @@ test("read, reflect and come back offline", async ({
   await page.goto(`${app}/journal`);
   await expect(page.getByText(REFLECTION, { exact: true })).toBeVisible();
 });
+
+test("a new device opens on the front page until it starts reading", async ({
+  page,
+}, testInfo) => {
+  const port = FIRST_PORT + 10 + testInfo.parallelIndex;
+  const server = await preview({
+    preview: { host: "localhost", port, strictPort: true },
+    root: WEB_ROOT,
+  });
+  const app = `http://localhost:${port}`;
+  const front = page.getByRole("heading", { name: /Sit with one surah/u });
+  const home = page.getByRole("navigation", { name: "Sidebar navigation" });
+
+  await page.goto(`${app}/`);
+  await expect(front).toBeVisible();
+  await page.reload();
+  await expect(front).toBeVisible();
+
+  await page.getByRole("link", { name: "Start reading" }).click();
+  await expect(home).toBeVisible();
+  await expect(front).toBeHidden();
+  await page.reload();
+  await expect(home).toBeVisible();
+  await expect(front).toBeHidden();
+
+  await page.goto(`${app}/welcome`);
+  await expect(front).toBeVisible();
+  await server.close();
+});

@@ -1,9 +1,10 @@
 import { useAccount } from "@mindfulverse/core/sync/auth";
 import { onSyncStatus, syncNow } from "@mindfulverse/core/sync/engine";
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 
 import AppShell from "./components/AppShell";
+import { enterApp, FRONT_PATHS, showsFrontPage } from "./lib/frontPage";
 import CheckIn from "./pages/CheckIn";
 import Home from "./pages/Home";
 import Journal from "./pages/Journal";
@@ -27,6 +28,7 @@ const SessionPlayer = lazy(() => import("./pages/SessionPlayer"));
 const SurahJournal = lazy(() => import("./pages/SurahJournal"));
 const Topics = lazy(() => import("./pages/Topics"));
 const Khatm = lazy(() => import("./pages/Khatm"));
+const FrontPage = lazy(() => import("./pages/FrontPage"));
 
 // All routes are declared here ONCE so feature agents never touch this file —
 // each agent owns its own page component under src/pages.
@@ -38,6 +40,15 @@ function ThemesRedirect() {
 
 export default function App() {
   const { refresh, user } = useAccount();
+  const { pathname } = useLocation();
+  const [front, setFront] = useState(showsFrontPage);
+  // Any page inside the app, a deep link included, means they have entered.
+  useEffect(() => {
+    if (!FRONT_PATHS.has(pathname)) {
+      enterApp();
+      setFront(false);
+    }
+  }, [pathname]);
   useEffect(
     () =>
       onSessionChange(() => {
@@ -56,6 +67,19 @@ export default function App() {
       }),
     [refresh, user]
   );
+
+  if (pathname === "/welcome" || (pathname === "/" && front)) {
+    return (
+      <Suspense fallback={null}>
+        <FrontPage
+          onEnter={() => {
+            enterApp();
+            setFront(false);
+          }}
+        />
+      </Suspense>
+    );
+  }
 
   return (
     <AppShell>
