@@ -1,3 +1,4 @@
+import { listenFromLabel } from "@mindfulverse/core/recitation";
 import type { Ayah } from "@mindfulverse/core/types";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -19,11 +20,14 @@ export default function VerseSheet({
   index,
   tafsir,
   onClose,
+  onListen,
 }: {
   ayah: Ayah;
   index: TafsirIndex | null;
   tafsir: Tafsir;
   onClose: () => void;
+  /** Plays the recitation from this verse. */
+  onListen?: (ayah: number) => void;
 }) {
   const [showCommentary, setShowCommentary] = useState(false);
   const share = useShareFeedback("reader");
@@ -98,6 +102,19 @@ export default function VerseSheet({
             >
               {share.label ?? "Share"}
             </button>
+            {onListen && (
+              <button
+                type="button"
+                className="commentary-open"
+                aria-label={listenFromLabel(ayah.verseKey)}
+                onClick={() => {
+                  onListen(ayah.ayah);
+                  onClose();
+                }}
+              >
+                Listen
+              </button>
+            )}
             <Link
               className="commentary-open"
               to={`/tadabbur/${ayah.surah}?v=${ayah.ayah}`}

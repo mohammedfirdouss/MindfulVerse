@@ -99,6 +99,8 @@ The short explanation of each verse is from the English edition of Al-Mukhtasar 
 
 The English word meanings are from [The Glorious Qur'an Word-for-Word Translation](https://amzn.to/3NVyXoB) by Dr. Shehnaz Shaikh and Ms. Kausar Khatri. They are shown exactly as the authors wrote them, with their kind permission for this free app. That permission is for MindfulVerse only, so please ask the authors before reusing them.
 
+The recitation is by Abdul Basit Abd us-Samad (murattal), from [Quran Foundation](https://quran.foundation). The audio streams from their server when you press Listen and is never stored by the app. The timings that light each verse and word are from the Quranic Universal Library.
+
 ## Accounts and sync
 
 You don't need to sign in. The whole app works signed out, offline, on your device. An account only backs up your journal and progress, so they follow you to another device. [Neon](https://neon.com) provides sign in and the database. Without the Neon settings below, the app runs signed out.

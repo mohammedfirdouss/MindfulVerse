@@ -1,0 +1,166 @@
+import { loadRecitation } from "@mindfulverse/core/data";
+import {
+  IDLE,
+  ayahStartSeconds,
+  recite,
+  recitationAudioUrl,
+  recitedAt,
+} from "@mindfulverse/core/recitation";
+import type {
+  Recital,
+  RecitalEvent,
+  SurahRecitation,
+} from "@mindfulverse/core/recitation";
+import { useEffect, useReducer, useState } from "react";
+
+interface Player {
+  /** Plays the surah from `ayah`. */
+  play: (ayah: number) => void;
+  pause: () => void;
+  resume: () => void;
+  stop: () => void;
+  dispose: () => void;
+}
+
+export type Recitation = Omit<Player, "dispose"> & { state: Recital };
+
+const isAbort = (error: unknown) =>
+  error instanceof DOMException && error.name === "AbortError";
+
+/** One surah's audio, streamed straight from Quran Foundation. The service
+ *  worker leaves it alone, so it is never stored. */
+function createPlayer(
+  surah: number,
+  dispatch: (event: RecitalEvent) => void
+): Player {
+  let audio: HTMLAudioElement | null = null;
+  let listening = new AbortController();
+  let timing: SurahRecitation | null = null;
+  let frame = 0;
+  // Each play() takes a number, so a slow load can't start a stale request.
+  let request = 0;
+
+  const unavailable = () =>
+    dispatch({ type: navigator.onLine ? "failed" : "offline" });
+
+  const follow = () => {
+    if (audio && timing) {
+      dispatch({
+        at: recitedAt(timing, audio.currentTime * 1000),
+        type: "at",
+      });
+      frame = requestAnimationFrame(follow);
+    }
+  };
+
+  const element = (): HTMLAudioElement => {
+    if (audio) {
+      return audio;
+    }
+    const a = new Audio();
+    a.preload = "auto";
+    a.src = recitationAudioUrl(surah);
+    listening = new AbortController();
+    const { signal } = listening;
+    a.addEventListener(
+      "playing",
+      () => {
+        dispatch({ type: "playing" });
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(follow);
+      },
+      { signal }
+    );
+    a.addEventListener(
+      "pause",
+      () => {
+        cancelAnimationFrame(frame);
+        dispatch({ type: "paused" });
+      },
+      { signal }
+    );
+    a.addEventListener("ended", () => dispatch({ type: "stop" }), { signal });
+    a.addEventListener("error", unavailable, { signal });
+    a.addEventListener(
+      "waiting",
+      () => {
+        if (!navigator.onLine) {
+          a.pause();
+          dispatch({ type: "offline" });
+        }
+      },
+      { signal }
+    );
+    audio = a;
+    return a;
+  };
+
+  const play = async (ayah: number) => {
+    if (!navigator.onLine) {
+      dispatch({ type: "offline" });
+      return;
+    }
+    request += 1;
+    const mine = request;
+    dispatch({ ayah, type: "start" });
+    try {
+      timing ??= await loadRecitation(surah);
+      if (mine !== request) {
+        return;
+      }
+      const a = element();
+      a.currentTime = ayahStartSeconds(timing, ayah);
+      await a.play();
+    } catch (error) {
+      if (mine === request && !isAbort(error)) {
+        unavailable();
+      }
+    }
+  };
+
+  return {
+    dispose: () => {
+      request += 1;
+      cancelAnimationFrame(frame);
+      listening.abort();
+      if (audio) {
+        audio.pause();
+        audio.removeAttribute("src");
+        audio.load();
+        audio = null;
+      }
+    },
+    pause: () => audio?.pause(),
+    play: (ayah) => void play(ayah),
+    resume: () => {
+      if (!navigator.onLine) {
+        dispatch({ type: "offline" });
+        return;
+      }
+      audio?.play().catch((error: unknown) => {
+        if (!isAbort(error)) {
+          unavailable();
+        }
+      });
+    },
+    stop: () => {
+      request += 1;
+      audio?.pause();
+      dispatch({ type: "stop" });
+    },
+  };
+}
+
+export function useRecitation(surah: number): Recitation {
+  const [state, dispatch] = useReducer(recite, IDLE);
+  const [player] = useState(() => createPlayer(surah, dispatch));
+  // Leaving the surah stops it and lets go of the stream.
+  useEffect(() => player.dispose, [player]);
+  return {
+    pause: player.pause,
+    play: player.play,
+    resume: player.resume,
+    state,
+    stop: player.stop,
+  };
+}

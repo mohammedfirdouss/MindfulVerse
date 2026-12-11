@@ -2,6 +2,8 @@ import { toArabicDigits, verseId } from "@mindfulverse/core/divisions";
 import type { Ayah } from "@mindfulverse/core/types";
 import { Fragment } from "react";
 
+import RecitedArabic from "./RecitedArabic";
+
 /** Every surah except Al-Fatihah (where it is ayah 1) and At-Tawbah opens
  *  with the basmalah in the mushaf. */
 export const BASMALAH = "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ";
@@ -13,6 +15,7 @@ export default function ReadingText({
   surahNames,
   headings,
   activeKey,
+  reciting = null,
   onSelect,
 }: {
   ayahs: Ayah[];
@@ -20,6 +23,8 @@ export default function ReadingText({
   /** Name each surah section (juz pages); the surah page has its own title. */
   headings: boolean;
   activeKey: string | null;
+  /** The verse being recited and its words being read. */
+  reciting?: { verseKey: string; words: readonly number[] } | null;
   onSelect: (a: Ayah) => void;
 }) {
   const groups: { surah: number; ayahs: Ayah[] }[] = [];
@@ -54,7 +59,13 @@ export default function ReadingText({
                 <Fragment key={a.verseKey}>
                   <span
                     id={verseId(a.surah, a.ayah)}
-                    className={a.verseKey === activeKey ? "rv active" : "rv"}
+                    className={
+                      a.verseKey === reciting?.verseKey
+                        ? "rv reciting"
+                        : a.verseKey === activeKey
+                          ? "rv active"
+                          : "rv"
+                    }
                     role="button"
                     tabIndex={0}
                     onClick={() => onSelect(a)}
@@ -65,7 +76,11 @@ export default function ReadingText({
                       }
                     }}
                   >
-                    {a.arabic}{" "}
+                    {a.verseKey === reciting?.verseKey ? (
+                      <RecitedArabic arabic={a.arabic} words={reciting.words} />
+                    ) : (
+                      a.arabic
+                    )}{" "}
                     <span className="ayah-end">{toArabicDigits(a.ayah)}</span>
                   </span>{" "}
                 </Fragment>

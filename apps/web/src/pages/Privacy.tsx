@@ -16,7 +16,7 @@ export default function Privacy() {
     <article className="stack privacy">
       <header>
         <h1>Privacy</h1>
-        <p className="soft">Last updated 9 December 2026</p>
+        <p className="soft">Last updated 11 December 2026</p>
       </header>
 
       <p>
@@ -121,10 +121,15 @@ export default function Privacy() {
           <strong>Google</strong> handles sign-in, only if you choose “Continue
           with Google”.
         </li>
+        <li>
+          <strong>Quran Foundation</strong> serves the recitation. Playing one
+          streams the audio from their server, which sees your IP address like
+          any website.
+        </li>
       </ul>
       <p>
         The Qur’an text, translation, commentary and fonts are part of the app
-        itself, so reading never calls anyone else.
+        itself, so reading never calls anyone else. Only listening does.
       </p>
 
       <h2>Deleting your data</h2>
