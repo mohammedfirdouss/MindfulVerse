@@ -3,12 +3,10 @@
 // letter fails, reordered keys don't. If a source really was updated, check
 // the difference by hand first, then replace the checksum.
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 
 import { describe, expect, it } from "vitest";
-
-import { hasRecitation } from "../packages/core/recitation.ts";
 
 // build-data.mjs sets DATA_DIR to check new files before they are shipped.
 const DATA =
@@ -184,43 +182,6 @@ describe("every verse reference exists", () => {
     }
     expect(Object.keys(similar).length).toBeGreaterThan(1000);
     expect(bad).toStrictEqual([]);
-  });
-
-  it("in recitation timings, which fit the audio and the words", () => {
-    // The source gives the length in whole seconds, and the last word can
-    // run on a little past it.
-    const SLACK_MS = 2000;
-    const wrong = [];
-    for (const [i, list] of quran.entries()) {
-      const n = i + 1;
-      const file = path.join(DATA, "recitation", `${n}.json`);
-      if (existsSync(file) !== hasRecitation(n)) {
-        wrong.push(`surah ${n} file`);
-        continue;
-      }
-      if (!hasRecitation(n)) {
-        continue;
-      }
-      const { ayahs: timings, duration } = read(`recitation/${n}.json`);
-      if (timings.length !== list.length) {
-        wrong.push(`surah ${n} count`);
-      }
-      let before = 0;
-      for (const [j, { arabic, verseKey }] of list.entries()) {
-        const [from, to, words] = timings[j] ?? [];
-        const count = arabic.split(/\s+/u).filter((w) => w !== "۞").length;
-        const fits =
-          from >= before &&
-          from < to &&
-          to <= duration + SLACK_MS &&
-          words.every(([w, start, end]) => w >= 1 && w <= count && start < end);
-        if (!fits) {
-          wrong.push(verseKey);
-        }
-        before = to;
-      }
-    }
-    expect(wrong).toStrictEqual([]);
   });
 
   it("in divisions, and each juz opens with its own first words", () => {

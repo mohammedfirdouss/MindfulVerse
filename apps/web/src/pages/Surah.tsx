@@ -14,7 +14,6 @@ import {
   scaleFor,
 } from "@mindfulverse/core/readingPrefs";
 import type { ReadView } from "@mindfulverse/core/readingPrefs";
-import { hasRecitation } from "@mindfulverse/core/recitation";
 import type { Ayah, SurahMeta, Theme } from "@mindfulverse/core/types";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -38,7 +37,7 @@ import VerseSheet from "../components/VerseSheet";
 import { findVerseElement, useHoldVerse } from "../lib/useHoldVerse";
 import { useLastReadTracker } from "../lib/useLastReadTracker";
 import { usePrefersReducedMotion } from "../lib/usePrefersReducedMotion";
-import { useRecitation } from "../lib/useRecitation";
+import { RECITATION_URL, useRecitation } from "../lib/useRecitation";
 import NotFound from "./NotFound";
 
 import "./reader.css";
@@ -96,8 +95,8 @@ function SurahReader() {
   const [allSurahs, setAllSurahs] = useState<SurahMeta[]>([]);
   const [contentsOpen, setContentsOpen] = useState(false);
   const navigate = useNavigate();
-  const canListen = hasRecitation(surahNumber);
-  const recitation = useRecitation(surahNumber);
+  const canListen = RECITATION_URL !== null;
+  const recitation = useRecitation(surahNumber, RECITATION_URL ?? "");
   const reciting = "ayah" in recitation.state ? recitation.state : null;
   const recitingAyah = reciting?.ayah ?? null;
   const reducedMotion = usePrefersReducedMotion();

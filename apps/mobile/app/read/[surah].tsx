@@ -13,7 +13,6 @@ import {
   scaleFor,
 } from "@mindfulverse/core/readingPrefs";
 import type { ReadView } from "@mindfulverse/core/readingPrefs";
-import { hasRecitation } from "@mindfulverse/core/recitation";
 import type { Ayah, SurahMeta, Theme } from "@mindfulverse/core/types";
 // Surah reader — port of apps/web/src/pages/Surah.tsx.
 // Translation view: one FlatList row per ayah. Reading view (Arabic only,
@@ -54,7 +53,10 @@ import {
   VerseSheet,
 } from "../../src/components/Reader/Sheets";
 import { TitlePlate } from "../../src/components/Reader/TitlePlate";
-import { useRecitation } from "../../src/components/Reader/useRecitation";
+import {
+  RECITATION_URL,
+  useRecitation,
+} from "../../src/components/Reader/useRecitation";
 import { useTafsir } from "../../src/components/Reader/useTafsir";
 import { VerseRow } from "../../src/components/Reader/VerseRow";
 import { space, useTheme } from "../../src/theme";
@@ -112,8 +114,8 @@ function SurahReader({ surah }: { surah: string }) {
   const [allThemes, setAllThemes] = useState<Theme[]>([]);
   const tafsir = useTafsir();
   const scale = scaleFor(sizeKey);
-  const canListen = hasRecitation(surahNumber);
-  const recitation = useRecitation(surahNumber);
+  const canListen = RECITATION_URL !== null;
+  const recitation = useRecitation(surahNumber, RECITATION_URL ?? "");
   const reciting = "ayah" in recitation.state ? recitation.state : null;
   const recitingAyah = reciting?.ayah ?? null;
   const reduceMotion = useReducedMotion();

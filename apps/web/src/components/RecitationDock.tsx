@@ -1,4 +1,9 @@
-import { RECITATION_CREDIT, recitalLine } from "@mindfulverse/core/recitation";
+import {
+  RECITERS,
+  recitalLine,
+  recitationCredit,
+  reciterById,
+} from "@mindfulverse/core/recitation";
 import { useEffect, useRef } from "react";
 
 import type { Recitation } from "../lib/useRecitation";
@@ -15,10 +20,27 @@ export default function RecitationDock({
   const { state } = recitation;
   const active = "ayah" in state;
   const playing = state.status === "playing" || state.status === "loading";
-  const note =
-    state.status === "offline" || state.status === "failed"
-      ? recitalLine(state)
-      : "";
+  const note = "ayah" in state ? "" : recitalLine(state);
+  const reciterChoice = (
+    <label className="listen-reciter">
+      <span className="listen-reciter-label">Reciter</span>
+      <select
+        value={recitation.reciter}
+        onChange={(e) => {
+          const next = reciterById(e.target.value);
+          if (next) {
+            recitation.choose(next.id, "ayah" in state ? state.ayah : null);
+          }
+        }}
+      >
+        {RECITERS.map((r) => (
+          <option key={r.id} value={r.id}>
+            {r.short}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
 
   // When Listen and the player swap, the pressed button is gone: put focus
   // on the one that took its place. Never on the first render.
@@ -66,10 +88,16 @@ export default function RecitationDock({
               Stop
             </button>
           </div>
-          <p className="listen-credit">{RECITATION_CREDIT}</p>
+          <div className="listen-bar-foot">
+            {reciterChoice}
+            <p className="listen-credit">
+              {recitationCredit(recitation.reciter)}
+            </p>
+          </div>
         </section>
       ) : (
         <div className="listen-idle">
+          {reciterChoice}
           <button
             ref={listenRef}
             type="button"

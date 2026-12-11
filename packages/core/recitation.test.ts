@@ -1,16 +1,29 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
+  DEFAULT_RECITER,
   IDLE,
+  RecitationError,
   ayahStartSeconds,
-  hasRecitation,
+  getReciter,
+  loadRecitation,
+  parseRecitation,
+  recitationCredit,
   recite,
   recitedAt,
-  recitationAudioUrl,
+  saveReciter,
 } from "./recitation";
-import type { Recital, SurahRecitation } from "./recitation";
+import type { RecitationGet, Recital, SurahRecitation } from "./recitation";
+
+const store = new Map<string, string>();
+vi.stubGlobal("localStorage", {
+  getItem: (k: string) => store.get(k) ?? null,
+  setItem: (k: string, v: string) => store.set(k, v),
+});
 
 const timing: SurahRecitation = {
+  audio:
+    "https://download.quranicaudio.com/qdc/khalil_al_husary/murattal/1.mp3",
   ayahs: [
     [
       0,
@@ -23,7 +36,6 @@ const timing: SurahRecitation = {
     [5000, 9000, [[1, 200, 3000]]],
     [9000, 12_000, []],
   ],
-  duration: 12_000,
 };
 
 describe(recitedAt, () => {
@@ -51,18 +63,84 @@ describe(ayahStartSeconds, () => {
   });
 });
 
-describe(hasRecitation, () => {
-  it("has every surah but Al-Baqarah", () => {
-    expect(hasRecitation(1)).toBeTruthy();
-    expect(hasRecitation(2)).toBeFalsy();
-    expect(hasRecitation(114)).toBeTruthy();
-    expect(hasRecitation(115)).toBeFalsy();
+describe("the reciter", () => {
+  it("is al-Husary until another is chosen, then remembered", () => {
+    expect(getReciter()).toBe(DEFAULT_RECITER);
+    expect(DEFAULT_RECITER).toBe("husary");
+    saveReciter("sudais");
+    expect(getReciter()).toBe("sudais");
+    localStorage.setItem("mindfulverse.reciter.v1", "abdulbasit");
+    expect(getReciter()).toBe("husary");
   });
 
-  it("streams from Quran Foundation's server", () => {
-    expect(recitationAudioUrl(55)).toBe(
-      "https://download.quranicaudio.com/qdc/abdul_baset/murattal/55.mp3"
+  it("is credited with Quran Foundation", () => {
+    expect(recitationCredit("husary")).toBe(
+      "Recitation by Mahmoud Khalil al-Husary (murattal), from Quran Foundation"
     );
+  });
+});
+
+describe(parseRecitation, () => {
+  it("accepts the function's reply", () => {
+    expect(parseRecitation(timing)).toBe(timing);
+  });
+
+  it("refuses audio from anywhere else, or a broken shape", () => {
+    expect(() =>
+      parseRecitation({ ...timing, audio: "https://example.com/1.mp3" })
+    ).toThrow(TypeError);
+    expect(() => parseRecitation({ ...timing, ayahs: [[0, "x", []]] })).toThrow(
+      TypeError
+    );
+    expect(() => parseRecitation(null)).toThrow(TypeError);
+  });
+});
+
+describe(loadRecitation, () => {
+  const reply = (status: number, body: unknown) =>
+    (async () => Response.json(body, { status })) as RecitationGet;
+  const problem = async (p: Promise<unknown>) =>
+    p.then(
+      () => "none",
+      (error: unknown) =>
+        error instanceof RecitationError ? error.problem : "other"
+    );
+
+  it("asks the function once per reciter and surah", async () => {
+    let calls = 0;
+    const get = (async (url: string) => {
+      calls += 1;
+      expect(url).toBe("https://fn.test/?reciter=minshawi&surah=1");
+      return Response.json(timing);
+    }) as RecitationGet;
+    await loadRecitation("https://fn.test", "minshawi", 1, get);
+    await expect(
+      loadRecitation("https://fn.test", "minshawi", 1, get)
+    ).resolves.toStrictEqual(timing);
+    expect(calls).toBe(1);
+  });
+
+  it("says what went wrong, and tries again next time", async () => {
+    await expect(
+      problem(loadRecitation("https://fn.test", "sudais", 2, reply(404, {})))
+    ).resolves.toBe("unavailable");
+    await expect(
+      problem(loadRecitation("https://fn.test", "sudais", 2, reply(502, {})))
+    ).resolves.toBe("failed");
+    await expect(
+      problem(loadRecitation("https://fn.test", "sudais", 2, reply(200, {})))
+    ).resolves.toBe("failed");
+    const down = (async () => {
+      throw new TypeError("Failed to fetch");
+    }) as RecitationGet;
+    await expect(
+      problem(loadRecitation("https://fn.test", "sudais", 2, down))
+    ).resolves.toBe("offline");
+    await expect(
+      problem(
+        loadRecitation("https://fn.test", "sudais", 2, reply(200, timing))
+      )
+    ).resolves.toBe("none");
   });
 });
 
@@ -102,5 +180,6 @@ describe(recite, () => {
   it("says when it needs a connection", () => {
     expect(recite(playing, { type: "offline" }).status).toBe("offline");
     expect(recite(IDLE, { type: "failed" }).status).toBe("failed");
+    expect(recite(playing, { type: "unavailable" }).status).toBe("unavailable");
   });
 });

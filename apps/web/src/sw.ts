@@ -34,16 +34,16 @@ registerRoute(
   })
 );
 
-// Recitation audio from Quran Foundation matches no route here, so it always
-// streams from their server and is never stored, as their terms ask.
+// Recitation audio and timings come from other hosts, which match no route
+// here, so they are never stored, as Quran Foundation's terms ask.
 
 // /data is served from the cache at once (so it works offline) and refreshed
 // in the background, so a changed file reaches people on their next visit.
 // It used to be CacheFirst, which never checked again: renaming the cache was
 // the only way to ship new data, it was missed, and returning devices kept
 // the October check-in feelings and missed the word meanings. v3 drops what
-// those devices hold. public/data holds about 690 files (six per surah plus the
-// indexes, about 21 MB), so the limit leaves room for every one of them and
+// those devices hold. public/data holds 578 files (five per surah plus the
+// indexes, about 19 MB), so the limit leaves room for every one of them and
 // for growth; at 500 a wide reader had older surahs evicted and lost them
 // offline.
 registerRoute(

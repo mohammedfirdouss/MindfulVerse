@@ -1,38 +1,55 @@
-import { loadRecitation } from "@mindfulverse/core/data";
 import {
   IDLE,
+  RecitationError,
   ayahStartSeconds,
+  getReciter,
+  loadRecitation,
   recite,
-  recitationAudioUrl,
   recitedAt,
+  saveReciter,
 } from "@mindfulverse/core/recitation";
 import type {
   Recital,
   RecitalEvent,
+  ReciterId,
   SurahRecitation,
 } from "@mindfulverse/core/recitation";
 import { useEffect, useReducer, useState } from "react";
 
+import { fetchWithTimeout } from "../platform/fetchWithTimeout";
+import { functionUrl } from "../platform/functionUrl";
+
 interface Player {
   /** Plays the surah from `ayah`. */
   play: (ayah: number) => void;
+  /** Switches reciter, carrying on from `ayah` if one is playing. */
+  choose: (id: ReciterId, ayah: number | null) => void;
   pause: () => void;
   resume: () => void;
   stop: () => void;
   dispose: () => void;
 }
 
-export type Recitation = Omit<Player, "dispose"> & { state: Recital };
+export type Recitation = Omit<Player, "dispose"> & {
+  state: Recital;
+  reciter: ReciterId;
+};
+
+/** Where the recitation function answers, or null in a build without Neon,
+ *  which then offers no recitation. */
+export const RECITATION_URL = functionUrl("recitation");
 
 const isAbort = (error: unknown) =>
   error instanceof DOMException && error.name === "AbortError";
 
 /** One surah's audio, streamed straight from Quran Foundation. The service
- *  worker leaves it alone, so it is never stored. */
+ *  worker leaves it and the timings alone, so neither is stored. */
 function createPlayer(
   surah: number,
+  base: string,
   dispatch: (event: RecitalEvent) => void
 ): Player {
+  let reciter = getReciter();
   let audio: HTMLAudioElement | null = null;
   let listening = new AbortController();
   let timing: SurahRecitation | null = null;
@@ -69,13 +86,13 @@ function createPlayer(
     }
   };
 
-  const element = (): HTMLAudioElement => {
+  const element = (t: SurahRecitation): HTMLAudioElement => {
     if (audio) {
       return audio;
     }
     const a = new Audio();
     a.preload = "auto";
-    a.src = recitationAudioUrl(surah);
+    a.src = t.audio;
     listening = new AbortController();
     const { signal } = listening;
     a.addEventListener(
@@ -121,12 +138,15 @@ function createPlayer(
     wanted = true;
     dispatch({ ayah, type: "start" });
     try {
-      timing ??= await loadRecitation(surah);
+      const t =
+        timing ??
+        (await loadRecitation(base, reciter, surah, fetchWithTimeout));
       if (mine !== request) {
         return;
       }
-      const a = element();
-      a.currentTime = ayahStartSeconds(timing, ayah);
+      timing = t;
+      const a = element(t);
+      a.currentTime = ayahStartSeconds(t, ayah);
       if (!wanted) {
         return;
       }
@@ -136,13 +156,30 @@ function createPlayer(
         dispatch({ type: "playing" });
       }
     } catch (error) {
-      if (mine === request && !isAbort(error)) {
+      if (mine !== request || isAbort(error)) {
+        return;
+      }
+      if (error instanceof RecitationError) {
+        dispatch({ type: error.problem });
+      } else {
         unavailable();
       }
     }
   };
 
   return {
+    choose: (id, ayah) => {
+      saveReciter(id);
+      reciter = id;
+      timing = null;
+      request += 1;
+      release();
+      if (ayah === null) {
+        dispatch({ type: "stop" });
+      } else {
+        void play(ayah);
+      }
+    },
     dispose: () => {
       request += 1;
       release();
@@ -174,14 +211,20 @@ function createPlayer(
   };
 }
 
-export function useRecitation(surah: number): Recitation {
+export function useRecitation(surah: number, base: string): Recitation {
   const [state, dispatch] = useReducer(recite, IDLE);
-  const [player] = useState(() => createPlayer(surah, dispatch));
+  const [player] = useState(() => createPlayer(surah, base, dispatch));
+  const [reciter, setReciter] = useState(getReciter);
   // Leaving the surah stops it and lets go of the stream.
   useEffect(() => player.dispose, [player]);
   return {
+    choose: (id, ayah) => {
+      setReciter(id);
+      player.choose(id, ayah);
+    },
     pause: player.pause,
     play: player.play,
+    reciter,
     resume: player.resume,
     state,
     stop: player.stop,

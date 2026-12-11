@@ -1,18 +1,33 @@
 // Port of apps/web/src/lib/useRecitation.ts with expo-audio. The audio
 // streams from Quran Foundation and is never downloaded or kept.
-import { loadRecitation } from "@mindfulverse/core/data";
 import {
   IDLE,
+  RecitationError,
   ayahStartSeconds,
+  getReciter,
+  loadRecitation,
   recite,
-  recitationAudioUrl,
   recitedAt,
+  saveReciter,
 } from "@mindfulverse/core/recitation";
-import type { Recital, SurahRecitation } from "@mindfulverse/core/recitation";
+import type {
+  Recital,
+  ReciterId,
+  SurahRecitation,
+} from "@mindfulverse/core/recitation";
 import { useAudioPlayer } from "expo-audio";
-import { useEffect, useMemo, useReducer, useRef } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 
+import { NEON_BRANCH_ID, NEON_FUNCTION_HOST_SUFFIX } from "../../env";
+import { fetchWithTimeout } from "../../fetchWithTimeout";
 import { nativeSyncTriggers } from "../../platform/syncTriggers";
+
+/** Where the recitation function answers, or null in a build without Neon,
+ *  which then offers no recitation. */
+export const RECITATION_URL =
+  NEON_BRANCH_ID && NEON_FUNCTION_HOST_SUFFIX
+    ? `https://${NEON_BRANCH_ID}-recitation${NEON_FUNCTION_HOST_SUFFIX}`
+    : null;
 
 // A stop this long while it should be playing is the system pausing it,
 // such as for a call, not a moment of loading.
@@ -22,14 +37,19 @@ const UPDATE_MS = 100;
 
 export interface Recitation {
   state: Recital;
+  reciter: ReciterId;
+  /** Switches reciter, carrying on from `ayah` if one is playing. */
+  choose: (id: ReciterId, ayah: number | null) => void;
   play: (ayah: number) => void;
   pause: () => void;
   resume: () => void;
   stop: () => void;
 }
 
-export function useRecitation(surah: number): Recitation {
+export function useRecitation(surah: number, base: string): Recitation {
   const [state, dispatch] = useReducer(recite, IDLE);
+  const [reciter, setReciter] = useState(getReciter);
+  const reciterRef = useRef(reciter);
   const player = useAudioPlayer(null, { updateInterval: UPDATE_MS });
   const timing = useRef<SurahRecitation | null>(null);
   const loaded = useRef(false);
@@ -87,26 +107,50 @@ export function useRecitation(surah: number): Recitation {
       wanted.current = true;
       dispatch({ ayah, type: "start" });
       try {
-        timing.current ??= await loadRecitation(surah);
+        const t =
+          timing.current ??
+          (await loadRecitation(
+            base,
+            reciterRef.current,
+            surah,
+            fetchWithTimeout
+          ));
         if (mine !== request.current) {
           return;
         }
+        timing.current = t;
         if (!loaded.current) {
-          player.replace(recitationAudioUrl(surah));
+          player.replace(t.audio);
           loaded.current = true;
         }
-        await player.seekTo(ayahStartSeconds(timing.current, ayah));
+        await player.seekTo(ayahStartSeconds(t, ayah));
         if (mine === request.current && wanted.current) {
           player.play();
         }
-      } catch {
+      } catch (error) {
         if (mine === request.current) {
           loaded.current = false;
-          dispatch({ type: "failed" });
+          dispatch({
+            type: error instanceof RecitationError ? error.problem : "failed",
+          });
         }
       }
     };
     return {
+      choose: (id: ReciterId, ayah: number | null) => {
+        saveReciter(id);
+        setReciter(id);
+        reciterRef.current = id;
+        timing.current = null;
+        loaded.current = false;
+        request.current += 1;
+        player.pause();
+        if (ayah === null) {
+          dispatch({ type: "stop" });
+        } else {
+          void play(ayah);
+        }
+      },
       pause: () => {
         wanted.current = false;
         player.pause();
@@ -128,7 +172,7 @@ export function useRecitation(surah: number): Recitation {
         dispatch({ type: "stop" });
       },
     };
-  }, [player, surah]);
+  }, [player, surah, base]);
 
-  return { ...actions, state };
+  return { ...actions, reciter, state };
 }

@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { RECITATION_OFFLINE } from "@mindfulverse/core/recitation";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { preview } from "vite";
@@ -93,10 +92,6 @@ test("read, reflect and come back offline", async ({
 
   await page.goto(`${app}/read/${SURAH}`);
   await expectSurahToRead(page);
-  await page
-    .getByRole("button", { name: /^Listen to the recitation/u })
-    .click();
-  await expect(page.getByRole("status")).toHaveText(RECITATION_OFFLINE);
   await page.goto(`${app}/journal`);
   await expect(page.getByText(REFLECTION, { exact: true })).toBeVisible();
 });

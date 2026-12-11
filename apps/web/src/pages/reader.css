@@ -506,8 +506,42 @@
   font-weight: 500;
   color: var(--indigo-deep);
 }
+.listen-bar-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-top: 6px;
+}
+.listen-reciter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-read);
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+.listen-reciter select {
+  min-height: 38px;
+  padding: 4px 8px;
+  font: inherit;
+  color: var(--indigo-deep);
+  background: var(--cotton-raised);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+}
+.listen-idle .listen-reciter {
+  padding: 4px 4px 4px 10px;
+  background: var(--cotton-raised);
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+}
+.listen-idle .listen-reciter select {
+  border-color: transparent;
+}
 .listen-credit {
-  margin: 6px 0 0;
+  flex: 1 1 220px;
+  margin: 0;
   font-size: 0.78rem;
   line-height: 1.4;
   color: var(--ink-faint);

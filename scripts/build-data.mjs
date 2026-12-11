@@ -8,7 +8,6 @@ import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
-import { recitationAudioUrl } from "../packages/core/recitation.ts";
 import { surahName, tidyIntroduction } from "./data-corrections.mjs";
 import { replaceData } from "./replace-data.mjs";
 
@@ -362,63 +361,6 @@ function build(dir) {
     }
   }
   fs.writeFileSync(path.join(dir, "similar.json"), JSON.stringify(similar));
-
-  // ---- recitation/{surah}.json ----
-  // When each ayah and word is recited in Abdul Basit's murattal (one file
-  // per surah on Quran Foundation's server), from QUL's segments. An ayah is
-  // [from, to] in ms into the file, then its words as [word, start, end] in
-  // ms from the ayah's start. Broken entries are dropped, as are all the
-  // words of an ayah numbered past its end (QUL splits a word there). A surah
-  // whose ayahs overlap or whose words fall outside their ayah is left out.
-  const RECITER = path.join(
-    QUL,
-    "recitiation and segments data",
-    "surah-recitation-abdul-basit-abdul-samad"
-  );
-  const segments = readJSON(path.join(RECITER, "segments.json"));
-  const audio = readJSON(path.join(RECITER, "surah.json"));
-  const SLACK_MS = 500;
-  ensureDir(path.join(dir, "recitation"));
-  const noTimings = [];
-  for (const n of surahNumbers) {
-    const ayahs = [];
-    let ok = true;
-    let before = 0;
-    for (const a of bySurah.get(n)) {
-      const s = segments[a.verseKey];
-      const count = a.arabic
-        .split(/\s+/u)
-        .filter((w) => !NOT_A_WORD.has(w)).length;
-      const from = s.timestamp_from;
-      const to = s.timestamp_to;
-      let words = s.segments
-        .filter((w) => w.length === 3 && w[1] < w[2])
-        .map(([w, start, end]) => [w, start - from, end - from]);
-      if (words.some(([w]) => w < 1 || w > count)) {
-        words = [];
-      }
-      const outside = words.some(
-        ([, start, end]) => start < -SLACK_MS || end > to - from + SLACK_MS
-      );
-      if (from < before || to <= from || outside) {
-        ok = false;
-      }
-      before = to;
-      ayahs.push([from, to, words]);
-    }
-    if (audio[n].audio_url !== recitationAudioUrl(n)) {
-      throw new Error(`Unexpected audio for surah ${n}`);
-    }
-    if (ok) {
-      fs.writeFileSync(
-        path.join(dir, "recitation", `${n}.json`),
-        JSON.stringify({ ayahs, duration: audio[n].duration * 1000 })
-      );
-    } else {
-      noTimings.push(n);
-    }
-  }
-  console.log(`recitation left out:   ${noTimings.join(", ") || "none"}`);
 
   // ---- words/{surah}.json ----
   // English word meanings by Dr. Shehnaz Shaikh and Ms. Kausar Khatri, as
