@@ -25,6 +25,10 @@ export function RecitationDock({
     borderRadius: radius.md,
     borderWidth: 1,
   };
+  const note =
+    state.status === "offline" || state.status === "failed"
+      ? recitalLine(state)
+      : "";
   let body: React.ReactNode;
   if ("ayah" in state) {
     const playing = state.status === "playing" || state.status === "loading";
@@ -61,10 +65,6 @@ export function RecitationDock({
       </View>
     );
   } else {
-    const note =
-      state.status === "offline" || state.status === "failed"
-        ? recitalLine(state)
-        : "";
     body = (
       <View
         pointerEvents="box-none"
@@ -75,16 +75,6 @@ export function RecitationDock({
           justifyContent: "flex-end",
         }}
       >
-        {/* Always there, so a screen reader hears the message when it comes. */}
-        <View accessibilityLiveRegion="polite" style={{ flexShrink: 1 }}>
-          {note ? (
-            <Text
-              style={[panel, { fontSize: 15, lineHeight: 21, padding: 10 }]}
-            >
-              {note}
-            </Text>
-          ) : null}
-        </View>
         <Button
           title="Listen"
           accessibilityLabel="Listen to the recitation from the verse in view"
@@ -104,6 +94,18 @@ export function RecitationDock({
         right: space.lg,
       }}
     >
+      {/* Always there, so a screen reader hears the message when it comes. */}
+      <View
+        accessibilityLiveRegion="polite"
+        pointerEvents="box-none"
+        style={{ alignItems: "flex-end", marginBottom: note ? space.sm : 0 }}
+      >
+        {note ? (
+          <Text style={[panel, { fontSize: 15, lineHeight: 21, padding: 10 }]}>
+            {note}
+          </Text>
+        ) : null}
+      </View>
       {body}
     </View>
   );

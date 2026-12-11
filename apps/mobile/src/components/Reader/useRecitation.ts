@@ -34,6 +34,8 @@ export function useRecitation(surah: number): Recitation {
   const timing = useRef<SurahRecitation | null>(null);
   const loaded = useRef(false);
   const request = useRef(0);
+  // Pausing while it loads must keep it from starting.
+  const wanted = useRef(false);
   const stateRef = useRef(state);
   stateRef.current = state;
 
@@ -47,7 +49,9 @@ export function useRecitation(surah: number): Recitation {
       }
       clearTimeout(held);
       if (status.error) {
+        // Load the stream afresh next time, so "Listen" can retry.
         player.pause();
+        loaded.current = false;
         dispatch({
           type: nativeSyncTriggers.isOnline() ? "failed" : "offline",
         });
@@ -80,6 +84,7 @@ export function useRecitation(surah: number): Recitation {
       }
       request.current += 1;
       const mine = request.current;
+      wanted.current = true;
       dispatch({ ayah, type: "start" });
       try {
         timing.current ??= await loadRecitation(surah);
@@ -91,17 +96,19 @@ export function useRecitation(surah: number): Recitation {
           loaded.current = true;
         }
         await player.seekTo(ayahStartSeconds(timing.current, ayah));
-        if (mine === request.current) {
+        if (mine === request.current && wanted.current) {
           player.play();
         }
       } catch {
         if (mine === request.current) {
+          loaded.current = false;
           dispatch({ type: "failed" });
         }
       }
     };
     return {
       pause: () => {
+        wanted.current = false;
         player.pause();
         dispatch({ type: "paused" });
       },
@@ -111,10 +118,12 @@ export function useRecitation(surah: number): Recitation {
           dispatch({ type: "offline" });
           return;
         }
+        wanted.current = true;
         player.play();
       },
       stop: () => {
         request.current += 1;
+        wanted.current = false;
         player.pause();
         dispatch({ type: "stop" });
       },

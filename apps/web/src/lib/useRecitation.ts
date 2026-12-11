@@ -39,9 +39,25 @@ function createPlayer(
   let frame = 0;
   // Each play() takes a number, so a slow load can't start a stale request.
   let request = 0;
+  // Pausing while it loads must keep it from starting.
+  let wanted = false;
 
-  const unavailable = () =>
+  const release = () => {
+    cancelAnimationFrame(frame);
+    listening.abort();
+    if (audio) {
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
+      audio = null;
+    }
+  };
+
+  // A failed stream is let go, so "Listen" tries a fresh one.
+  const unavailable = () => {
+    release();
     dispatch({ type: navigator.onLine ? "failed" : "offline" });
+  };
 
   const follow = () => {
     if (audio && timing) {
@@ -102,6 +118,7 @@ function createPlayer(
     }
     request += 1;
     const mine = request;
+    wanted = true;
     dispatch({ ayah, type: "start" });
     try {
       timing ??= await loadRecitation(surah);
@@ -110,7 +127,14 @@ function createPlayer(
       }
       const a = element();
       a.currentTime = ayahStartSeconds(timing, ayah);
+      if (!wanted) {
+        return;
+      }
       await a.play();
+      // Already playing elsewhere in the surah: no new "playing" event.
+      if (mine === request && !a.paused) {
+        dispatch({ type: "playing" });
+      }
     } catch (error) {
       if (mine === request && !isAbort(error)) {
         unavailable();
@@ -121,22 +145,20 @@ function createPlayer(
   return {
     dispose: () => {
       request += 1;
-      cancelAnimationFrame(frame);
-      listening.abort();
-      if (audio) {
-        audio.pause();
-        audio.removeAttribute("src");
-        audio.load();
-        audio = null;
-      }
+      release();
     },
-    pause: () => audio?.pause(),
+    pause: () => {
+      wanted = false;
+      audio?.pause();
+      dispatch({ type: "paused" });
+    },
     play: (ayah) => void play(ayah),
     resume: () => {
       if (!navigator.onLine) {
         dispatch({ type: "offline" });
         return;
       }
+      wanted = true;
       audio?.play().catch((error: unknown) => {
         if (!isAbort(error)) {
           unavailable();
@@ -145,6 +167,7 @@ function createPlayer(
     },
     stop: () => {
       request += 1;
+      wanted = false;
       audio?.pause();
       dispatch({ type: "stop" });
     },

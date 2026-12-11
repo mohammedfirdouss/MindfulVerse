@@ -469,7 +469,9 @@
   box-shadow: 0 4px 16px rgb(27 37 89 / 0.18);
 }
 .listen-note {
-  margin: 0;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 0 8px auto;
   padding: 8px 12px;
   font-size: 0.9rem;
   line-height: 1.4;
@@ -478,8 +480,11 @@
   border: 1px solid var(--line-strong);
   border-radius: var(--radius);
 }
+/* Kept in the page (not display: none) so the message is announced. */
 .listen-note:empty {
-  display: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 .listen-bar {
   padding: 10px 14px 8px;
