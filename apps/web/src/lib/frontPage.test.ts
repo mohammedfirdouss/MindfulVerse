@@ -62,3 +62,11 @@ test("opens on Home when storage can't be read", () => {
   settleFrontPage();
   expect(showsFrontPage()).toBeFalsy();
 });
+
+test("stops showing it once data arrives from the old address", () => {
+  settleFrontPage();
+  store.set("mindfulverse.moved.v1", "2026-12-11T20:50:52.371Z");
+  store.set("mindfulverse.journal.v1", "[]");
+  settleFrontPage();
+  expect(showsFrontPage()).toBeFalsy();
+});
