@@ -13,6 +13,7 @@ import {
   scaleFor,
 } from "@mindfulverse/core/readingPrefs";
 import type { ReadView } from "@mindfulverse/core/readingPrefs";
+import { hasRecitation } from "@mindfulverse/core/recitation";
 import type { Ayah, SurahMeta, Theme } from "@mindfulverse/core/types";
 // Surah reader — port of apps/web/src/pages/Surah.tsx.
 // Translation view: one FlatList row per ayah. Reading view (Arabic only,
@@ -47,15 +48,18 @@ import {
 } from "../../src/components/Reader/ReaderTools";
 import type { ReaderPanel } from "../../src/components/Reader/ReaderTools";
 import { ReadingParagraph } from "../../src/components/Reader/ReadingParagraph";
+import { RecitationDock } from "../../src/components/Reader/RecitationDock";
 import {
   CommentarySheet,
   VerseSheet,
 } from "../../src/components/Reader/Sheets";
 import { TitlePlate } from "../../src/components/Reader/TitlePlate";
+import { useRecitation } from "../../src/components/Reader/useRecitation";
 import { useTafsir } from "../../src/components/Reader/useTafsir";
 import { VerseRow } from "../../src/components/Reader/VerseRow";
 import { space, useTheme } from "../../src/theme";
 import { ArabicText, Button, Card, DyeRule, Text } from "../../src/ui";
+import { useReducedMotion } from "../../src/ui/FadeRise";
 
 type Status = "loading" | "ready" | "error";
 
@@ -70,6 +74,8 @@ type Row =
     };
 
 const FLASH_MS = 1600;
+// Room under the last verse for the recitation dock.
+const DOCK_ROOM = 120;
 // The sheet slides away in about 300 ms.
 const SHEET_CLOSE_MS = 350;
 // RN 0.86 requires exactly one threshold; 1% keeps the old "any part visible" behaviour.
@@ -106,6 +112,11 @@ function SurahReader({ surah }: { surah: string }) {
   const [allThemes, setAllThemes] = useState<Theme[]>([]);
   const tafsir = useTafsir();
   const scale = scaleFor(sizeKey);
+  const canListen = hasRecitation(surahNumber);
+  const recitation = useRecitation(surahNumber);
+  const reciting = "ayah" in recitation.state ? recitation.state : null;
+  const recitingAyah = reciting?.ayah ?? null;
+  const reduceMotion = useReducedMotion();
 
   useEffect(() => {
     let active = true;
@@ -186,6 +197,7 @@ function SurahReader({ surah }: { surah: string }) {
   );
   useEffect(() => () => scheduler.cancel(), [scheduler]);
   const topRef = useRef<number | null>(null);
+  const visibleRef = useRef<Row[]>([]);
   // FlatList requires a stable callback; it only touches refs/stable values.
   const onViewableItemsChanged = useRef(
     ({ viewableItems }: { viewableItems: ListViewToken[] }) => {
@@ -196,6 +208,7 @@ function SurahReader({ surah }: { surah: string }) {
       if (top !== null) {
         topRef.current = top.first;
       }
+      visibleRef.current = visible;
       scheduler.update(visible);
     }
   ).current;
@@ -294,6 +307,21 @@ function SurahReader({ surah }: { surah: string }) {
     [scrollToAyah, surahNumber, scheduler, flash]
   );
 
+  // Keep the verse being recited on screen, moving only when it leaves.
+  useEffect(() => {
+    if (recitingAyah === null) {
+      return;
+    }
+    // The lowest row on screen may be cut off, so it doesn't count.
+    const onScreen = visibleRef.current;
+    const lowest = Math.max(...onScreen.map((r) => r.first));
+    const shown = onScreen.filter((r) => r.first !== lowest);
+    if (shown.some((r) => recitingAyah >= r.first && recitingAyah <= r.last)) {
+      return;
+    }
+    scrollToAyah(recitingAyah, !reduceMotion);
+  }, [recitingAyah, reduceMotion, scrollToAyah]);
+
   // Swapping views keeps your place (web re-runs the ?v= jump instead).
   const keepPlace = useRef<number | null>(null);
   const chooseView = useCallback((next: ReadView) => {
@@ -348,6 +376,8 @@ function SurahReader({ surah }: { surah: string }) {
           index={index}
           flash={flashKey === item.ayah.verseKey}
           onCommentary={setOpenAyah}
+          reciting={recitingAyah === item.ayah.ayah ? reciting?.words : null}
+          onListen={canListen ? recitation.play : undefined}
         />
       ) : (
         <ReadingParagraph
@@ -360,10 +390,26 @@ function SurahReader({ surah }: { surah: string }) {
               ? activeAyah
               : null
           }
+          reciting={
+            reciting &&
+            reciting.ayah >= item.first &&
+            reciting.ayah <= item.last
+              ? reciting
+              : null
+          }
           onSelect={setSelected}
         />
       ),
-    [scale, index, flashKey, activeAyah]
+    [
+      scale,
+      index,
+      flashKey,
+      activeAyah,
+      recitingAyah,
+      reciting,
+      canListen,
+      recitation.play,
+    ]
   );
 
   const header = useMemo(
@@ -474,7 +520,8 @@ function SurahReader({ surah }: { surah: string }) {
           windowSize={9}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{
-            paddingBottom: insets.bottom + space.xxl,
+            paddingBottom:
+              insets.bottom + space.xxl + (canListen ? DOCK_ROOM : 0),
             paddingHorizontal: space.lg,
           }}
         />
@@ -494,6 +541,13 @@ function SurahReader({ surah }: { surah: string }) {
           index={index}
           tafsir={tafsir}
           onClose={() => setSelected(null)}
+          onListen={canListen ? recitation.play : undefined}
+        />
+      ) : null}
+      {status === "ready" && canListen ? (
+        <RecitationDock
+          recitation={recitation}
+          onListen={() => recitation.play(topRef.current ?? 1)}
         />
       ) : null}
       {panel === "display" ? (

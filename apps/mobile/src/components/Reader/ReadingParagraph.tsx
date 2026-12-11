@@ -6,6 +6,7 @@ import { Platform, Text as RNText } from "react-native";
 import { type as typeScale, useTheme } from "../../theme";
 import { ArabicText } from "../../ui";
 import type { ReadingChunk } from "./chunks";
+import { RecitedWords } from "./RecitedWords";
 
 /** Reading view: one paragraph of flowing Arabic (web ReadingText's
  *  `.reading-text`), each ayah closed by its Arabic-Indic number. Tapping a
@@ -17,11 +18,14 @@ export const ReadingParagraph = memo(
     chunk,
     scale,
     activeAyah,
+    reciting = null,
     onSelect,
   }: {
     chunk: ReadingChunk;
     scale: number;
     activeAyah: number | null;
+    /** The verse being recited, if it is in this paragraph, and its words. */
+    reciting?: { ayah: number; words: readonly number[] } | null;
     onSelect: (a: Ayah) => void;
   }) => {
     const { colors } = useTheme();
@@ -46,12 +50,16 @@ export const ReadingParagraph = memo(
             onPress={() => onSelect(a)}
             suppressHighlighting
             style={
-              a.ayah === activeAyah
+              a.ayah === activeAyah || a.ayah === reciting?.ayah
                 ? { backgroundColor: colors.indigoWash }
                 : undefined
             }
           >
-            {a.arabic}
+            {a.ayah === reciting?.ayah ? (
+              <RecitedWords arabic={a.arabic} words={reciting.words} />
+            ) : (
+              a.arabic
+            )}
             {/* no-break space keeps the number on the verse's last line (web: nowrap) */}
             {" "}
             <RNText style={{ color: colors.indigo }}>
