@@ -111,7 +111,7 @@ function SimilarPicture() {
   );
 }
 
-export default function FrontPage({ onEnter }: { onEnter: () => void }) {
+export default function FrontPage() {
   usePageMeta();
   return (
     <main className="front" id="main-content">
@@ -157,7 +157,7 @@ export default function FrontPage({ onEnter }: { onEnter: () => void }) {
               you did it.
             </p>
             <div className="front-actions">
-              <Link to="/" className="btn front-btn" onClick={onEnter}>
+              <Link to="/" className="btn front-btn">
                 Start reading
               </Link>
               <Link to="/circles" className="btn secondary front-btn">

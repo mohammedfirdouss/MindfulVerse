@@ -96,7 +96,7 @@ test("read, reflect and come back offline", async ({
   await expect(page.getByText(REFLECTION, { exact: true })).toBeVisible();
 });
 
-test("a new device opens on the front page until it starts reading", async ({
+test("the welcome page leads into the app, and / stays Home", async ({
   page,
 }, testInfo) => {
   const port = FIRST_PORT + 10 + testInfo.parallelIndex;
@@ -109,18 +109,13 @@ test("a new device opens on the front page until it starts reading", async ({
   const home = page.getByRole("navigation", { name: "Sidebar navigation" });
 
   await page.goto(`${app}/`);
-  await expect(front).toBeVisible();
-  await page.reload();
-  await expect(front).toBeVisible();
-
-  await page.getByRole("link", { name: "Start reading" }).click();
-  await expect(home).toBeVisible();
-  await expect(front).toBeHidden();
-  await page.reload();
   await expect(home).toBeVisible();
   await expect(front).toBeHidden();
 
   await page.goto(`${app}/welcome`);
   await expect(front).toBeVisible();
+  await page.getByRole("link", { name: "Start reading" }).click();
+  await expect(home).toBeVisible();
+  await expect(front).toBeHidden();
   await server.close();
 });

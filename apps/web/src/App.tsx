@@ -1,10 +1,9 @@
 import { useAccount } from "@mindfulverse/core/sync/auth";
 import { onSyncStatus, syncNow } from "@mindfulverse/core/sync/engine";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 
 import AppShell from "./components/AppShell";
-import { enterApp, FRONT_PATHS, showsFrontPage } from "./lib/frontPage";
 import CheckIn from "./pages/CheckIn";
 import Home from "./pages/Home";
 import Journal from "./pages/Journal";
@@ -41,14 +40,6 @@ function ThemesRedirect() {
 export default function App() {
   const { refresh, user } = useAccount();
   const { pathname } = useLocation();
-  const [front, setFront] = useState(showsFrontPage);
-  // Any page inside the app, a deep link included, means they have entered.
-  useEffect(() => {
-    if (!FRONT_PATHS.has(pathname)) {
-      enterApp();
-      setFront(false);
-    }
-  }, [pathname]);
   useEffect(
     () =>
       onSessionChange(() => {
@@ -68,15 +59,11 @@ export default function App() {
     [refresh, user]
   );
 
-  if (pathname === "/welcome" || (pathname === "/" && front)) {
+  // The page to share with people who haven't opened the app yet.
+  if (pathname === "/welcome") {
     return (
       <Suspense fallback={null}>
-        <FrontPage
-          onEnter={() => {
-            enterApp();
-            setFront(false);
-          }}
-        />
+        <FrontPage />
       </Suspense>
     );
   }

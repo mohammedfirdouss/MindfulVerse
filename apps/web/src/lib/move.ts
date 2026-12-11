@@ -198,7 +198,7 @@ export function mergeStores(current: Store, incoming: Store): Store {
 
 // ---- the browser side ----
 
-export function readStore(): Store {
+function readStore(): Store {
   const store: Store = {};
   for (let i = 0; i < localStorage.length; i++) {
     const key = localStorage.key(i);

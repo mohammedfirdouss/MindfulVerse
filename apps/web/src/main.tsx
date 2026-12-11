@@ -16,7 +16,6 @@ import { BrowserRouter } from "react-router-dom";
 
 import App from "./App";
 import ErrorBoundary from "./components/ErrorBoundary";
-import { settleFrontPage } from "./lib/frontPage";
 import { moveToNewAddress } from "./lib/move";
 import { applyTheme, getTheme } from "./lib/theme";
 
@@ -24,7 +23,6 @@ import "./index.css";
 
 /** Everything that starts the app. Runs only when the page is staying. */
 function boot() {
-  settleFrontPage(); // first: it reads whether anything was stored before
   // A fresh deploy activates its service worker seconds after the (stale,
   // precached) page renders — reload once when it takes control so a single
   // refresh shows the latest build instead of two. The guard skips the very
