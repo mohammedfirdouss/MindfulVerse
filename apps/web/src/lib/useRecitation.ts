@@ -22,8 +22,9 @@ import { functionUrl } from "../platform/functionUrl";
 interface Player {
   /** Plays the surah from `ayah`. */
   play: (ayah: number) => void;
-  /** Switches reciter, carrying on from `ayah` if one is playing. */
-  choose: (id: ReciterId, ayah: number | null) => void;
+  /** Switches reciter at `ayah` if one is under way, still paused if it
+   *  was paused. */
+  choose: (id: ReciterId, ayah: number | null, paused: boolean) => void;
   pause: () => void;
   resume: () => void;
   stop: () => void;
@@ -128,14 +129,14 @@ function createPlayer(
     return a;
   };
 
-  const play = async (ayah: number) => {
+  const play = async (ayah: number, paused = false) => {
     if (!navigator.onLine) {
       dispatch({ type: "offline" });
       return;
     }
     request += 1;
     const mine = request;
-    wanted = true;
+    wanted = !paused;
     dispatch({ ayah, type: "start" });
     try {
       const t =
@@ -148,6 +149,7 @@ function createPlayer(
       const a = element(t);
       a.currentTime = ayahStartSeconds(t, ayah);
       if (!wanted) {
+        dispatch({ type: "paused" });
         return;
       }
       await a.play();
@@ -168,7 +170,7 @@ function createPlayer(
   };
 
   return {
-    choose: (id, ayah) => {
+    choose: (id, ayah, paused) => {
       saveReciter(id);
       reciter = id;
       timing = null;
@@ -177,7 +179,7 @@ function createPlayer(
       if (ayah === null) {
         dispatch({ type: "stop" });
       } else {
-        void play(ayah);
+        void play(ayah, paused);
       }
     },
     dispose: () => {
@@ -218,9 +220,9 @@ export function useRecitation(surah: number, base: string): Recitation {
   // Leaving the surah stops it and lets go of the stream.
   useEffect(() => player.dispose, [player]);
   return {
-    choose: (id, ayah) => {
+    choose: (id, ayah, paused) => {
       setReciter(id);
-      player.choose(id, ayah);
+      player.choose(id, ayah, paused);
     },
     pause: player.pause,
     play: player.play,

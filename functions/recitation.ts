@@ -29,6 +29,8 @@ const TOKEN_MARGIN_S = 60;
 const MAX_KEPT = 300;
 const SURAH_PATTERN = /^\d{1,3}$/u;
 const USER_AGENT = "MindfulVerse/1.0";
+// A hung call to Quran Foundation gives up, so it isn't shared for long.
+const QF_TIMEOUT_MS = 15_000;
 
 const QF_HOSTS = {
   prelive: {
@@ -194,6 +196,7 @@ export const createQfClient = (
         "User-Agent": USER_AGENT,
       },
       method: "POST",
+      signal: AbortSignal.timeout(QF_TIMEOUT_MS),
     });
 
   const newToken = async (): Promise<Token> => {
@@ -237,6 +240,7 @@ export const createQfClient = (
           "x-auth-token": await currentToken(),
           "x-client-id": config.clientId,
         },
+        signal: AbortSignal.timeout(QF_TIMEOUT_MS),
       });
     let res = await call();
     if (res.status === HTTP_UNAUTHORIZED) {

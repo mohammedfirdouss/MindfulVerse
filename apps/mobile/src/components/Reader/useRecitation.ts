@@ -38,8 +38,9 @@ const UPDATE_MS = 100;
 export interface Recitation {
   state: Recital;
   reciter: ReciterId;
-  /** Switches reciter, carrying on from `ayah` if one is playing. */
-  choose: (id: ReciterId, ayah: number | null) => void;
+  /** Switches reciter at `ayah` if one is under way, still paused if it
+   *  was paused. */
+  choose: (id: ReciterId, ayah: number | null, paused: boolean) => void;
   play: (ayah: number) => void;
   pause: () => void;
   resume: () => void;
@@ -97,14 +98,14 @@ export function useRecitation(surah: number, base: string): Recitation {
 
   // Stable, so memoised verse rows keep their onListen.
   const actions = useMemo(() => {
-    const play = async (ayah: number) => {
+    const play = async (ayah: number, paused = false) => {
       if (!nativeSyncTriggers.isOnline()) {
         dispatch({ type: "offline" });
         return;
       }
       request.current += 1;
       const mine = request.current;
-      wanted.current = true;
+      wanted.current = !paused;
       dispatch({ ayah, type: "start" });
       try {
         const t =
@@ -124,8 +125,12 @@ export function useRecitation(surah: number, base: string): Recitation {
           loaded.current = true;
         }
         await player.seekTo(ayahStartSeconds(t, ayah));
-        if (mine === request.current && wanted.current) {
-          player.play();
+        if (mine === request.current) {
+          if (wanted.current) {
+            player.play();
+          } else {
+            dispatch({ type: "paused" });
+          }
         }
       } catch (error) {
         if (mine === request.current) {
@@ -137,7 +142,7 @@ export function useRecitation(surah: number, base: string): Recitation {
       }
     };
     return {
-      choose: (id: ReciterId, ayah: number | null) => {
+      choose: (id: ReciterId, ayah: number | null, paused: boolean) => {
         saveReciter(id);
         setReciter(id);
         reciterRef.current = id;
@@ -148,7 +153,7 @@ export function useRecitation(surah: number, base: string): Recitation {
         if (ayah === null) {
           dispatch({ type: "stop" });
         } else {
-          void play(ayah);
+          void play(ayah, paused);
         }
       },
       pause: () => {

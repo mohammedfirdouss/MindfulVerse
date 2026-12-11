@@ -122,11 +122,10 @@ export default function Privacy() {
           with Google”.
         </li>
         <li>
-          <strong>Quran Foundation</strong> provides the recitations through
-          its API. When you play one, our server asks their API when each verse
-          and word is recited, sending only the reciter and surah. The audio
-          streams from their server, which sees your IP address like any
-          website.
+          <strong>Quran Foundation</strong> provides the recitations through its
+          API. When you play one, our server asks their API when each verse and
+          word is recited, sending only the reciter and surah. The audio streams
+          from their server, which sees your IP address like any website.
         </li>
       </ul>
       <p>

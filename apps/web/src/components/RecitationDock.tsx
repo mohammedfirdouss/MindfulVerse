@@ -29,7 +29,11 @@ export default function RecitationDock({
         onChange={(e) => {
           const next = reciterById(e.target.value);
           if (next) {
-            recitation.choose(next.id, "ayah" in state ? state.ayah : null);
+            recitation.choose(
+              next.id,
+              "ayah" in state ? state.ayah : null,
+              state.status === "paused"
+            );
           }
         }}
       >

@@ -163,7 +163,8 @@ export function RecitationDock({
                     if (!chosen) {
                       recitation.choose(
                         r.id,
-                        "ayah" in state ? state.ayah : null
+                        "ayah" in state ? state.ayah : null,
+                        state.status === "paused"
                       );
                     }
                   }}
