@@ -27,6 +27,7 @@ const SessionPlayer = lazy(() => import("./pages/SessionPlayer"));
 const SurahJournal = lazy(() => import("./pages/SurahJournal"));
 const Topics = lazy(() => import("./pages/Topics"));
 const Khatm = lazy(() => import("./pages/Khatm"));
+const FrontPage = lazy(() => import("./pages/FrontPage"));
 
 // All routes are declared here ONCE so feature agents never touch this file —
 // each agent owns its own page component under src/pages.
@@ -38,6 +39,7 @@ function ThemesRedirect() {
 
 export default function App() {
   const { refresh, user } = useAccount();
+  const { pathname } = useLocation();
   useEffect(
     () =>
       onSessionChange(() => {
@@ -56,6 +58,15 @@ export default function App() {
       }),
     [refresh, user]
   );
+
+  // The page to share with people who haven't opened the app yet.
+  if (pathname === "/welcome") {
+    return (
+      <Suspense fallback={null}>
+        <FrontPage />
+      </Suspense>
+    );
+  }
 
   return (
     <AppShell>
