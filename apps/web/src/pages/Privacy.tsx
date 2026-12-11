@@ -122,9 +122,11 @@ export default function Privacy() {
           with Google”.
         </li>
         <li>
-          <strong>Quran Foundation</strong> serves the recitation. Playing one
-          streams the audio from their server, which sees your IP address like
-          any website.
+          <strong>Quran Foundation</strong> provides the recitations through
+          its API. When you play one, our server asks their API when each verse
+          and word is recited, sending only the reciter and surah. The audio
+          streams from their server, which sees your IP address like any
+          website.
         </li>
       </ul>
       <p>
@@ -165,6 +167,11 @@ export default function Privacy() {
         for people 13 and over, or with a parent’s permission. If you think a
         child under 13 has made an account without one, write to us and we will
         delete it.
+      </p>
+
+      <p>
+        Using the app also means agreeing to our{" "}
+        <Link to="/terms">terms of use</Link>.
       </p>
 
       <h2>Questions</h2>
