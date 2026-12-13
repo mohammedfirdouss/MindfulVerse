@@ -23,6 +23,19 @@ export default defineConfig({
       name: "Recitation",
       source: "functions/recitation.ts",
     },
+    reflections: {
+      env: {
+        QF_CLIENT_ID: { required: true, value: process.env.QF_CLIENT_ID },
+        QF_CLIENT_SECRET: {
+          required: true,
+          value: process.env.QF_CLIENT_SECRET,
+        },
+        // "production" in production; anything else uses prelive.
+        QF_ENV: { required: false, value: process.env.QF_ENV },
+      },
+      name: "Reflections",
+      source: "functions/reflections.ts",
+    },
     sendreminders: {
       env: {
         EXPO_ACCESS_TOKEN: {
