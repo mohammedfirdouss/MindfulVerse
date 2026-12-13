@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  FOLLOW_UP_ANSWERS,
+  FOLLOW_UP_COPY,
   FOLLOW_UP_MAX_MS,
   FOLLOW_UP_MIN_MS,
   FOLLOW_UP_SKIP_MS,
@@ -294,5 +296,26 @@ describe(remapFollowUpIds, () => {
       lastActedDay: "Fri Oct 30 2026",
       skipped: { kept: 2, new: 1 },
     });
+  });
+});
+
+describe("follow-up card words", () => {
+  const words = [...FOLLOW_UP_ANSWERS, ...Object.values(FOLLOW_UP_COPY)];
+
+  it("are sentence case with no long dashes or middle dots", () => {
+    for (const w of words) {
+      expect(w.slice(1)).toBe(w.slice(1).toLowerCase());
+      expect(w).not.toMatch(/[—·]/u);
+    }
+  });
+
+  it("give each action one distinct name", () => {
+    expect(new Set(words).size).toBe(words.length);
+  });
+
+  it("read back every answer the card offers", () => {
+    for (const answer of FOLLOW_UP_ANSWERS) {
+      expect(parseFollowUpBody(`${answer}\n\nA note`).answer).toBe(answer);
+    }
   });
 });
