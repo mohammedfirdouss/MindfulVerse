@@ -14,6 +14,7 @@ import {
   scaleFor,
 } from "@mindfulverse/core/readingPrefs";
 import type { ReadView } from "@mindfulverse/core/readingPrefs";
+import { followScroll } from "@mindfulverse/core/recitationFollow";
 import { countWords } from "@mindfulverse/core/similar";
 import type { Ayah, SurahMeta, Theme } from "@mindfulverse/core/types";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -35,7 +36,6 @@ import ReadingText, { BASMALAH } from "../components/ReadingText";
 import RecitationDock from "../components/RecitationDock";
 import VerseBlock from "../components/VerseBlock";
 import VerseSheet from "../components/VerseSheet";
-import { followScroll } from "../lib/recitationFollow";
 import { findVerseElement, useHoldVerse } from "../lib/useHoldVerse";
 import { useLastReadTracker } from "../lib/useLastReadTracker";
 import { usePrefersReducedMotion } from "../lib/usePrefersReducedMotion";

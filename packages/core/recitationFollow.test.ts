@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { followScroll } from "./recitationFollow";
+import { followScroll, partOf } from "./recitationFollow";
 
 const band = { bottom: 600, top: 16 };
 
@@ -27,5 +27,29 @@ describe(followScroll, () => {
   it("brings a tall verse's start into view before its first word lights", () => {
     expect(followScroll({ bottom: 2700, top: 700 }, null, band)).toBe(684);
     expect(followScroll({ bottom: 2000, top: -500 }, null, band)).toBe(0);
+  });
+});
+
+describe(partOf, () => {
+  const block = { bottom: 1100, top: 100 };
+
+  it("places words by their share of the block", () => {
+    expect(partOf(block, 1, 1, 10)).toStrictEqual({ bottom: 200, top: 100 });
+    expect(partOf(block, 6, 10, 10)).toStrictEqual({ bottom: 1100, top: 600 });
+  });
+
+  it("is at least a line tall, inside the block", () => {
+    expect(partOf(block, 5, 5, 100, 48)).toStrictEqual({
+      bottom: 188,
+      top: 140,
+    });
+    expect(partOf(block, 100, 100, 100, 48)).toStrictEqual({
+      bottom: 1100,
+      top: 1090,
+    });
+  });
+
+  it("is the whole block when there are no words", () => {
+    expect(partOf(block, 1, 1, 0)).toStrictEqual(block);
   });
 });
