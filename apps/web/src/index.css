@@ -661,6 +661,24 @@ p.eyebrow + h1 {
   margin-top: 0;
 }
 
+/* Reflections from others: the reader's name over their words. */
+.reflections > .commentary-open {
+  margin-top: 0;
+}
+.reflection-author {
+  margin: 0 0 4px;
+  font-family: var(--font-read);
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+.reflections .tafsir p {
+  white-space: pre-line;
+}
+.reflections .tafsir p:last-child {
+  margin-bottom: 0;
+}
+
 /* --- Form fields --- */
 .field {
   display: block;

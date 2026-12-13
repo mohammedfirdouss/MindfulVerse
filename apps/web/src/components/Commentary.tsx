@@ -5,6 +5,7 @@ import type { Ayah, SurahTafsir } from "@mindfulverse/core/types";
 import { useCallback, useId, useState } from "react";
 
 import { coveringAyah } from "../lib/tafsirCovering";
+import OthersReflections from "./OthersReflections";
 import RelatedVerses from "./RelatedVerses";
 import Sheet from "./Sheet";
 import SimilarWording from "./SimilarWording";
@@ -125,6 +126,7 @@ export function CommentaryBody({
       <VerseBrief ayah={ayah} />
       <RelatedVerses ayah={ayah} onNavigate={onNavigate} />
       <SimilarWording ayah={ayah} onNavigate={onNavigate} />
+      <OthersReflections ayah={ayah} />
       <h3 className="deeper-heading">{commentaryTitle(ayah, source)}</h3>
       <button
         type="button"

@@ -16,7 +16,7 @@ export default function Terms() {
     <article className="stack privacy">
       <header>
         <h1>Terms of use</h1>
-        <p className="soft">Last updated 11 December 2026</p>
+        <p className="soft">Last updated 13 December 2026</p>
       </header>
 
       <p>
@@ -51,14 +51,15 @@ export default function Terms() {
 
       <h2>The Qur’an and other content</h2>
       <p>
-        The Qur’an text, translation, commentary, word meanings and recitations
-        come from others and keep their own licences. They are credited where
-        they appear and in the project’s acknowledgments. Please don’t copy them
-        out of the app for other uses without checking their licence.
+        The Qur’an text, translation, commentary, word meanings, recitations and
+        other readers’ reflections come from others and keep their own licences.
+        They are credited where they appear and in the project’s
+        acknowledgments. Please don’t copy them out of the app for other uses
+        without checking their licence.
       </p>
       <p>
-        The recitations and their timings come from Quran Foundation’s API, and
-        their{" "}
+        The recitations, their timings and the reflections from QuranReflect
+        come from Quran Foundation’s API, and their{" "}
         <a
           href="https://api-docs.quran.foundation/legal/developer-terms/"
           target="_blank"
@@ -66,8 +67,8 @@ export default function Terms() {
         >
           developer terms
         </a>{" "}
-        apply to them. The audio streams from their server and is never stored
-        by the app.
+        apply to them. The audio streams from their server, and neither it nor
+        the reflections are stored by the app.
       </p>
 
       <h2>No guarantees</h2>

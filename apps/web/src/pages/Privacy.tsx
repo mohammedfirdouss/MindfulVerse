@@ -16,7 +16,7 @@ export default function Privacy() {
     <article className="stack privacy">
       <header>
         <h1>Privacy</h1>
-        <p className="soft">Last updated 11 December 2026</p>
+        <p className="soft">Last updated 13 December 2026</p>
       </header>
 
       <p>
@@ -122,15 +122,18 @@ export default function Privacy() {
           with Google”.
         </li>
         <li>
-          <strong>Quran Foundation</strong> provides the recitations through its
-          API. When you play one, our server asks their API when each verse and
-          word is recited, sending only the reciter and surah. The audio streams
+          <strong>Quran Foundation</strong> provides the recitations and the
+          reflections from QuranReflect through its API. When you play a
+          recitation, our server asks their API when each verse and word is
+          recited, sending only the reciter and surah. When you ask to see what
+          others reflected, our server sends only the verse. The audio streams
           from their server, which sees your IP address like any website.
         </li>
       </ul>
       <p>
         The Qur’an text, translation, commentary and fonts are part of the app
-        itself, so reading never calls anyone else. Only listening does.
+        itself, so reading never calls anyone else. Only listening and seeing
+        others’ reflections do.
       </p>
 
       <h2>Deleting your data</h2>
