@@ -8,6 +8,7 @@ import {
   clampStart,
   dayLine,
   juzStart,
+  latestStart,
   manzilRange,
 } from "./khatmModel";
 
@@ -44,6 +45,15 @@ describe(clampStart, () => {
     expect(clampStart("2026-11-25", "2026-11-29", MANZIL_DAYS)).toBe(
       "2026-11-25"
     );
+  });
+});
+
+describe(latestStart, () => {
+  it("is a year from today, where stepping later stops", () => {
+    expect(latestStart("2026-11-29")).toBe("2027-11-29");
+    expect(latestStart("2027-02-28")).toBe("2028-02-28");
+    const last = latestStart("2026-11-29");
+    expect(clampStart(addDays(last, 1), "2026-11-29")).toBe(last);
   });
 });
 
