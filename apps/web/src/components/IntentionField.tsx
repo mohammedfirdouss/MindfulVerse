@@ -43,7 +43,10 @@ export default function IntentionField({
   onDraft: (draft: string) => void;
 }) {
   const [saved] = useState<string | null>(() => currentIntention(surah));
-  const [editing, setEditing] = useState(false);
+  // A change left unsaved earlier reopens as a change.
+  const [editing, setEditing] = useState(
+    () => saved !== null && draft.trim() !== "" && draft.trim() !== saved
+  );
   const inputId = useId();
 
   if (saved !== null && !editing) {

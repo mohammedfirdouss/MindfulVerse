@@ -16,6 +16,10 @@ import {
   loadSurahTafsir,
   loadTafsirIndex,
 } from "@mindfulverse/core/data";
+import {
+  readIntentionDraft,
+  writeIntentionDraft,
+} from "@mindfulverse/core/drafts";
 import { getEntries } from "@mindfulverse/core/journal";
 import {
   getSurahTadabbur,
@@ -223,7 +227,9 @@ function TadabburPage() {
     [n]
   );
 
-  const [intentionDraft, setIntentionDraft] = useState("");
+  const [intentionDraft, setIntentionDraft] = useState(() =>
+    readIntentionDraft(n)
+  );
   const [intentionFailed, setIntentionFailed] = useState(false);
 
   // Begin and Continue keep a typed intention; a failed save stays put.
@@ -232,6 +238,7 @@ function TadabburPage() {
       setIntentionFailed(true);
       return;
     }
+    writeIntentionDraft(n, "");
     setIntentionDraft("");
     setIntentionFailed(false);
     begin(at);
@@ -437,6 +444,7 @@ function TadabburPage() {
             surah={n}
             draft={intentionDraft}
             onDraft={(d) => {
+              writeIntentionDraft(n, d);
               setIntentionDraft(d);
               setIntentionFailed(false);
             }}

@@ -638,6 +638,7 @@ describe("unsaved drafts when the account changes", () => {
     "mindfulverse.tadabburDrafts.v1:2",
     "mindfulverse.tadabburDrafts.v1:114",
     "mindfulverse.sessionDraft.v1:gratitude",
+    "mindfulverse.intentionDraft.v1:94",
   ];
   const leftBehind = () => DRAFTS.filter((k) => store.has(k));
 

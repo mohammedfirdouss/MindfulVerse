@@ -8,6 +8,10 @@ import {
   loadTafsirIndex,
 } from "@mindfulverse/core/data";
 import {
+  readIntentionDraft,
+  writeIntentionDraft,
+} from "@mindfulverse/core/drafts";
+import {
   CLOUD_COPY,
   getCloudOptIn,
   setCloudOptIn,
@@ -630,7 +634,9 @@ function SurahTadabburPage() {
   /** -1 = about screen, 0..count-1 = a verse, count = completion. */
   const [phase, setPhase] = useState(-1);
   const [started, setStarted] = useState(false);
-  const [intentionDraft, setIntentionDraft] = useState("");
+  const [intentionDraft, setIntentionDraft] = useState(() =>
+    validSurah ? readIntentionDraft(surahNumber) : ""
+  );
   // Restored from storage; every change is written back (saveTadabburDraft),
   // so leaving never loses words and needs no warning.
   const [drafts, setDrafts] = useState<Record<string, ReflectionDraft>>(() =>
@@ -734,9 +740,14 @@ function SurahTadabburPage() {
 
   const mounted = useMounted(phase);
 
+  function changeIntentionDraft(d: string) {
+    writeIntentionDraft(surahNumber, d);
+    setIntentionDraft(d);
+  }
+
   function begin(at: number) {
     keepIntention(surahNumber, name, intentionDraft);
-    setIntentionDraft("");
+    changeIntentionDraft("");
     if (!started) {
       track({ sessionId: `surah-${surahNumber}`, type: "session_start" });
       setStarted(true);
@@ -841,7 +852,7 @@ function SurahTadabburPage() {
           <IntentionField
             surah={surahNumber}
             draft={intentionDraft}
-            onDraft={setIntentionDraft}
+            onDraft={changeIntentionDraft}
           />
         </FadeRise>
         <FadeRise show={mounted} reduce={reduce} delay={reduce ? 0 : 120}>

@@ -78,7 +78,10 @@ export function IntentionField({
   const [saved] = useState<string | null>(() =>
     currentIntention(getEntries(), surah)
   );
-  const [editing, setEditing] = useState(false);
+  // A change left unsaved earlier reopens as a change.
+  const [editing, setEditing] = useState(
+    () => saved !== null && draft.trim() !== "" && draft.trim() !== saved
+  );
   const [focused, setFocused] = useState(false);
   const [input, setInput] = useState<TextInputInstance | null>(null);
 
