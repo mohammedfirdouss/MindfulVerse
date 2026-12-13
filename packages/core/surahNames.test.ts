@@ -1,6 +1,16 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { describe, expect, it } from "vitest";
 
-import { arabicSurahName, revelationPlace } from "./surahNames";
+import { arabicSurahName, ayahCount, revelationPlace } from "./surahNames";
+
+const SURAHS = JSON.parse(
+  readFileSync(
+    join(import.meta.dirname, "../../apps/web/public/data/surahs.json"),
+    "utf-8"
+  )
+) as { number: number; ayahCount: number }[];
 
 describe("surahNames", () => {
   it("names every surah and none beyond", () => {
@@ -22,5 +32,14 @@ describe("surahNames", () => {
     for (let n = 1; n <= 114; n++) {
       expect(arabicSurahName(n)).not.toMatch(/^سُورَةُ|^سورة/u);
     }
+  });
+
+  it("counts each surah's verses as the bundled list does", () => {
+    for (const s of SURAHS) {
+      expect(ayahCount(s.number)).toBe(s.ayahCount);
+    }
+    expect(SURAHS).toHaveLength(114);
+    expect(ayahCount(0)).toBeUndefined();
+    expect(ayahCount(115)).toBeUndefined();
   });
 });

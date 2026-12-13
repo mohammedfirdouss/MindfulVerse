@@ -35,6 +35,7 @@
     "./sessionDraft": "./sessionDraft.ts",
     "./readingPrefs": "./readingPrefs.ts",
     "./recitation": "./recitation.ts",
+    "./reflections": "./reflections.ts",
     "./reflectionPrompts": "./reflectionPrompts.ts",
     "./relatedVerses": "./relatedVerses.ts",
     "./similar": "./similar.ts",
