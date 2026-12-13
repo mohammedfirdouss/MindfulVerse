@@ -17,6 +17,7 @@ import {
   deeperLookTitle,
 } from "./commentary";
 import type { TafsirIndex } from "./commentary";
+import { OthersReflections } from "./OthersReflections";
 import { RelatedVerses, SectionHeading } from "./RelatedVerses";
 import { SimilarWording } from "./SimilarWording";
 import type { Tafsir } from "./useTafsir";
@@ -68,6 +69,7 @@ export function CommentaryBody({
       <VerseBrief ayah={ayah} />
       <RelatedVerses ayah={ayah} onOpenVerse={openVerse} />
       <SimilarWording ayah={ayah} onOpenVerse={openVerse} />
+      <OthersReflections ayah={ayah} />
       <SectionHeading>{commentaryTitle(ayah, source)}</SectionHeading>
       <Pressable
         accessibilityRole="button"
