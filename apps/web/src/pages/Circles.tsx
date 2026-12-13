@@ -678,7 +678,7 @@ export default function Circles() {
   } else if (!user) {
     start = (
       <ClothLead
-        title={CIRCLES_INTRO}
+        title="Start a circle"
         mark={<ReadersMark />}
         actions={
           <Link to="/account" className="btn cloth-btn">
@@ -728,7 +728,8 @@ export default function Circles() {
     <div className="stack circles">
       <header>
         <h1>Circles</h1>
-        <p className="soft circles-intro">{PRIVACY_LINE}</p>
+        <p className="soft circles-intro">{CIRCLES_INTRO}</p>
+        <p className="soft circles-privacy">{PRIVACY_LINE}</p>
       </header>
       {created && (
         <p className="notice-wash" role="status">

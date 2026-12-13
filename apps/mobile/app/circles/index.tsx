@@ -143,6 +143,7 @@ export default function Circles() {
 
   return (
     <Screen edges="bottom">
+      <Text variant="soft">{CIRCLES_INTRO}</Text>
       <Text variant="soft">{PRIVACY_LINE}</Text>
 
       {created ? (
@@ -199,7 +200,7 @@ export default function Circles() {
 
       {start === "signed-out" ? (
         <ClothLead
-          title={CIRCLES_INTRO}
+          title="Start a circle"
           mark={<CirclesIcon color={cloth.strong} size={34} />}
           actions={
             <Button
