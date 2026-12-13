@@ -12,6 +12,7 @@ import {
   endKhatm,
   formatStartNote,
   getKhatm,
+  hijriDate,
   isDone,
   isFinished,
   KHATM_DAYS,
@@ -279,5 +280,35 @@ describe("saved on the device", () => {
     expect(planLength(getKhatm() as KhatmPlan)).toBe(7);
     localStorage.setItem("mindfulverse.khatm.v1", "{bad json");
     expect(getKhatm()).toBeNull();
+  });
+});
+
+describe(hijriDate, () => {
+  const umalqura = (day: string) =>
+    new Intl.DateTimeFormat("en-u-ca-islamic-umalqura-nu-latn", {
+      day: "numeric",
+      month: "numeric",
+      timeZone: "UTC",
+      year: "numeric",
+    })
+      .formatToParts(new Date(`${day}T00:00:00Z`))
+      .filter((p) => p.type !== "literal" && p.type !== "era")
+      .map((p) => Number(p.value));
+
+  it("gives the Umm al-Qura date with our own month names", () => {
+    expect(umalqura("2026-12-14")).toStrictEqual([7, 5, 1448]);
+    expect(hijriDate("2026-12-14")).toBe("5 Rajab 1448");
+    expect(hijriDate("2027-03-20")).toBe("12 Shawwal 1448");
+  });
+
+  it("names the start of Ramadan", () => {
+    expect(umalqura("2027-02-08")).toStrictEqual([9, 1, 1448]);
+    expect(hijriDate("2027-02-08")).toBe("Start of Ramadan, 1 Ramadan 1448");
+    expect(hijriDate("2027-02-09")).toBe("2 Ramadan 1448");
+  });
+
+  it("crosses the Hijri year", () => {
+    expect(hijriDate("2027-06-05")).toBe("30 Dhu al-Hijjah 1448");
+    expect(hijriDate("2027-06-06")).toBe("1 Muharram 1449");
   });
 });

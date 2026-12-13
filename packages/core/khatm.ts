@@ -270,6 +270,71 @@ export function formatStartNote(
   return `Your Khatm plan starts on ${shortDate(startDay, now)}.`;
 }
 
+const HIJRI_MONTHS = [
+  "Muharram",
+  "Safar",
+  "Rabi' al-Awwal",
+  "Rabi' al-Akhir",
+  "Jumada al-Ula",
+  "Jumada al-Akhirah",
+  "Rajab",
+  "Sha'ban",
+  "Ramadan",
+  "Shawwal",
+  "Dhu al-Qa'dah",
+  "Dhu al-Hijjah",
+];
+const RAMADAN = 9;
+
+export const HIJRI_NOTE = "Islamic dates may differ by a day where you live.";
+
+let umalqura: Intl.DateTimeFormat | null | undefined;
+
+/** Umm al-Qura dates from the device's Intl, or null where it has none. */
+function umalquraFormat(): Intl.DateTimeFormat | null {
+  if (umalqura === undefined) {
+    try {
+      const f = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura-nu-latn", {
+        calendar: "islamic-umalqura",
+        day: "numeric",
+        month: "numeric",
+        numberingSystem: "latn",
+        timeZone: "UTC",
+        year: "numeric",
+      });
+      umalqura = f.resolvedOptions().calendar === "islamic-umalqura" ? f : null;
+    } catch {
+      umalqura = null;
+    }
+  }
+  return umalqura;
+}
+
+/** "20 Sha'ban 1447" for a "YYYY-MM-DD" by Umm al-Qura, or "Start of
+ *  Ramadan, 1 Ramadan 1448" on its first day. Null where the device can't
+ *  tell, so the line is left out. */
+export function hijriDate(day: string): string | null {
+  const format = umalquraFormat();
+  const [y = Number.NaN, m = Number.NaN, d] = day.split("-").map(Number);
+  if (!format) {
+    return null;
+  }
+  try {
+    const parts = format.formatToParts(new Date(Date.UTC(y, m - 1, d)));
+    const part = (type: string) =>
+      Number(parts.find((p) => p.type === type)?.value);
+    const [hd, hm, hy] = [part("day"), part("month"), part("year")];
+    const month = HIJRI_MONTHS[hm - 1];
+    if (!(month && Number.isInteger(hd) && Number.isInteger(hy))) {
+      return null;
+    }
+    const date = `${hd} ${month} ${hy}`;
+    return hm === RAMADAN && hd === 1 ? `Start of Ramadan, ${date}` : date;
+  } catch {
+    return null;
+  }
+}
+
 // Saved on the device
 
 /** The stored plan, ended or not (sync needs ended ones too). */
