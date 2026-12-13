@@ -1,5 +1,6 @@
 import { track } from "@mindfulverse/core/analytics";
 import { addEntry, getEntries } from "@mindfulverse/core/journal";
+import { composeIntention } from "@mindfulverse/core/surahJournal";
 import { useState } from "react";
 import { TextInput, View } from "react-native";
 import type { TextInputInstance } from "react-native";
@@ -7,7 +8,33 @@ import type { TextInputInstance } from "react-native";
 import { tapSuccess } from "../../platform/haptics";
 import { fonts, radius, space, useTheme } from "../../theme";
 import { Button, Text } from "../../ui";
-import { composeIntention, currentIntention } from "./intention";
+import { currentIntention } from "./intention";
+
+/** Keeps a typed intention as the reader starts. False only when saving
+ *  failed, so the screen can stay put with the words still there. */
+export function keepIntention(
+  surah: number,
+  surahName: string,
+  draft: string
+): boolean {
+  const entry = composeIntention(
+    surah,
+    surahName,
+    draft,
+    currentIntention(getEntries(), surah)
+  );
+  if (!entry) {
+    return true;
+  }
+  try {
+    addEntry(entry);
+  } catch {
+    return false;
+  }
+  track({ context: "intention", type: "journal_save" });
+  tapSuccess();
+  return true;
+}
 
 export function IntentionQuote({
   label,
@@ -33,45 +60,27 @@ export function IntentionQuote({
   );
 }
 
+/** The draft lives with the screen, so Begin and Continue can keep it. */
 export function IntentionField({
   surah,
-  surahName,
-  onSaved,
+  draft,
+  onDraft,
+  failed,
   onFocusInput,
 }: {
   surah: number;
-  surahName: string;
-  onSaved?: () => void;
+  draft: string;
+  onDraft: (draft: string) => void;
+  failed: boolean;
   onFocusInput?: (input: TextInputInstance) => void;
 }) {
   const { colors } = useTheme();
-  const [saved, setSaved] = useState<string | null>(() =>
+  const [saved] = useState<string | null>(() =>
     currentIntention(getEntries(), surah)
   );
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState("");
   const [focused, setFocused] = useState(false);
-  const [failed, setFailed] = useState(false);
   const [input, setInput] = useState<TextInputInstance | null>(null);
-
-  function save() {
-    const entry = composeIntention(surah, surahName, draft);
-    if (!entry) {
-      return;
-    }
-    try {
-      addEntry(entry);
-    } catch {
-      setFailed(true);
-      return;
-    }
-    track({ context: "intention", type: "journal_save" });
-    tapSuccess();
-    setFailed(false);
-    setSaved(currentIntention(getEntries(), surah));
-    setEditing(false);
-    onSaved?.();
-  }
 
   if (saved !== null && !editing) {
     return (
@@ -82,7 +91,7 @@ export function IntentionField({
           title="Change"
           accessibilityLabel="Change why you’re reading this surah"
           onPress={() => {
-            setDraft(saved);
+            onDraft(saved);
             setEditing(true);
           }}
         />
@@ -107,10 +116,7 @@ export function IntentionField({
       <TextInput
         ref={setInput}
         value={draft}
-        onChangeText={(value) => {
-          setDraft(value);
-          setFailed(false);
-        }}
+        onChangeText={onDraft}
         onFocus={() => {
           setFocused(true);
           if (input) {
@@ -139,26 +145,16 @@ export function IntentionField({
           paddingTop: space.sm + 4,
         }}
       />
-      {draft.trim() !== "" || editing ? (
-        <View
-          style={{ alignItems: "center", flexDirection: "row", gap: space.md }}
-        >
+      {editing ? (
+        <View style={{ alignItems: "flex-start" }}>
           <Button
-            kind="secondary"
-            title="Save"
-            disabled={draft.trim() === ""}
-            onPress={save}
+            kind="ghost"
+            title="Cancel"
+            onPress={() => {
+              onDraft("");
+              setEditing(false);
+            }}
           />
-          {editing ? (
-            <Button
-              kind="ghost"
-              title="Cancel"
-              onPress={() => {
-                setEditing(false);
-                setFailed(false);
-              }}
-            />
-          ) : null}
         </View>
       ) : null}
       {failed ? (

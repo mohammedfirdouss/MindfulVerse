@@ -1,16 +1,16 @@
 import { getEntries, JOURNAL_SAVED_EVENT } from "@mindfulverse/core/journal";
 import { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 
 // A quiet, dismissible nudge to install the PWA. An icon on the home screen is
 // the strongest return-visit mechanic a backend-less app has.
 // It is earned, not demanded: it only appears once the user has saved a
-// reflection, so the ask comes after the app has given them something.
+// reflection, so the ask comes after the app has given them something. After a
+// first save it waits for the next page, never covering the save itself.
 // - Chromium/Android: captures `beforeinstallprompt` and offers a real install.
 // - iOS Safari: shows the "Share → Add to Home Screen" tip instead.
 
 const DISMISS_KEY = "mindfulverse.installDismissed.v1";
-// Let the "saved" confirmation land before asking for anything.
-const AFTER_SAVE_MS = 1500;
 
 interface BeforeInstallPromptEvent extends Event {
   prompt(): Promise<void>;
@@ -41,6 +41,8 @@ export default function InstallPrompt() {
     useState<BeforeInstallPromptEvent | null>(null);
   const [earned, setEarned] = useState(() => getEntries().length > 0);
   const [dismissed, setDismissed] = useState(readDismissed);
+  const { pathname } = useLocation();
+  const [savedOn, setSavedOn] = useState<string | null>(null);
 
   // Chromium fires this once, early — hold on to it until the prompt is earned.
   useEffect(() => {
@@ -56,19 +58,19 @@ export default function InstallPrompt() {
   }, [dismissed]);
 
   useEffect(() => {
-    if (earned || dismissed) {
+    if (earned || dismissed || savedOn !== null) {
       return;
     }
-    let t: number | undefined;
-    const onSaved = () => {
-      t = window.setTimeout(() => setEarned(true), AFTER_SAVE_MS);
-    };
+    const onSaved = () => setSavedOn(window.location.pathname);
     window.addEventListener(JOURNAL_SAVED_EVENT, onSaved);
-    return () => {
-      window.removeEventListener(JOURNAL_SAVED_EVENT, onSaved);
-      window.clearTimeout(t);
-    };
-  }, [earned, dismissed]);
+    return () => window.removeEventListener(JOURNAL_SAVED_EVENT, onSaved);
+  }, [earned, dismissed, savedOn]);
+
+  useEffect(() => {
+    if (savedOn !== null && pathname !== savedOn) {
+      setEarned(true);
+    }
+  }, [savedOn, pathname]);
 
   const showIosTip = isIos() && !isStandalone();
 

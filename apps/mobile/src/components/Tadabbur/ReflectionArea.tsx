@@ -613,7 +613,7 @@ export const ReflectionArea = memo(
             </Text>
           ) : canKeep && status === "idle" ? (
             <Text variant="muted" style={{ fontSize: 14 }}>
-              Draft kept
+              Draft saved on this device
             </Text>
           ) : null}
         </View>
