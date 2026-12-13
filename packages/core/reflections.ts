@@ -24,7 +24,7 @@ export const REFLECTIONS_CREDIT = "From QuranReflect";
 export const READ_ON_QURANREFLECT = "Read on QuranReflect";
 
 export const REFLECTIONS_SHOWN = 3;
-// Longer reflections are cut here and link to the whole one.
+// Longer reflections are cut here; each links to the whole one.
 export const REFLECTION_CLAMP_CHARS = 420;
 
 const POST_URL = "https://quranreflect.com/posts/";
@@ -139,31 +139,21 @@ export function parseReflections(json: unknown): Reflection[] {
   return list.slice(0, REFLECTIONS_SHOWN);
 }
 
-export interface ShownReflection {
-  paragraphs: string[];
-  /** True when the text was cut, so the whole one is a link away. */
-  clamped: boolean;
-}
-
 /** The reflection's paragraphs, cut at a word near `limit` characters. */
 export function clampReflection(
   body: string,
   limit: number = REFLECTION_CLAMP_CHARS
-): ShownReflection {
-  const clamped = body.length > limit;
+): string[] {
   let text = body;
-  if (clamped) {
+  if (body.length > limit) {
     const cut = body.slice(0, limit);
     const space = cut.search(/\s\S*$/u);
     text = `${(space > 0 ? cut.slice(0, space) : cut).trimEnd()}…`;
   }
-  return {
-    clamped,
-    paragraphs: text
-      .split(/\n{2,}/u)
-      .map((p) => p.trim())
-      .filter(Boolean),
-  };
+  return text
+    .split(/\n{2,}/u)
+    .map((p) => p.trim())
+    .filter(Boolean);
 }
 
 /** The verse range the reflections function is asked about. */

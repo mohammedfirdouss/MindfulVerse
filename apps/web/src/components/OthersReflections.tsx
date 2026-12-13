@@ -25,7 +25,7 @@ import { functionUrl } from "../platform/functionUrl";
 const REFLECTIONS_URL = functionUrl("reflections");
 
 function ReflectionItem({ reflection }: { reflection: Reflection }) {
-  const { paragraphs, clamped } = clampReflection(reflection.body);
+  const paragraphs = clampReflection(reflection.body);
   return (
     <li>
       <p className="reflection-author">{reflection.author}</p>
@@ -34,16 +34,14 @@ function ReflectionItem({ reflection }: { reflection: Reflection }) {
           <p key={i}>{p}</p>
         ))}
       </div>
-      {clamped && (
-        <a
-          className="commentary-open"
-          href={reflection.url}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          {READ_ON_QURANREFLECT}
-        </a>
-      )}
+      <a
+        className="commentary-open"
+        href={reflection.url}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        {READ_ON_QURANREFLECT}
+      </a>
     </li>
   );
 }

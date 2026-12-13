@@ -102,19 +102,13 @@ describe(parseReflections, () => {
 
 describe(clampReflection, () => {
   it("leaves a short reflection whole", () => {
-    expect(clampReflection("One.\n\nTwo.", 50)).toStrictEqual({
-      clamped: false,
-      paragraphs: ["One.", "Two."],
-    });
+    expect(clampReflection("One.\n\nTwo.", 50)).toStrictEqual(["One.", "Two."]);
   });
 
   it("cuts a long one at a word", () => {
     expect(
       clampReflection("Some words here.\n\nMore words follow", 24)
-    ).toStrictEqual({
-      clamped: true,
-      paragraphs: ["Some words here.", "More…"],
-    });
+    ).toStrictEqual(["Some words here.", "More…"]);
   });
 });
 

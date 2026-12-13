@@ -40,7 +40,7 @@ const actionStyle = {
 
 function ReflectionItem({ reflection }: { reflection: Reflection }) {
   const { colors } = useTheme();
-  const { paragraphs, clamped } = clampReflection(reflection.body);
+  const paragraphs = clampReflection(reflection.body);
   return (
     <View
       style={{
@@ -59,14 +59,12 @@ function ReflectionItem({ reflection }: { reflection: Reflection }) {
           {p}
         </Text>
       ))}
-      {clamped ? (
-        <ActionLink
-          accessibilityRole="link"
-          title={READ_ON_QURANREFLECT}
-          onPress={() => void Linking.openURL(reflection.url).catch(() => {})}
-          style={actionStyle}
-        />
-      ) : null}
+      <ActionLink
+        accessibilityRole="link"
+        title={READ_ON_QURANREFLECT}
+        onPress={() => void Linking.openURL(reflection.url).catch(() => {})}
+        style={actionStyle}
+      />
     </View>
   );
 }
