@@ -23,7 +23,7 @@ export const GOOGLE_RETURN_URL = "mindfulverse://account";
 export const GOOGLE_UNFINISHED =
   "Google sign-in didn't finish. Please try again.";
 const HTTP_UNAUTHORIZED = 401;
-export const NOT_SET_UP = "Accounts aren't available right now.";
+export const NOT_SET_UP = "Accounts aren’t available right now.";
 
 type Listener = () => void;
 const listeners = new Set<Listener>();

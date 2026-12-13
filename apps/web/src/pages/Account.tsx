@@ -283,13 +283,13 @@ export default function Account() {
         now = await recheckUser();
       } catch {
         setNotice(null);
-        setError("Couldn't reach the server. Nothing was deleted.");
+        setError("Couldn’t reach the server. Nothing was deleted.");
         return;
       }
       if (now?.id !== person.id) {
         await refresh();
         setNotice(null);
-        setError("You're no longer signed in to that account here.");
+        setError("You’re no longer signed in to that account here.");
         return;
       }
       // Only sign out once every delete succeeded — signing out on a partial
@@ -312,7 +312,7 @@ export default function Account() {
       ]);
       if (circles.error || rest.some((r) => r.error)) {
         setNotice(null);
-        setError("Couldn't delete everything. Please try again.");
+        setError("Couldn’t delete everything. Please try again.");
         return;
       }
       // A deleted circle no longer exists for anyone, this device included.
@@ -324,7 +324,7 @@ export default function Account() {
       if (!(await deleteAccount(person.id))) {
         setNotice(null);
         setError(
-          "Your synced data is deleted, but the account couldn't be. Please try again."
+          "Your synced data is deleted, but the account couldn’t be. Please try again."
         );
         return;
       }

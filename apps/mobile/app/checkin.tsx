@@ -658,7 +658,7 @@ export default function CheckIn() {
         {router.canGoBack() ? null : (
           <Button
             kind="ghost"
-            title="Go to Home"
+            title="Go home"
             onPress={() => router.navigate("/")}
           />
         )}

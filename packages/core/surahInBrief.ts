@@ -8,7 +8,7 @@ import type { SurahBrief } from "./types";
 
 export const IN_BRIEF_HEADING = "The surah in brief";
 export const IN_BRIEF_LEAD =
-  "Short explanations of the whole surah, part by part. Open only what you need.";
+  "Short explanations of the whole surah, passage by passage. Open only what you need.";
 export const PASSAGE_CREDIT =
   "Passage titles: Ayah Theme, from the Quranic Universal Library (QUL) by Tarteel.";
 

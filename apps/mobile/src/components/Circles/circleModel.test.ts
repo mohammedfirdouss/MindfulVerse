@@ -306,7 +306,7 @@ describe(resolveCircleLink, () => {
     const d = deps();
     const bad = {
       kind: "failed",
-      message: "This isn't a circle link.",
+      message: "This isn’t a circle link.",
       retry: false,
     };
     await expect(resolveCircleLink("nope!", d)).resolves.toStrictEqual(bad);
@@ -332,7 +332,7 @@ describe(resolveCircleLink, () => {
     });
     await expect(resolveCircleLink("abc234", d)).resolves.toStrictEqual({
       kind: "failed",
-      message: "This circle isn't available any more.",
+      message: "This circle isn’t available any more.",
       retry: false,
     });
     expect(d.join).not.toHaveBeenCalled();

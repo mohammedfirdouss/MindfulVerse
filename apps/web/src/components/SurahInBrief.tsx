@@ -49,7 +49,7 @@ export default function SurahInBrief({
         <summary>
           <span className="in-brief-heading">{IN_BRIEF_HEADING}</span>
           <span className="fold-range">{`${passages.length} ${
-            passages.length === 1 ? "part" : "parts"
+            passages.length === 1 ? "passage" : "passages"
           }`}</span>
         </summary>
         <div className="stack">

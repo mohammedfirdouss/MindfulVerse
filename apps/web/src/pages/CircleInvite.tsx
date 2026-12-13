@@ -88,7 +88,7 @@ export default function CircleInvite() {
           </button>
         )}
         <Link to="/" className="btn secondary">
-          Go to Home
+          Go home
         </Link>
       </div>
     </div>
