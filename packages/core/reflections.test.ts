@@ -7,6 +7,7 @@ import {
   parseReflections,
   plainText,
   reflectionFromPost,
+  verseReflectionsUrl,
 } from "./reflections";
 import type { Reflection, ReflectionsGet } from "./reflections";
 
@@ -97,6 +98,20 @@ describe(parseReflections, () => {
       })
     ).toThrow(TypeError);
     expect(() => parseReflections(null)).toThrow(TypeError);
+  });
+});
+
+describe(verseReflectionsUrl, () => {
+  it("links to QuranReflect's page for a verse or a range", () => {
+    expect(verseReflectionsUrl(94, 5)).toBe(
+      "https://quranreflect.com/?filters=94%3A5"
+    );
+    expect(verseReflectionsUrl(94, 5, 6)).toBe(
+      "https://quranreflect.com/?filters=94%3A5-6"
+    );
+    expect(verseReflectionsUrl(2, 255, 255)).toBe(
+      "https://quranreflect.com/?filters=2%3A255"
+    );
   });
 });
 

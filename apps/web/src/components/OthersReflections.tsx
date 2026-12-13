@@ -1,14 +1,17 @@
 import {
   READ_ON_QURANREFLECT,
   REFLECTIONS_CREDIT,
+  REFLECTIONS_ELSEWHERE,
   REFLECTIONS_EMPTY,
   REFLECTIONS_FAILED,
   REFLECTIONS_HEADING,
   REFLECTIONS_LOADING,
+  REFLECTIONS_MORE,
   REFLECTIONS_OPEN,
   REFLECTIONS_RETRY,
   clampReflection,
   loadReflections,
+  verseReflectionsUrl,
 } from "@mindfulverse/core/reflections";
 import type {
   Reflection,
@@ -95,19 +98,32 @@ function ReflectionsSection({ ayah, base }: { ayah: Ayah; base: string }) {
           </button>
         </>
       )}
-      {view.status === "ready" &&
-        (view.reflections.length === 0 ? (
-          <p className="muted">{REFLECTIONS_EMPTY}</p>
-        ) : (
-          <>
+      {view.status === "ready" && (
+        <>
+          {view.reflections.length === 0 ? (
+            <p className="muted">{REFLECTIONS_EMPTY}</p>
+          ) : (
             <ul className="related-verses">
               {view.reflections.map((r) => (
                 <ReflectionItem key={r.id} reflection={r} />
               ))}
             </ul>
+          )}
+          <a
+            className="commentary-open"
+            href={verseReflectionsUrl(ayah.surah, ayah.ayah)}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {view.reflections.length === 0
+              ? REFLECTIONS_ELSEWHERE
+              : REFLECTIONS_MORE}
+          </a>
+          {view.reflections.length > 0 && (
             <p className="muted brief-credit">{REFLECTIONS_CREDIT}</p>
-          </>
-        ))}
+          )}
+        </>
+      )}
     </section>
   );
 }

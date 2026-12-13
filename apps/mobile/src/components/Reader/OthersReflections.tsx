@@ -1,14 +1,17 @@
 import {
   READ_ON_QURANREFLECT,
   REFLECTIONS_CREDIT,
+  REFLECTIONS_ELSEWHERE,
   REFLECTIONS_EMPTY,
   REFLECTIONS_FAILED,
   REFLECTIONS_HEADING,
   REFLECTIONS_LOADING,
+  REFLECTIONS_MORE,
   REFLECTIONS_OPEN,
   REFLECTIONS_RETRY,
   clampReflection,
   loadReflections,
+  verseReflectionsUrl,
 } from "@mindfulverse/core/reflections";
 import type {
   Reflection,
@@ -118,17 +121,34 @@ function ReflectionsSection({ ayah, base }: { ayah: Ayah; base: string }) {
           />
         </>
       ) : null}
-      {view.status === "ready" && view.reflections.length === 0 ? (
-        <Text variant="muted">{REFLECTIONS_EMPTY}</Text>
-      ) : null}
-      {view.status === "ready" && view.reflections.length > 0 ? (
+      {view.status === "ready" ? (
         <>
-          {view.reflections.map((r) => (
-            <ReflectionItem key={r.id} reflection={r} />
-          ))}
-          <Text variant="muted" style={{ fontSize: 13, lineHeight: 19 }}>
-            {REFLECTIONS_CREDIT}
-          </Text>
+          {view.reflections.length === 0 ? (
+            <Text variant="muted">{REFLECTIONS_EMPTY}</Text>
+          ) : (
+            view.reflections.map((r) => (
+              <ReflectionItem key={r.id} reflection={r} />
+            ))
+          )}
+          <ActionLink
+            accessibilityRole="link"
+            title={
+              view.reflections.length === 0
+                ? REFLECTIONS_ELSEWHERE
+                : REFLECTIONS_MORE
+            }
+            onPress={() =>
+              void Linking.openURL(
+                verseReflectionsUrl(ayah.surah, ayah.ayah)
+              ).catch(() => {})
+            }
+            style={actionStyle}
+          />
+          {view.reflections.length > 0 ? (
+            <Text variant="muted" style={{ fontSize: 13, lineHeight: 19 }}>
+              {REFLECTIONS_CREDIT}
+            </Text>
+          ) : null}
         </>
       ) : null}
     </View>

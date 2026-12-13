@@ -22,6 +22,8 @@ export const REFLECTIONS_FAILED =
 export const REFLECTIONS_RETRY = "Try again";
 export const REFLECTIONS_CREDIT = "From QuranReflect";
 export const READ_ON_QURANREFLECT = "Read on QuranReflect";
+export const REFLECTIONS_MORE = "See more on QuranReflect";
+export const REFLECTIONS_ELSEWHERE = "See reflections on QuranReflect";
 
 export const REFLECTIONS_SHOWN = 3;
 // Longer reflections are cut here; each links to the whole one.
@@ -155,6 +157,14 @@ export function clampReflection(
     .map((p) => p.trim())
     .filter(Boolean);
 }
+
+/** QuranReflect's page of reflections on the verse or range. */
+export const verseReflectionsUrl = (
+  surah: number,
+  from: number,
+  to: number = from
+): string =>
+  `https://quranreflect.com/?filters=${surah}%3A${from}${to > from ? `-${to}` : ""}`;
 
 /** The verse range the reflections function is asked about. */
 export const reflectionsQuery = (
