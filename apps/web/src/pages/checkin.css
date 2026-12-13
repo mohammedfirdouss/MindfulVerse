@@ -46,15 +46,6 @@
 .ci-page:not(.at-verse) .ci-feel {
   margin-top: 28px;
 }
-.ci-feel-label {
-  margin: 0;
-  font-family: var(--font-read);
-  font-size: 0.95rem;
-  line-height: 1.4;
-  font-weight: 600;
-  color: var(--ink-soft);
-  letter-spacing: 0;
-}
 .ci-page.at-verse .ci-feel > * + * {
   margin-top: 8px;
 }
@@ -66,7 +57,7 @@
   font-size: 0.92rem;
 }
 
-/* "Just show me today's verse": quiet, but a full 44px target. */
+/* "Show 2 more verses": quiet, but a full 44px target. */
 .ci-skip {
   display: inline-flex;
   align-items: center;
@@ -85,6 +76,14 @@
 }
 .ci-skip:hover {
   text-decoration-thickness: 2px;
+}
+.btn.ci-today {
+  min-height: 44px;
+  margin-top: 18px !important;
+  border-color: var(--line-strong);
+}
+.ci-framed + .ci-verse {
+  margin-top: 28px;
 }
 .ci-verse:focus {
   outline: none;
@@ -249,7 +248,7 @@
   color: var(--ink-soft);
   background: var(--cotton-raised);
   border: 1px solid var(--line-strong);
-  border-radius: 999px;
+  border-radius: var(--radius);
   cursor: pointer;
   transition:
     background 0.15s ease,
@@ -287,10 +286,20 @@
   font-weight: 600;
   color: var(--ink-soft);
 }
+.ci-own-row {
+  display: flex;
+  gap: 8px;
+  max-width: 28rem;
+}
+.ci-own-find {
+  flex: none;
+  min-height: 44px;
+}
 .ci-own-input {
   display: block;
+  flex: 1;
+  min-width: 0;
   width: 100%;
-  max-width: 28rem;
   box-sizing: border-box;
   min-height: 44px;
   padding: 0 14px;
@@ -299,7 +308,7 @@
   color: var(--ink);
   background: var(--cotton-raised);
   border: 1px solid var(--line-strong);
-  border-radius: 6px;
+  border-radius: var(--radius);
   transition: border-color 0.15s ease;
 }
 .ci-own-input::placeholder {
@@ -319,7 +328,6 @@
 }
 
 .ci-framed {
-  margin-top: 28px;
   animation: ci-in 220ms var(--ease-out) both;
 }
 .ci-framed > * + * {

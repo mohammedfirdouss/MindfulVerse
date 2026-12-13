@@ -24,6 +24,7 @@ vi.stubGlobal("localStorage", {
 });
 
 import {
+  continueReading,
   clearLocalProgress,
   getLastRead,
   getLocalProgress,
@@ -121,5 +122,19 @@ describe("blocked storage", () => {
       surahTadabbur: {},
       visits: [],
     });
+  });
+});
+
+describe(continueReading, () => {
+  it("names the surah and verse", () => {
+    expect(continueReading({ ayah: 254, surah: 2 }, "Al-Baqarah")).toBe(
+      "Continue Al-Baqarah, verse 254"
+    );
+  });
+
+  it("falls back to the surah number before names load", () => {
+    expect(continueReading({ ayah: 7, surah: 18 }, undefined)).toBe(
+      "Continue Surah 18, verse 7"
+    );
   });
 });

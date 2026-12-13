@@ -29,6 +29,7 @@ import { Link } from "react-router-dom";
 
 import { Diamond } from "../components/Adire";
 import BackLink from "../components/BackLink";
+import { openCell } from "../lib/khatmCell";
 
 import "./khatm.css";
 
@@ -168,7 +169,8 @@ export default function Khatm() {
       }),
     []
   );
-  const [picked, setPicked] = useState<number | null>(null);
+  // Until a cell is tapped, today's is open, so the next step shows.
+  const [chosen, setPicked] = useState<number | null | undefined>(undefined);
   const [confirmEnd, setConfirmEnd] = useState(false);
   // How each juz begins, for the picked one (a help, never a blocker).
   const [openings, setOpenings] = useState<Map<number, string>>(new Map());
@@ -226,6 +228,7 @@ export default function Khatm() {
   const notStarted = planDay(plan, day) === 0;
   const finished = isFinished(plan);
   const todayCell = finished ? null : current;
+  const picked = openCell(chosen, todayCell);
   const length = planLength(plan);
   const word = partWord(plan);
   const manzil = isManzilPlan(plan);

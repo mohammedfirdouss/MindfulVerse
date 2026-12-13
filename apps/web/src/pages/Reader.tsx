@@ -1,6 +1,6 @@
 import { loadDivisions, loadSurahs } from "@mindfulverse/core/data";
 import { getKhatm } from "@mindfulverse/core/khatm";
-import { getLastRead } from "@mindfulverse/core/progress";
+import { continueReading, getLastRead } from "@mindfulverse/core/progress";
 import {
   arabicSurahName,
   revelationPlace,
@@ -99,11 +99,10 @@ export default function Reader() {
         >
           <span className="continue-text">
             <span className="continue-name">
-              {surahs.find((s) => s.number === lastRead.surah)?.name ??
-                `Surah ${lastRead.surah}`}
-            </span>
-            <span className="cloth-soft">
-              Continue from verse {lastRead.ayah}
+              {continueReading(
+                lastRead,
+                surahs.find((s) => s.number === lastRead.surah)?.name
+              )}
             </span>
           </span>
           <ChevronIcon />

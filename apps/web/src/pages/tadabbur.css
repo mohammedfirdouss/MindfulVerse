@@ -325,3 +325,19 @@
   resize: none;
   text-overflow: ellipsis;
 }
+
+/* A kept reflection, read-only until Edit. */
+.tad-kept {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: flex-start;
+}
+.tad-kept .intention-quote {
+  align-self: stretch;
+}
+.tad-kept-status {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+}

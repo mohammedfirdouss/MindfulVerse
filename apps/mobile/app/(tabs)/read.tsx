@@ -1,6 +1,6 @@
 import { loadDivisions, loadSurahs } from "@mindfulverse/core/data";
 import { getKhatm } from "@mindfulverse/core/khatm";
-import { getLastRead } from "@mindfulverse/core/progress";
+import { continueReading, getLastRead } from "@mindfulverse/core/progress";
 import type { LastRead } from "@mindfulverse/core/progress";
 import type { Division, SurahMeta } from "@mindfulverse/core/types";
 // Read tab — port of apps/web/src/pages/Reader.tsx: continue-reading card,
@@ -151,7 +151,7 @@ export default function Read() {
       {lastRead ? (
         <LinkPressable
           href={verseHref(lastRead.surah, lastRead.ayah)}
-          accessibilityLabel={`Continue reading ${nameOf(lastRead.surah)}, verse ${lastRead.ayah}`}
+          accessibilityLabel={continueReading(lastRead, nameOf(lastRead.surah))}
           style={({ pressed }) => ({
             transform: [{ scale: pressed ? 0.98 : 1 }],
           })}
@@ -173,12 +173,7 @@ export default function Read() {
                   lineHeight: 27,
                 }}
               >
-                {nameOf(lastRead.surah)}
-              </Text>
-              <Text
-                style={{ color: cloth.soft, fontSize: 14.5, lineHeight: 20 }}
-              >
-                Continue from verse {lastRead.ayah}
+                {continueReading(lastRead, nameOf(lastRead.surah))}
               </Text>
             </View>
             <ChevronIcon color={cloth.strong} size={22} />

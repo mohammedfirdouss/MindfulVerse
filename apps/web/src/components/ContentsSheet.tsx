@@ -48,7 +48,7 @@ export default function ContentsSheet({
   }, []);
 
   return (
-    <Sheet label="Go to a surah or passage" title="Go to" onClose={onClose}>
+    <Sheet label="Go to a surah or passage" title="Contents" onClose={onClose}>
       <div className="contents">
         <div className="contents-col">
           <label htmlFor="contents-surah" className="contents-head">

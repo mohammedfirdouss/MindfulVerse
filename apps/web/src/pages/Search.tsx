@@ -1,12 +1,14 @@
-// Search — English translation search over the bundled search index.
-// The ~1MB index is fetched lazily on the first submitted query (data.ts
-// caches it in memory afterwards), never on mount.
+// Search: English translation search over the bundled search index.
+// The ~1MB index is fetched when the box is first focused or a search runs
+// (data.ts caches it in memory afterwards), never on mount.
 
 import { loadSearchIndex, parseVerseKey } from "@mindfulverse/core/data";
 import { alsoSearch } from "@mindfulverse/core/searchAliases";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+
+import { latestOnly } from "../lib/latestOnly";
 
 import "./search.css";
 
@@ -165,31 +167,34 @@ export default function Search() {
   const [loadingIndex, setLoadingIndex] = useState(false);
   const [outcome, setOutcome] = useState<SearchOutcome | null>(null);
   const [error, setError] = useState(false);
-  const reqId = useRef(0);
   const box = useRef<HTMLInputElement>(null);
+  const [searchLatest] = useState(() =>
+    latestOnly(async (term: string) => runSearch(await loadSearchIndex(), term))
+  );
 
   useEffect(() => {
     document.title = "Search | MindfulVerse";
   }, []);
 
+  // While the index loads, a newer term replaces the waiting one and runs
+  // when the index arrives.
   async function search(term: string) {
-    const my = ++reqId.current;
     setError(false);
-    setLoadingIndex(true); // only visible on the first search — later loads resolve from cache
+    setLoadingIndex(true);
     try {
-      const index = await loadSearchIndex();
-      if (my === reqId.current) {
-        setOutcome(runSearch(index, term));
+      const result = await searchLatest(term);
+      if (result.stale) {
+        return;
       }
+      setOutcome(result.value);
     } catch {
-      if (my === reqId.current) {
-        setError(true);
-      }
-    } finally {
-      if (my === reqId.current) {
-        setLoadingIndex(false);
-      }
+      setError(true);
     }
+    setLoadingIndex(false);
+  }
+
+  function prefetch() {
+    loadSearchIndex().catch(() => {});
   }
 
   // Re-run a search restored from the URL (the index is cached, so instant).
@@ -231,12 +236,13 @@ export default function Search() {
           type="search"
           value={input}
           onChange={(e) => setInput(e.target.value)}
+          onFocus={prefetch}
           placeholder="e.g. mercy, patience"
           aria-label="Search the translation"
           className="field-input"
           style={{ flex: 1, minWidth: 0, width: "auto" }}
         />
-        <button type="submit" className="btn" disabled={loadingIndex}>
+        <button type="submit" className="btn">
           Search
         </button>
       </form>
@@ -269,7 +275,8 @@ export default function Search() {
 
       {error && !loadingIndex && (
         <p className="soft">
-          Something went wrong loading the search index. Please try again.
+          Search needs a connection the first time. Check you’re online and try
+          again.
         </p>
       )}
 

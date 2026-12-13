@@ -13,7 +13,7 @@ import {
 import { addEntry, checkedInToday } from "@mindfulverse/core/journal";
 import type { Ayah, EmotionEntry } from "@mindfulverse/core/types";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties, FormEvent, ReactNode } from "react";
 
 import { DyeRule } from "../components/Adire";
 import { shareVerse } from "../lib/share";
@@ -268,6 +268,22 @@ export default function CheckIn() {
       });
   }
 
+  // "Find a verse" (or Enter) goes straight to the closest feeling, without
+  // waiting for the pause in typing.
+  function findOwnWords(e: FormEvent): void {
+    e.preventDefault();
+    const [best] = matchFeelings(
+      ownWords,
+      emotions.map((x) => x.id)
+    );
+    const entry = best && emotions.find((x) => x.id === best.id);
+    if (entry) {
+      selectEmotion(entry);
+    } else {
+      setSettledWords(ownWords);
+    }
+  }
+
   // "Just show me today's verse": the skip link leaves the page, so carry
   // focus to the verse it opened.
   function skipToVerse(): void {
@@ -299,25 +315,14 @@ export default function CheckIn() {
   return (
     <div className={`stack ci-page${atVerse ? " at-verse" : ""}`}>
       <header>
-        {atVerse ? (
-          <h1>A quiet moment</h1>
-        ) : (
-          <>
-            <h1 id="ci-heart-title">How is your heart today?</h1>
-            <p className="soft ci-lede">Tap a word if one fits.</p>
-          </>
-        )}
+        <h1 id="ci-heart-title">How is your heart today?</h1>
+        {!atVerse && <p className="soft ci-lede">Tap a word if one fits.</p>}
       </header>
 
       {/* The heart: one tap, optional, with room to say it in other words. Once the verse is open
           the chips stay here, compact, so a feeling can always be changed.
           Kept in the app's quiet indigo voice. */}
       <section className="ci-feel" aria-labelledby="ci-heart-title">
-        {atVerse && (
-          <h2 className="ci-feel-label" id="ci-heart-title">
-            How is your heart today?
-          </h2>
-        )}
         {emotionsError ? (
           <p className="muted">Not ready yet. Try again shortly.</p>
         ) : emotions.length === 0 ? (
@@ -341,21 +346,28 @@ export default function CheckIn() {
           </div>
         )}
         {emotions.length > 0 && (
-          <div className="ci-own">
+          <form className="ci-own" onSubmit={findOwnWords}>
             <label htmlFor="ci-own-words" className="ci-own-label">
               Or describe it in your own words
             </label>
-            <input
-              id="ci-own-words"
-              type="text"
-              className="ci-own-input"
-              value={ownWords}
-              onChange={(e) => setOwnWords(e.target.value)}
-              maxLength={FEELING_TEXT_MAX}
-              placeholder="I feel…"
-              autoComplete="off"
-              enterKeyHint="done"
-            />
+            <div className="ci-own-row">
+              <input
+                id="ci-own-words"
+                type="text"
+                className="ci-own-input"
+                value={ownWords}
+                onChange={(e) => setOwnWords(e.target.value)}
+                maxLength={FEELING_TEXT_MAX}
+                placeholder="I feel…"
+                autoComplete="off"
+                enterKeyHint="search"
+              />
+              {ownWords.trim() !== "" && (
+                <button type="submit" className="btn ci-own-find">
+                  Find a verse
+                </button>
+              )}
+            </div>
             <div className="ci-own-results" aria-live="polite">
               {suggestions.length > 0 ? (
                 <div className="ci-chips">
@@ -377,10 +389,14 @@ export default function CheckIn() {
                 </p>
               ) : null}
             </div>
-          </div>
+          </form>
         )}
         {!atVerse && (
-          <button type="button" className="ci-skip" onClick={skipToVerse}>
+          <button
+            type="button"
+            className="btn secondary ci-today"
+            onClick={skipToVerse}
+          >
             Just show me today&rsquo;s verse
           </button>
         )}
@@ -388,14 +404,69 @@ export default function CheckIn() {
 
       {atVerse && (
         <div className="ci-reveal">
-          {/* Verse of the day: the anchor, laid on the dyed cloth. */}
+          {/* The feeling's verses first: they answer the tap. */}
+          {selected && (
+            <section
+              className="ci-framed"
+              aria-labelledby="ci-framing"
+              key={selected.id}
+            >
+              <h2 className="ci-framing" id="ci-framing">
+                {selected.framing}
+              </h2>
+              {emotionAyahsError ? (
+                <p className="muted">Not ready yet. Try again shortly.</p>
+              ) : emotionLoading ? (
+                <p className="muted">Gathering a few verses&hellip;</p>
+              ) : (
+                <>
+                  {emotionAyahs
+                    .slice(0, showAllVerses ? undefined : FIRST_VERSES)
+                    .map((ayah, i) => (
+                      <div
+                        key={ayah.verseKey}
+                        className="card stack"
+                        style={revealStyle(
+                          i < FIRST_VERSES ? i : i - FIRST_VERSES,
+                          emotionMounted,
+                          reduced
+                        )}
+                      >
+                        <AyahView
+                          ayah={ayah}
+                          surahName={surahNames.get(ayah.surah)}
+                        />
+                      </div>
+                    ))}
+                  {!showAllVerses && emotionAyahs.length > FIRST_VERSES ? (
+                    <button
+                      type="button"
+                      className="ci-skip ci-more"
+                      aria-expanded={false}
+                      onClick={() => setShowAllVerses(true)}
+                    >
+                      Show {emotionAyahs.length - FIRST_VERSES} more{" "}
+                      {emotionAyahs.length - FIRST_VERSES === 1
+                        ? "verse"
+                        : "verses"}
+                    </button>
+                  ) : null}
+                </>
+              )}
+            </section>
+          )}
+
+          {/* Verse of the day, after them, on the dyed cloth. */}
           <section
             className="cloth ci-verse"
             aria-labelledby="ci-verse-title"
             ref={verseRef}
             tabIndex={-1}
           >
-            <h2 className="sr-only" id="ci-verse-title">
+            <h2
+              className={selected ? "cloth-eyebrow" : "sr-only"}
+              id="ci-verse-title"
+            >
               Verse of the day
             </h2>
             {dailyError ? (
@@ -451,58 +522,6 @@ export default function CheckIn() {
             )}
           </section>
 
-          {/* The feeling's verses: a gentle follow-on beneath the anchor. */}
-          {selected && (
-            <section
-              className="ci-framed"
-              aria-labelledby="ci-framing"
-              key={selected.id}
-            >
-              <h2 className="ci-framing" id="ci-framing">
-                {selected.framing}
-              </h2>
-              {emotionAyahsError ? (
-                <p className="muted">Not ready yet. Try again shortly.</p>
-              ) : emotionLoading ? (
-                <p className="muted">Gathering a few verses&hellip;</p>
-              ) : (
-                <>
-                  {emotionAyahs
-                    .slice(0, showAllVerses ? undefined : FIRST_VERSES)
-                    .map((ayah, i) => (
-                      <div
-                        key={ayah.verseKey}
-                        className="card stack"
-                        style={revealStyle(
-                          i < FIRST_VERSES ? i : i - FIRST_VERSES,
-                          emotionMounted,
-                          reduced
-                        )}
-                      >
-                        <AyahView
-                          ayah={ayah}
-                          surahName={surahNames.get(ayah.surah)}
-                        />
-                      </div>
-                    ))}
-                  {!showAllVerses && emotionAyahs.length > FIRST_VERSES ? (
-                    <button
-                      type="button"
-                      className="ci-skip ci-more"
-                      aria-expanded={false}
-                      onClick={() => setShowAllVerses(true)}
-                    >
-                      Show {emotionAyahs.length - FIRST_VERSES} more{" "}
-                      {emotionAyahs.length - FIRST_VERSES === 1
-                        ? "verse"
-                        : "verses"}
-                    </button>
-                  ) : null}
-                </>
-              )}
-            </section>
-          )}
-
           <DyeRule className="ci-rule" />
 
           {/* An optional reflection, last, on the open cotton. */}
@@ -537,7 +556,11 @@ export default function CheckIn() {
               >
                 Keep in journal
               </button>
-              {hasDraft && <span className="muted ci-draft">Draft kept</span>}
+              {hasDraft && (
+                <span className="muted ci-draft">
+                  Draft saved on this device
+                </span>
+              )}
               <span className="soft ci-kept" role="status">
                 {saved && !hasDraft ? "Kept in your journal ✓" : ""}
               </span>

@@ -1,6 +1,8 @@
 import { track } from "@mindfulverse/core/analytics";
 import { loadSessions } from "@mindfulverse/core/data";
 import {
+  FOLLOW_UP_ANSWERS,
+  FOLLOW_UP_COPY,
   answerFollowUp,
   dueFollowUp,
   loadFollowUpState,
@@ -14,7 +16,6 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import "./follow-up.css";
 
-const ANSWERS: FollowUpAnswer[] = ["Yes", "Partly", "Not yet"];
 const ACK_HOLD_MS = 2400;
 const ACK_FADE_MS = 600;
 
@@ -48,6 +49,7 @@ export default function FollowUpCard({
   const [note, setNote] = useState("");
   const [fading, setFading] = useState(false);
   const noteId = useId();
+  const questionId = useId();
   const shown = useRef(new Set<string>());
   const verseKey = due?.verseKey;
   const sessionId = due?.kind === "session" ? due.ref : null;
@@ -192,8 +194,15 @@ export default function FollowUpCard({
 
           {phase === "ask" ? (
             <>
-              <div className="followup-answers">
-                {ANSWERS.map((a) => (
+              <p id={questionId} className="followup-question">
+                {FOLLOW_UP_COPY.question}
+              </p>
+              <div
+                className="followup-answers"
+                role="group"
+                aria-labelledby={questionId}
+              >
+                {FOLLOW_UP_ANSWERS.map((a) => (
                   <button
                     key={a}
                     type="button"
@@ -209,17 +218,17 @@ export default function FollowUpCard({
               </div>
               <div className="followup-quiet">
                 <button type="button" className="btn ghost" onClick={skip}>
-                  Skip for now
+                  {FOLLOW_UP_COPY.later}
                 </button>
               </div>
             </>
           ) : (
             <>
               <p className="soft" style={{ margin: "0 0 8px" }}>
-                {answer}
+                {`${FOLLOW_UP_COPY.question} ${answer}`}
               </p>
               <label className="field" htmlFor={noteId}>
-                <span className="field-label">Anything to add? (optional)</span>
+                <span className="field-label">{FOLLOW_UP_COPY.note}</span>
                 <textarea
                   id={noteId}
                   className="field-input"
@@ -234,14 +243,7 @@ export default function FollowUpCard({
                   className="btn"
                   onClick={() => finish(note)}
                 >
-                  Save
-                </button>
-                <button
-                  type="button"
-                  className="btn ghost"
-                  onClick={() => finish("")}
-                >
-                  Skip
+                  {FOLLOW_UP_COPY.keep}
                 </button>
               </div>
             </>

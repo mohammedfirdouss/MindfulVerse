@@ -70,6 +70,7 @@ import {
 import {
   IntentionField,
   IntentionQuote,
+  keepIntention,
 } from "../../src/components/Tadabbur/IntentionField";
 import {
   coveringFromIndex,
@@ -221,6 +222,20 @@ function TadabburPage() {
     },
     [n]
   );
+
+  const [intentionDraft, setIntentionDraft] = useState("");
+  const [intentionFailed, setIntentionFailed] = useState(false);
+
+  // Begin and Continue keep a typed intention; a failed save stays put.
+  function start(at: number) {
+    if (!keepIntention(n, name, intentionDraft)) {
+      setIntentionFailed(true);
+      return;
+    }
+    setIntentionDraft("");
+    setIntentionFailed(false);
+    begin(at);
+  }
 
   // Deep link (?v=n): start straight at that verse once the surah loads.
   // Keyed on the param's value, so each new `v` is honoured once.
@@ -420,8 +435,12 @@ function TadabburPage() {
         <FadeRise reduce={reduce} delay={90}>
           <IntentionField
             surah={n}
-            surahName={name}
-            onSaved={bumpPage}
+            draft={intentionDraft}
+            onDraft={(d) => {
+              setIntentionDraft(d);
+              setIntentionFailed(false);
+            }}
+            failed={intentionFailed}
             onFocusInput={onFocusInput}
           />
         </FadeRise>
@@ -431,17 +450,17 @@ function TadabburPage() {
           style={{ flexDirection: "row", flexWrap: "wrap", gap: space.md }}
         >
           {resumeAyah === null || resumeAyah === undefined ? (
-            <Button title="Begin pondering" onPress={() => begin(0)} />
+            <Button title="Begin pondering" onPress={() => start(0)} />
           ) : (
             <>
               <Button
                 title={`Continue from verse ${resumeAyah}`}
-                onPress={() => begin(resumeAyah - 1)}
+                onPress={() => start(resumeAyah - 1)}
               />
               <Button
                 kind="ghost"
                 title="Start from verse 1"
-                onPress={() => begin(0)}
+                onPress={() => start(0)}
               />
             </>
           )}

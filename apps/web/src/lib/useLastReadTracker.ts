@@ -41,7 +41,9 @@ export function useLastReadTracker(
           }
         }, 800);
       },
-      { rootMargin: "0px 0px -60% 0px" }
+      // The top strip is left out: a jump lands with the previous verse's
+      // last line still showing there, and that line isn't where you are.
+      { rootMargin: "-64px 0px -60% 0px" }
     );
     for (const el of document.querySelectorAll("article.verse, .rv")) {
       observer.observe(el);

@@ -1,5 +1,6 @@
 // Pure Home logic, ported from apps/web/src/pages/Home.tsx. No React Native
 // imports here so vitest can run it under the root `npm test`.
+import { continueReading } from "@mindfulverse/core/progress";
 
 export function greeting(hour: number): string {
   if (hour < 5) {
@@ -24,8 +25,11 @@ export interface VersePos {
 }
 
 /** The Read entry's description: continue where the reader stopped. */
-export function readDesc(lastRead: VersePos | null): string {
+export function readDesc(
+  lastRead: VersePos | null,
+  name: string | undefined
+): string {
   return lastRead
-    ? `Pick up at Surah ${lastRead.surah}, verse ${lastRead.ayah}`
+    ? continueReading(lastRead, name)
     : "The Qur’an, with translation and commentary.";
 }

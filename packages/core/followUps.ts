@@ -10,9 +10,17 @@ export const FOLLOW_UP_MAX_MS = 30 * 86_400_000;
 export const FOLLOW_UP_SKIP_MS = 7 * 86_400_000;
 
 const STATE_KEY = "mindfulverse.followups.v1";
-const ANSWERS = ["Yes", "Partly", "Not yet"] as const;
+export const FOLLOW_UP_ANSWERS = ["Yes", "Partly", "Not yet"] as const;
 
-export type FollowUpAnswer = (typeof ANSWERS)[number];
+export type FollowUpAnswer = (typeof FOLLOW_UP_ANSWERS)[number];
+
+/** The card's words, shared by web and Android. */
+export const FOLLOW_UP_COPY = {
+  keep: "Keep in journal",
+  later: "Skip for now",
+  note: "Anything to add? (optional)",
+  question: "Did you do it?",
+} as const;
 
 export interface FollowUpState {
   skipped: Record<string, number>;
@@ -175,7 +183,7 @@ export function parseFollowUpBody(body: string): {
   note: string;
 } {
   const [first = "", ...rest] = body.split("\n\n");
-  const answer = ANSWERS.find((a) => a === first.trim());
+  const answer = FOLLOW_UP_ANSWERS.find((a) => a === first.trim());
   if (!answer) {
     return { answer: null, note: body };
   }

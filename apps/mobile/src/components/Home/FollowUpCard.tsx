@@ -3,6 +3,8 @@
 import { track } from "@mindfulverse/core/analytics";
 import { loadSessions } from "@mindfulverse/core/data";
 import {
+  FOLLOW_UP_ANSWERS,
+  FOLLOW_UP_COPY,
   answerFollowUp,
   dueFollowUp,
   loadFollowUpState,
@@ -29,7 +31,6 @@ import { Button, Card, Text } from "../../ui";
 import { FadeRise } from "../../ui/FadeRise";
 import { ACK_TEXT, followUpHeading, followUpStillOpen } from "./followUpModel";
 
-const ANSWERS: FollowUpAnswer[] = ["Yes", "Partly", "Not yet"];
 const ACK_HOLD_MS = 2400;
 const ACK_FADE_MS = 600;
 
@@ -236,8 +237,19 @@ export function FollowUpCard({
 
         {phase === "ask" ? (
           <>
+            <Text
+              style={{
+                color: colors.indigoDeep,
+                fontFamily: fonts.readSemiBold,
+                fontSize: 15.5,
+                lineHeight: 22,
+                marginBottom: space.xs,
+              }}
+            >
+              {FOLLOW_UP_COPY.question}
+            </Text>
             <View style={{ flexDirection: "row", gap: space.sm }}>
-              {ANSWERS.map((a) => (
+              {FOLLOW_UP_ANSWERS.map((a) => (
                 <Button
                   key={a}
                   kind="secondary"
@@ -260,7 +272,7 @@ export function FollowUpCard({
                 })}
               >
                 <Text variant="soft" style={{ fontSize: 15.5 }}>
-                  Skip for now
+                  {FOLLOW_UP_COPY.later}
                 </Text>
               </Pressable>
             </View>
@@ -268,7 +280,7 @@ export function FollowUpCard({
         ) : (
           <>
             <Text variant="soft" style={{ marginBottom: space.sm }}>
-              {answer}
+              {`${FOLLOW_UP_COPY.question} ${answer}`}
             </Text>
             <Text
               nativeID="followup-note"
@@ -280,7 +292,7 @@ export function FollowUpCard({
                 marginBottom: space.xs,
               }}
             >
-              Anything to add? (optional)
+              {FOLLOW_UP_COPY.note}
             </Text>
             <TextInput
               value={note}
@@ -289,7 +301,7 @@ export function FollowUpCard({
               onBlur={() => setFocused(false)}
               multiline
               textAlignVertical="top"
-              accessibilityLabel="Anything to add? (optional)"
+              accessibilityLabel={FOLLOW_UP_COPY.note}
               accessibilityLabelledBy="followup-note"
               placeholderTextColor={colors.inkFaint}
               selectionColor={colors.indigo}
@@ -315,8 +327,10 @@ export function FollowUpCard({
                 marginTop: 12,
               }}
             >
-              <Button title="Save" onPress={() => finish(note)} />
-              <Button kind="ghost" title="Skip" onPress={() => finish("")} />
+              <Button
+                title={FOLLOW_UP_COPY.keep}
+                onPress={() => finish(note)}
+              />
             </View>
           </>
         )}

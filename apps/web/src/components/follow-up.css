@@ -49,3 +49,8 @@
     transition: none;
   }
 }
+.followup-question {
+  margin: 0 0 8px;
+  font-weight: 600;
+  color: var(--indigo-deep);
+}

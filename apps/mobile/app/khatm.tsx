@@ -18,6 +18,7 @@ import {
   planLength,
   shortDate,
   startKhatm,
+  todayJuz,
 } from "@mindfulverse/core/khatm";
 import type { KhatmLength } from "@mindfulverse/core/khatm";
 import { Stack } from "expo-router";
@@ -242,7 +243,8 @@ export default function KhatmScreen() {
   const { plan, day, refresh } = useKhatm();
   const partHref = usePartHref(plan);
   const surahNames = useSurahNames();
-  const [chosen, setChosen] = useState<number | null>(null);
+  // Until a part is tapped, today's is open, so the next step shows.
+  const [tapped, setTapped] = useState<number | null | undefined>(undefined);
 
   function confirmEnd() {
     Alert.alert("End this plan?", "You can start a new one any time.", [
@@ -250,7 +252,7 @@ export default function KhatmScreen() {
       {
         onPress: () => {
           endKhatm();
-          setChosen(null);
+          setTapped(undefined);
           refresh();
         },
         text: "End plan",
@@ -271,6 +273,8 @@ export default function KhatmScreen() {
   const finished = isFinished(plan);
   const length = planLength(plan);
   const word = partWord(plan);
+  const todayPart = finished ? null : todayJuz(plan, day);
+  const chosen = tapped === undefined ? todayPart : tapped;
   const range = chosen === null ? null : manzilRange(chosen, surahNames);
 
   return (
@@ -304,7 +308,7 @@ export default function KhatmScreen() {
               accessibilityState={{ selected: chosen === n }}
               onPress={() => {
                 tickSelection();
-                setChosen((c) => (c === n ? null : n));
+                setTapped(chosen === n ? null : n);
               }}
               style={({ pressed }) => ({
                 alignItems: "center",

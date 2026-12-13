@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { surahJournal, toLookInto } from "./surahJournal";
+import { composeIntention, surahJournal, toLookInto } from "./surahJournal";
 import { formatTadabburBody } from "./tadabburBody";
 import type { JournalEntry } from "./types";
 
@@ -156,5 +156,28 @@ describe(toLookInto, () => {
         verseKey: "90:3",
       },
     ]);
+  });
+});
+
+describe(composeIntention, () => {
+  it("builds the intention entry from a trimmed draft", () => {
+    expect(composeIntention(94, "Ash-Sharh", "  For ease  ")).toStrictEqual({
+      body: "For ease",
+      context: { kind: "intention", ref: "94" },
+      prompt: "Why I'm reading Ash-Sharh",
+    });
+  });
+
+  it("skips a blank draft", () => {
+    expect(composeIntention(94, "Ash-Sharh", "   ")).toBeNull();
+  });
+
+  it("skips a draft that matches the saved intention", () => {
+    expect(
+      composeIntention(94, "Ash-Sharh", " For ease ", "For ease")
+    ).toBeNull();
+    expect(
+      composeIntention(94, "Ash-Sharh", "For calm", "For ease")?.body
+    ).toBe("For calm");
   });
 });

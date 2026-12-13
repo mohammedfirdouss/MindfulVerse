@@ -83,7 +83,7 @@ export function ContentsSheet({
   });
 
   return (
-    <Sheet label="Go to a surah or passage" title="Go to" onClose={onClose}>
+    <Sheet label="Go to a surah or passage" title="Contents" onClose={onClose}>
       <View
         style={{
           flexDirection: "row",
