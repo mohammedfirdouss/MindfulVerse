@@ -1,7 +1,12 @@
 // Home's Khatm plan card (web: apps/web/src/components/KhatmCard.tsx): today's
 // juz or manzil with Read and Done, then any still waiting. Nothing without a
 // plan.
-import { formatStartNote, markJuz, partWord } from "@mindfulverse/core/khatm";
+import {
+  formatStartNote,
+  hijriDate,
+  markJuz,
+  partWord,
+} from "@mindfulverse/core/khatm";
 import { View } from "react-native";
 
 import { tapSuccess } from "../../platform/haptics";
@@ -96,7 +101,11 @@ export function KhatmCard() {
       </LinkPressable>
 
       {state.kind === "upcoming" ? (
-        <Text variant="soft">{formatStartNote(state.startDay)}</Text>
+        <Text variant="soft">
+          {[formatStartNote(state.startDay), hijriDate(state.startDay)]
+            .filter(Boolean)
+            .join("\n")}
+        </Text>
       ) : null}
 
       {state.kind === "finished" ? (

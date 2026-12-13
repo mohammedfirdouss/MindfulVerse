@@ -1,5 +1,6 @@
 import {
   formatStartNote,
+  hijriDate,
   getKhatm,
   isFinished,
   isManzilPlan,
@@ -53,7 +54,18 @@ export default function KhatmCard() {
       </p>
     );
   } else if (planDay(plan, day) === 0) {
-    body = <p className="khatm-line">{formatStartNote(plan.startDay)}</p>;
+    const hijri = hijriDate(plan.startDay);
+    body = (
+      <p className="khatm-line">
+        {formatStartNote(plan.startDay)}
+        {hijri && (
+          <>
+            <br />
+            {hijri}
+          </>
+        )}
+      </p>
+    );
   } else {
     const n = todayJuz(plan, day);
     const waiting = waitingJuz(plan, day);

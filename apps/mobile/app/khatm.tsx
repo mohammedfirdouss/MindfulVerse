@@ -5,6 +5,8 @@ import {
   doneCount,
   endKhatm,
   formatStartNote,
+  HIJRI_NOTE,
+  hijriDate,
   isDone,
   isFinished,
   KHATM_DAYS,
@@ -101,6 +103,23 @@ function PlanPreview({ length }: { length: KhatmLength }) {
         </View>
       ))}
     </AdireCloth>
+  );
+}
+
+/** The Islamic date of `day`, with the one note that it may differ by a
+ *  day. Left out where the phone can't tell. */
+function HijriLines({ day, live = false }: { day: string; live?: boolean }) {
+  const hijri = hijriDate(day);
+  if (!hijri) {
+    return null;
+  }
+  return (
+    <View style={{ gap: space.xs }}>
+      <Text variant="soft" accessibilityLiveRegion={live ? "polite" : "none"}>
+        {hijri}
+      </Text>
+      <Text variant="muted">{HIJRI_NOTE}</Text>
+    </View>
   );
 }
 
@@ -203,6 +222,7 @@ function StartForm({ today, onStart }: { today: string; onStart: () => void }) {
       >
         {`${word === "juz" ? "Juz" : "Manzil"} 1 on ${shortDate(startDay)}, ${word} ${length} on ${shortDate(addDays(startDay, length - 1))}.`}
       </Text>
+      <HijriLines day={startDay} live />
       <View style={{ alignItems: "flex-start" }}>
         <Button
           title="Start a Khatm plan"
@@ -261,7 +281,10 @@ export default function KhatmScreen() {
           You’ve completed the Qur’an. May Allah accept it.
         </Text>
       ) : current === 0 ? (
-        <Text variant="soft">{formatStartNote(plan.startDay)}</Text>
+        <>
+          <Text variant="soft">{formatStartNote(plan.startDay)}</Text>
+          <HijriLines day={plan.startDay} />
+        </>
       ) : null}
       <Text variant="muted">{`${doneCount(plan)} of ${length} done`}</Text>
 

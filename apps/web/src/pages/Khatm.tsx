@@ -3,6 +3,8 @@ import {
   doneCount,
   endKhatm,
   formatStartNote,
+  HIJRI_NOTE,
+  hijriDate,
   getKhatm,
   isDone,
   isFinished,
@@ -47,6 +49,20 @@ const LENGTHS: [KhatmLength, string][] = [
   [KHATM_DAYS, "30 days"],
   [MANZIL_DAYS, "7 days"],
 ];
+
+/** The Islamic date of `day`, with the one note that it may differ by a
+ *  day. Left out where the browser can't tell. */
+function HijriLines({ day, live = false }: { day: string; live?: boolean }) {
+  const hijri = hijriDate(day);
+  return hijri ? (
+    <div className="khatm-hijri">
+      <p className="soft" role={live ? "status" : undefined}>
+        {hijri}
+      </p>
+      <p className="muted">{HIJRI_NOTE}</p>
+    </div>
+  ) : null;
+}
 
 /** Picks the length and the first day, and says when the last part would
  *  be. */
@@ -126,6 +142,7 @@ function KhatmStart({
       <p className="soft khatm-start-note" role="status">
         {`${Word} 1 on ${shortDate(day)}, ${word} ${length} on ${shortDate(addDays(day, length - 1))}.`}
       </p>
+      <HijriLines day={day} live />
       <button
         type="button"
         className="btn"
@@ -233,6 +250,7 @@ export default function Khatm() {
                 ? `${doneCount(plan)} of ${length} ${word} read.`
                 : `Day ${planDay(plan, day)} of ${length}. ${doneCount(plan)} ${word} read.`}
         </p>
+        {notStarted && !finished && <HijriLines day={plan.startDay} />}
       </header>
 
       <ol
