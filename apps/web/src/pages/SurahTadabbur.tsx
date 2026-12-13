@@ -350,20 +350,24 @@ function ReflectionArea({
   name,
   draft,
   onDraft,
+  replacing,
+  onReplacing,
 }: {
   ayah: Ayah;
   surah: number;
   name: string;
   draft: ReflectionDraft;
   onDraft: (d: ReflectionDraft) => void;
+  /** The kept entry being edited, so keeping again replaces it. Held by
+   *  the page, so it outlasts moving to another verse and back. */
+  replacing: string | null;
+  onReplacing: (id: string | null) => void;
 }) {
   // What was just kept, shown read-only until the reader edits or moves on.
   const [kept, setKept] = useState<{
     id: string;
     draft: ReflectionDraft;
   } | null>(null);
-  // Set while editing a kept reflection, so keeping again replaces it.
-  const replacing = useRef<string | null>(null);
   const [cloudOptIn, setCloudOptInState] = useState(getCloudOptIn);
   const [step, setStep] = useState(() => firstAnsweredStep(draft));
   const [freeMode, setFreeMode] = useState(() => opensAsFreeWrite(draft));
@@ -426,9 +430,9 @@ function ReflectionArea({
       context: { kind: "tadabbur", ref: ayah.verseKey },
       prompt: `Tadabbur on ${ayah.verseKey}`,
     });
-    if (replacing.current) {
-      deleteEntry(replacing.current);
-      replacing.current = null;
+    if (replacing) {
+      deleteEntry(replacing);
+      onReplacing(null);
     }
     track({ context: "tadabbur", type: "journal_save" });
     if (cloudOptIn && draft.feelings.length > 0) {
@@ -445,7 +449,7 @@ function ReflectionArea({
     if (!kept) {
       return;
     }
-    replacing.current = kept.id;
+    onReplacing(kept.id);
     onDraft(kept.draft);
     setStep(firstAnsweredStep(kept.draft));
     setFreeMode(opensAsFreeWrite(kept.draft));
@@ -632,6 +636,7 @@ function SurahTadabburPage() {
   const [drafts, setDrafts] = useState<Record<string, ReflectionDraft>>(() =>
     validSurah ? loadTadabburDrafts(surahNumber) : {}
   );
+  const [replacing, setReplacing] = useState<Record<string, string | null>>({});
   const reduce = usePrefersReducedMotion();
   // Re-read on every phase change so returning to the about screen offers the
   // latest resume point, not the one from when the page opened.
@@ -974,6 +979,10 @@ function SurahTadabburPage() {
             surah={surahNumber}
             name={name}
             draft={drafts[a.verseKey] ?? EMPTY_REFLECTION}
+            replacing={replacing[a.verseKey] ?? null}
+            onReplacing={(id) =>
+              setReplacing((prev) => ({ ...prev, [a.verseKey]: id }))
+            }
             onDraft={(d) => {
               saveTadabburDraft(surahNumber, a.verseKey, d);
               setDrafts((prev) => ({ ...prev, [a.verseKey]: d }));
