@@ -1,5 +1,5 @@
 export const NETWORK_ERROR =
-  "Couldn't reach the server. Check your connection and try again.";
+  "Couldn’t reach the server. Check your connection and try again.";
 const TOO_MANY = "Too many tries. Wait a minute, then try again.";
 
 const HTTP_TOO_MANY = 429;

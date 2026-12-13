@@ -6,6 +6,10 @@
   margin: 8px 0 0;
   line-height: 1.55;
 }
+.circles-privacy {
+  margin: 2px 0 0;
+  font-size: 0.92rem;
+}
 /* Room between the page intro and the first circle. */
 .circles > header + * {
   margin-top: 24px;

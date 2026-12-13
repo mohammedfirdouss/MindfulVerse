@@ -104,7 +104,7 @@ export function MoreRows({
       ) : null}
       <Small>
         We anonymously count days the app is opened. Your writing stays on this
-        device unless you sync.
+        device unless you sign in to back it up.
         {version ? ` MindfulVerse ${version}.` : ""}
       </Small>
     </>

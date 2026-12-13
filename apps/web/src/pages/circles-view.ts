@@ -13,7 +13,7 @@ const portionOf = (c: { verse: number | null; verseEnd?: number | null }) =>
 
 export const PRIVACY_LINE = "Your reflections stay private.";
 
-/** For someone signed out, before "Sign in to start one". */
+/** What a circle is, first on the page. */
 export const CIRCLES_INTRO = "Read a surah with friends, a portion a week.";
 
 /** Where "Next week's verses" was, once the surah's last passage is reached. */

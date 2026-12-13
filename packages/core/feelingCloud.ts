@@ -19,7 +19,7 @@ export const CLOUD_TIMEOUT_MS = 8000;
 const SURAH_COUNT = 114;
 
 export const CLOUD_COPY = {
-  offline: "The cloud couldn't load. Check your connection and try again.",
+  offline: "The cloud couldn’t load. Check your connection and try again.",
   optIn: "Add my feelings to the anonymous cloud",
   optInHelp: "Only the words you tap are shared, never what you write.",
   retry: "Try again",

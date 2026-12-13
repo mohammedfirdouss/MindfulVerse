@@ -142,8 +142,8 @@ export default function SessionPlayer() {
     return (
       <div>
         <div className="card stack">
-          <h2>This session isn’t here</h2>
-          <p className="muted">This session couldn’t be found.</p>
+          <h2>This theme isn’t here</h2>
+          <p className="muted">Choose another one in Tadabbur.</p>
           <Link to="/sessions" className="btn secondary">
             Tadabbur
           </Link>

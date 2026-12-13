@@ -62,15 +62,15 @@ export type CircleLink =
   | { kind: "surah"; surah: number };
 
 const ERROR_COPY: Record<CircleErrorKind, string> = {
-  invalid: "Check the circle's name, surah and verse.",
-  network: "Couldn't reach the server. Check your connection and try again.",
-  "not-found": "This circle isn't available any more.",
+  invalid: "Check the circle’s name, surah and verse.",
+  network: "Couldn’t reach the server. Check your connection and try again.",
+  "not-found": "This circle isn’t available any more.",
   "signed-out": "Sign in to start or change a circle.",
   unknown: "Something went wrong. Please try again.",
 };
 
 /** Shown for a /circle/ link that is neither a circle code nor a surah. */
-export const NOT_A_CIRCLE_LINK = "This isn't a circle link.";
+export const NOT_A_CIRCLE_LINK = "This isn’t a circle link.";
 
 export function circleError(kind: CircleErrorKind): CircleError {
   return { kind, message: ERROR_COPY[kind] };

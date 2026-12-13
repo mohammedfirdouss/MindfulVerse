@@ -15,7 +15,7 @@ import { holdSession } from "./heldSession";
 const { NEON_AUTH_BASE_URL: AUTH_URL, NEON_DATA_API_URL: DATA_URL } =
   import.meta.env;
 
-const NOT_SET_UP = "Accounts aren't available right now.";
+const NOT_SET_UP = "Accounts aren’t available right now.";
 // Neon adds this to the address when someone comes back from Google.
 const GOOGLE_RETURN = "neon_auth_session_verifier";
 const SIGNED_IN_KEY = "mindfulverse.signedIn.v1";

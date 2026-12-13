@@ -181,12 +181,13 @@ function JumpForm({ max, onGo }: { max: number; onGo: (n: number) => void }) {
           placeholder={`1–${max}`}
           className="field-input"
           aria-describedby="jump-hint"
+          aria-invalid={hint ? true : undefined}
         />
         <button type="submit" className="btn">
           Go
         </button>
       </div>
-      <p id="jump-hint" className="display-choice-hint" role="status">
+      <p id="jump-hint" className="display-choice-hint" role="alert">
         {hint}
       </p>
     </form>

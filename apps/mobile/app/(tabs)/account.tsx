@@ -178,7 +178,7 @@ export default function Account() {
       }
       if (circles.error || results.some((r) => r.error)) {
         setNotice(null);
-        setError("Couldn't delete everything. Please try again.");
+        setError("Couldn’t delete everything. Please try again.");
         setBusy(false);
         return;
       }
@@ -192,7 +192,7 @@ export default function Account() {
     if (!(await deleteAccount(userId))) {
       setNotice(null);
       setError(
-        "Your synced data is deleted, but the account couldn't be. Please try again."
+        "Your synced data is deleted, but the account couldn’t be. Please try again."
       );
       setBusy(false);
       return;

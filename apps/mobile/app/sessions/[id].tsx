@@ -186,8 +186,8 @@ export default function SessionPlayer() {
   if (status.kind === "notfound") {
     return page(
       <Card>
-        <Text variant="h2">This session isn’t here</Text>
-        <Text variant="muted">This session couldn’t be found.</Text>
+        <Text variant="h2">This theme isn’t here</Text>
+        <Text variant="muted">Choose another one in Tadabbur.</Text>
         <View style={{ alignItems: "flex-start" }}>
           <Button kind="secondary" title="Tadabbur" onPress={leave} />
         </View>

@@ -77,7 +77,7 @@ export function SurahInBrief({
       <Fold
         bare
         title={IN_BRIEF_HEADING}
-        detail={`${passages.length} ${passages.length === 1 ? "part" : "parts"}`}
+        detail={`${passages.length} ${passages.length === 1 ? "passage" : "passages"}`}
         hint="Shows the surah passage by passage in short explanations"
       >
         <Text variant="muted" style={{ fontSize: 14.5 }}>

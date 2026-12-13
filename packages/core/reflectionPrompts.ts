@@ -27,7 +27,7 @@ export const PROMPT_INTRO =
   "There are no right answers. Be honest; only you see this.";
 
 export const PROMPTS = {
-  actionPlaceholder: "One thing you'll do (optional)",
+  actionPlaceholder: "One thing you’ll do (optional)",
   feeling: "How did this verse make you feel?",
   feelingPlaceholder: "Say more, if you like…",
   freeWrite: "Write whatever is on your mind about this verse.",
@@ -35,7 +35,7 @@ export const PROMPTS = {
   freeWriteOpen: "Just write",
   reminder: "What did it remind you of in your own life?",
   research: "Anything you want to look into further?",
-  takeaway: "What's your takeaway?",
+  takeaway: "What’s your takeaway?",
 } as const;
 
 export interface ReflectionDraft {

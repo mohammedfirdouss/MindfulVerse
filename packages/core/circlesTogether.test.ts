@@ -433,7 +433,7 @@ describe("circle discussion questions", () => {
     expect(DISCUSSION_QUESTIONS).toStrictEqual([
       "How did this verse make you feel?",
       "What did it remind you of in your own life?",
-      "What's your takeaway?",
+      "What’s your takeaway?",
     ]);
   });
 });

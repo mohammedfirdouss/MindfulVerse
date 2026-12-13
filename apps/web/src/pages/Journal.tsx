@@ -103,7 +103,7 @@ function EntryVerse({ verseKey }: { verseKey: string }) {
         {ayah.arabic}
       </span>
       <span
-        className="soft"
+        className="translation"
         style={{ display: "block", fontSize: ".95rem", marginTop: 4 }}
       >
         {ayah.translation}

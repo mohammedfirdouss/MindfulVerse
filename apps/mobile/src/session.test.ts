@@ -105,7 +105,7 @@ describe("signing in", () => {
     };
     expect((await s.signIn("a@b.co", "pw")).problem).toMatch(/don't match/u);
     answers = {};
-    expect((await s.signIn("a@b.co", "pw")).problem).toMatch(/Couldn't reach/u);
+    expect((await s.signIn("a@b.co", "pw")).problem).toMatch(/Couldn’t reach/u);
     expect(store.size).toBe(0);
   });
 
@@ -205,7 +205,7 @@ describe("signing in with Google", () => {
     });
     answers = {};
     await expect(s.startGoogleSignIn()).resolves.toStrictEqual({
-      problem: expect.stringMatching(/Couldn't reach/u),
+      problem: expect.stringMatching(/Couldn’t reach/u),
     });
   });
 });

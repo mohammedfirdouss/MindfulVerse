@@ -46,8 +46,8 @@ describe("prompt copy", () => {
     expect(PROMPTS.reminder).toBe(
       "What did it remind you of in your own life?"
     );
-    expect(PROMPTS.takeaway).toBe("What's your takeaway?");
-    expect(PROMPTS.actionPlaceholder).toBe("One thing you'll do (optional)");
+    expect(PROMPTS.takeaway).toBe("What’s your takeaway?");
+    expect(PROMPTS.actionPlaceholder).toBe("One thing you’ll do (optional)");
     expect(PROMPTS.research).toBe("Anything you want to look into further?");
   });
 });

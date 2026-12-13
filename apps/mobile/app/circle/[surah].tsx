@@ -109,7 +109,7 @@ export default function CircleLink() {
           ) : null}
           <Button
             kind="ghost"
-            title="Go to Home"
+            title="Go home"
             onPress={() => router.replace("/")}
           />
         </>

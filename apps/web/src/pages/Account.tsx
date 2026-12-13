@@ -13,7 +13,7 @@ import {
 import type { SyncStatus } from "@mindfulverse/core/sync/engine";
 // /account — optional identity. The whole app works signed-out; an account
 // only backs up your journal and progress across devices.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { ClothMark, Diamond } from "../components/Adire";
 import CodeInput from "../components/CodeInput";
@@ -283,13 +283,13 @@ export default function Account() {
         now = await recheckUser();
       } catch {
         setNotice(null);
-        setError("Couldn't reach the server. Nothing was deleted.");
+        setError("Couldn’t reach the server. Nothing was deleted.");
         return;
       }
       if (now?.id !== person.id) {
         await refresh();
         setNotice(null);
-        setError("You're no longer signed in to that account here.");
+        setError("You’re no longer signed in to that account here.");
         return;
       }
       // Only sign out once every delete succeeded — signing out on a partial
@@ -312,7 +312,7 @@ export default function Account() {
       ]);
       if (circles.error || rest.some((r) => r.error)) {
         setNotice(null);
-        setError("Couldn't delete everything. Please try again.");
+        setError("Couldn’t delete everything. Please try again.");
         return;
       }
       // A deleted circle no longer exists for anyone, this device included.
@@ -324,7 +324,7 @@ export default function Account() {
       if (!(await deleteAccount(person.id))) {
         setNotice(null);
         setError(
-          "Your synced data is deleted, but the account couldn't be. Please try again."
+          "Your synced data is deleted, but the account couldn’t be. Please try again."
         );
         return;
       }
@@ -507,7 +507,7 @@ export default function Account() {
       <section className="cloth account-welcome">
         <ClothMark />
         <div>
-          <h2>Your journal, on every device</h2>
+          <p className="account-welcome-title">Your journal, on every device</p>
           <p className="cloth-soft">
             An account backs up what you write. Everything else works without
             one.
@@ -706,7 +706,7 @@ function DeviceNote() {
   return (
     <p className="account-note">
       We anonymously count days the app is opened. Your writing stays on this
-      device unless you sync.
+      device unless you sign in to back it up.
     </p>
   );
 }
@@ -714,6 +714,7 @@ function DeviceNote() {
 /** Light or night. Lives here rather than as a floating button on every page. */
 function Appearance() {
   const [theme, setThemeState] = useState<Theme>(getTheme);
+  const titleId = useId();
   const choose = (t: Theme) => {
     setTheme(t);
     setThemeState(t);
@@ -721,10 +722,9 @@ function Appearance() {
   return (
     <SettingRow
       icon={theme === "light" ? <SunIcon /> : <MoonIcon />}
-      title="Appearance"
+      title={<span id={titleId}>Appearance</span>}
     >
-      <fieldset className="segments">
-        <legend className="sr-only">Appearance</legend>
+      <fieldset className="segments" aria-labelledby={titleId}>
         {(["light", "dark"] as const).map((t) => (
           <label key={t}>
             <input
