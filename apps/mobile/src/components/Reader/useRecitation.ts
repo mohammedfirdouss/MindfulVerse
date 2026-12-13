@@ -8,6 +8,7 @@ import {
   loadRecitation,
   recite,
   recitedAt,
+  reciterById,
   saveReciter,
 } from "@mindfulverse/core/recitation";
 import type {
@@ -15,7 +16,7 @@ import type {
   ReciterId,
   SurahRecitation,
 } from "@mindfulverse/core/recitation";
-import { useAudioPlayer } from "expo-audio";
+import { setAudioModeAsync, useAudioPlayer } from "expo-audio";
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 
 import { NEON_BRANCH_ID, NEON_FUNCTION_HOST_SUFFIX } from "../../env";
@@ -34,6 +35,13 @@ export const RECITATION_URL =
 const SYSTEM_PAUSE_MS = 1500;
 // Often enough to light each word as it is recited.
 const UPDATE_MS = 100;
+// Keeps reciting with the screen locked. A call pauses it until the call
+// ends; another app playing pauses it.
+const AUDIO_MODE = {
+  interruptionMode: "doNotMixPersistent",
+  playsInSilentMode: true,
+  shouldPlayInBackground: true,
+} as const;
 
 export interface Recitation {
   state: Recital;
@@ -47,7 +55,12 @@ export interface Recitation {
   stop: () => void;
 }
 
-export function useRecitation(surah: number, base: string): Recitation {
+/** `title` names the surah on the lock screen and in the notification. */
+export function useRecitation(
+  surah: number,
+  base: string,
+  title: string
+): Recitation {
   const [state, dispatch] = useReducer(recite, IDLE);
   const [reciter, setReciter] = useState(getReciter);
   const reciterRef = useRef(reciter);
@@ -59,6 +72,25 @@ export function useRecitation(surah: number, base: string): Recitation {
   const wanted = useRef(false);
   const stateRef = useRef(state);
   stateRef.current = state;
+  const titleRef = useRef(title);
+  titleRef.current = title;
+  // The reciter the lock screen names, or null while it shows nothing.
+  const onLockScreen = useRef<ReciterId | null>(null);
+  const reciting = "ayah" in state;
+
+  useEffect(() => {
+    setAudioModeAsync(AUDIO_MODE).catch(() => {
+      // It still plays while the app is open.
+    });
+  }, []);
+
+  // Ending the recitation takes down the notification and its service.
+  useEffect(() => {
+    if (!reciting && onLockScreen.current) {
+      onLockScreen.current = null;
+      player.clearLockScreenControls();
+    }
+  }, [reciting, player]);
 
   // Status updates go straight to the reducer, which keeps the same state
   // until the verse or word changes, so the screen re-renders only then.
@@ -126,6 +158,13 @@ export function useRecitation(surah: number, base: string): Recitation {
         }
         await player.seekTo(ayahStartSeconds(t, ayah));
         if (mine === request.current) {
+          if (onLockScreen.current !== reciterRef.current) {
+            onLockScreen.current = reciterRef.current;
+            player.setActiveForLockScreen(true, {
+              artist: reciterById(reciterRef.current)?.short,
+              title: titleRef.current,
+            });
+          }
           if (wanted.current) {
             player.play();
           } else {
