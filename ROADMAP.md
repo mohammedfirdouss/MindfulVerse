@@ -30,7 +30,7 @@ Quran.com is where you read. **MindfulVerse is where you sit with one surah, wri
 | # | What | Why | Effort |
 | --- | --- | --- | --- |
 | 1 | Promote the Khatm plan | Ramadan starts around 8 February. Now 30 or 7 days | Not code |
-| 2 | Recitation goes live | Set the Quran Foundation keys on Neon and deploy the `recitation` function. Check what their privacy policy asks of us first | Low |
+| 2 | Reflections from others goes live | Deploy the `reflections` function. Deeper look then shows a few QuranReflect reflections on the verse | Low |
 
 ## Later
 
@@ -74,4 +74,5 @@ Quran.com is where you read. **MindfulVerse is where you sit with one surah, wri
 | 29 November to 1 December | Khatm plan, 720 topics, search by Arabic names, Circles fixes, new feedback email |
 | 6 December | Contents on Android |
 | 10 December | 7-day Khatm plan (a manzil a day), similar wording |
+| 11 December | Recitation with four reciters |
 | Dropped | Subscriptions. MindfulVerse stays free |
