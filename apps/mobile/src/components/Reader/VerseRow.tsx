@@ -58,6 +58,7 @@ export const VerseRow = memo(
     onCommentary,
     reciting = null,
     onListen,
+    onArabicLayout,
   }: {
     ayah: Ayah;
     scale: number;
@@ -67,6 +68,8 @@ export const VerseRow = memo(
     /** The words being recited, when this verse is. */
     reciting?: readonly number[] | null;
     onListen?: (ayah: number) => void;
+    /** Where the Arabic sits in the row, so recitation can follow its words. */
+    onArabicLayout?: (verseKey: string, top: number, bottom: number) => void;
   }) => {
     const { colors } = useTheme();
     const share = useShareVerse("reader");
@@ -95,7 +98,14 @@ export const VerseRow = memo(
             style={{ backgroundColor: colors.indigoWash, flex: 1, height: 2 }}
           />
         </View>
-        <ArabicText scale={scale} style={{ marginBottom: 14, marginTop: 4 }}>
+        <ArabicText
+          scale={scale}
+          style={{ marginBottom: 14, marginTop: 4 }}
+          onLayout={(e) => {
+            const { height, y } = e.nativeEvent.layout;
+            onArabicLayout?.(ayah.verseKey, y, y + height);
+          }}
+        >
           {reciting ? (
             <RecitedWords arabic={ayah.arabic} words={reciting} />
           ) : (

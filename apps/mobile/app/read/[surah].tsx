@@ -379,8 +379,16 @@ function SurahReader({ surah }: { surah: string }) {
   const recordRow = useCallback((key: string, span: Span) => {
     rowLayouts.current.set(key, span);
   }, []);
+  const arabicLayouts = useRef(new Map<string, Span>());
+  const recordArabic = useCallback(
+    (key: string, top: number, bottom: number) => {
+      arabicLayouts.current.set(key, { bottom, top });
+    },
+    []
+  );
   useEffect(() => {
     rowLayouts.current.clear();
+    arabicLayouts.current.clear();
   }, [view, scale]);
   const scrollY = useRef(0);
   const listHeight = useRef(0);
@@ -415,7 +423,14 @@ function SurahReader({ surah }: { surah: string }) {
     };
     const count = wordCounts[recitingAyah - 1] ?? 0;
     let verse = onScreen;
-    if (row.kind === "chunk") {
+    const arabic =
+      row.kind === "verse" ? arabicLayouts.current.get(row.key) : undefined;
+    if (arabic) {
+      verse = {
+        bottom: onScreen.top + arabic.bottom,
+        top: onScreen.top + arabic.top,
+      };
+    } else if (row.kind === "chunk") {
       const before = wordCounts
         .slice(row.first - 1, recitingAyah - 1)
         .reduce((sum, n) => sum + n, 0);
@@ -503,6 +518,7 @@ function SurahReader({ surah }: { surah: string }) {
           onCommentary={setOpenAyah}
           reciting={recitingAyah === item.ayah.ayah ? reciting?.words : null}
           onListen={canListen ? recitation.play : undefined}
+          onArabicLayout={recordArabic}
         />
       ) : (
         <ReadingParagraph
@@ -534,6 +550,7 @@ function SurahReader({ surah }: { surah: string }) {
       reciting,
       canListen,
       recitation.play,
+      recordArabic,
     ]
   );
 
