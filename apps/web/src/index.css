@@ -672,6 +672,9 @@ p.eyebrow + h1 {
   font-weight: 600;
   color: var(--ink);
 }
+.reflections .tafsir p {
+  white-space: pre-line;
+}
 .reflections .tafsir p:last-child {
   margin-bottom: 0;
 }

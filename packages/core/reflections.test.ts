@@ -32,6 +32,18 @@ describe(plainText, () => {
     expect(plainText("<script>alert(1)</script>&lt;b&gt;")).toBe("alert(1)<b>");
   });
 
+  it("keeps a bare less-than sign and reads common entities", () => {
+    expect(plainText("x < y and y > z &hellip; &rsquo;")).toBe(
+      "x < y and y > z … ’"
+    );
+  });
+
+  it("stays quick on a long run of odd characters", () => {
+    const start = Date.now();
+    plainText(`${"<".repeat(200_000)}${" \t".repeat(100_000)}x\n`);
+    expect(Date.now() - start).toBeLessThan(1000);
+  });
+
   it("evens out line endings and blank lines", () => {
     expect(plainText("  First\r\n\r\n\r\n\r\nSecond  \r\nthird \n")).toBe(
       "First\n\nSecond\nthird"

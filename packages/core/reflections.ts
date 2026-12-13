@@ -47,9 +47,16 @@ const ENTITIES: Record<string, string> = {
   amp: "&",
   apos: "'",
   gt: ">",
+  hellip: "…",
+  ldquo: "“",
+  lsquo: "‘",
   lt: "<",
+  mdash: "—",
   nbsp: " ",
+  ndash: "–",
   quot: '"',
+  rdquo: "”",
+  rsquo: "’",
 };
 
 const decode = (text: string): string =>
@@ -69,10 +76,11 @@ export function plainText(body: string): string {
   const text = body
     .replaceAll(/<br\s*\/?>/giu, "\n")
     .replaceAll(/<\/(p|div|li|h\d)>/giu, "\n\n")
-    .replaceAll(/<[^>]*>/gu, "");
+    .replaceAll(/<[a-z/!][^<>]*>/giu, "");
   return decode(text)
-    .replaceAll(/\r\n?/gu, "\n")
-    .replaceAll(/[ \t]+\n/gu, "\n")
+    .split(/\r\n?|\n/u)
+    .map((line) => line.trimEnd())
+    .join("\n")
     .replaceAll(/\n{3,}/gu, "\n\n")
     .trim();
 }
