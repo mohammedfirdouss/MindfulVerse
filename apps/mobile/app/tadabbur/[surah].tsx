@@ -148,6 +148,11 @@ function TadabburPage() {
   if (drafts.current === null) {
     drafts.current = validSurah ? loadTadabburDrafts(n) : {};
   }
+  // The kept entry each verse is editing, so keeping again replaces it.
+  const replacing = useRef<Record<string, string | null>>({});
+  const onReplacing = useCallback((verseKey: string, id: string | null) => {
+    replacing.current[verseKey] = id;
+  }, []);
   const onDraft = useCallback(
     (verseKey: string, d: ReflectionDraft) => {
       if (drafts.current) {
@@ -623,6 +628,8 @@ function TadabburPage() {
           name={name}
           initial={drafts.current?.[a.verseKey] ?? EMPTY_REFLECTION}
           onDraft={onDraft}
+          replacing={replacing.current[a.verseKey] ?? null}
+          onReplacing={onReplacing}
           onFocusInput={onFocusInput}
         />
       </FadeRise>
