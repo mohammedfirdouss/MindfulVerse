@@ -115,7 +115,11 @@ function SurahReader({ surah }: { surah: string }) {
   const tafsir = useTafsir();
   const scale = scaleFor(sizeKey);
   const canListen = RECITATION_URL !== null;
-  const recitation = useRecitation(surahNumber, RECITATION_URL ?? "");
+  const recitation = useRecitation(
+    surahNumber,
+    RECITATION_URL ?? "",
+    meta?.name ?? `Surah ${surahNumber}`
+  );
   const reciting = "ayah" in recitation.state ? recitation.state : null;
   const recitingAyah = reciting?.ayah ?? null;
   const reduceMotion = useReducedMotion();
