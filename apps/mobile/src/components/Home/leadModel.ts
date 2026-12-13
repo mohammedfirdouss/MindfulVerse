@@ -30,7 +30,7 @@ export function namedLine(
 }
 
 export const CONTINUE_EYEBROW = "Your surah";
-export const RESUME_ACTION = "Resume";
+export const RESUME_ACTION = "Continue";
 /** "Your circle", or "Your circles" when the device is in more than one. */
 export const yourCircleLink = (joinedCount: number): string =>
   joinedCount > 1 ? "Your circles" : "Your circle";

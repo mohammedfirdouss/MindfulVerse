@@ -384,7 +384,7 @@ export default function Journal() {
             {g.surah && (
               <div className="journal-group-links">
                 <Link to={`/tadabbur/${g.surah}`} className="sj-link">
-                  Continue reading
+                  Continue this surah
                 </Link>
                 <Link to={`/tadabbur/${g.surah}/journal`} className="sj-link">
                   Your page on this surah

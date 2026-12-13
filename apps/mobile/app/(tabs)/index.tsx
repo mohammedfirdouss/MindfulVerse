@@ -280,7 +280,10 @@ export default function Home() {
         <HomeEntry
           Icon={ReadIconFlat}
           title="Read"
-          desc={readDesc(lastRead)}
+          desc={readDesc(
+            lastRead,
+            lastRead ? surahNames.get(lastRead.surah) : undefined
+          )}
           href={
             lastRead
               ? {

@@ -25,9 +25,11 @@ describe(streakLine, () => {
 
 describe(readDesc, () => {
   it("offers to continue the last read verse", () => {
-    expect(readDesc({ ayah: 255, surah: 2 })).toBe(
-      "Pick up at Surah 2, verse 255"
+    expect(readDesc({ ayah: 255, surah: 2 }, "Al-Baqarah")).toBe(
+      "Continue Al-Baqarah, verse 255"
     );
-    expect(readDesc(null)).toBe("The Qur’an, with translation and commentary.");
+    expect(readDesc(null, undefined)).toBe(
+      "The Qur’an, with translation and commentary."
+    );
   });
 });

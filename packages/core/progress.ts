@@ -256,6 +256,15 @@ export function getLastRead(): LastRead | null {
   return parseLastRead(readJson(LAST_READ_KEY));
 }
 
+/** How every "carry on reading" link reads: "Continue Al-Baqarah, verse 254".
+ *  Without the surah list yet, the surah's number stands in for its name. */
+export function continueReading(
+  lastRead: { surah: number; ayah: number },
+  name: string | undefined
+): string {
+  return `Continue ${name ?? `Surah ${lastRead.surah}`}, verse ${lastRead.ayah}`;
+}
+
 export function recordSessionComplete(id: string): void {
   const map = readSessions();
   map[id] = { ...(map[id] ?? { step: 0 }), completedAt: Date.now() };

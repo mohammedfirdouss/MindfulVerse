@@ -10,6 +10,7 @@ import { getCircleSurah, STARTER_SURAHS } from "@mindfulverse/core/circleSurah";
 import { loadAyahsByKeys, loadSurahs } from "@mindfulverse/core/data";
 import { checkedInToday } from "@mindfulverse/core/journal";
 import {
+  continueReading,
   currentStreak,
   daysAway,
   getLastRead,
@@ -164,7 +165,7 @@ function SurahLead({
             to={`/tadabbur/${current.surah}?v=${current.ayah}`}
             className="btn cloth-btn"
           >
-            Resume
+            Continue
           </Link>
           <Link
             to={`/tadabbur/${current.surah}/journal`}
@@ -356,7 +357,7 @@ export default function Home() {
         e.to === "/read"
           ? {
               ...e,
-              desc: `Pick up at Surah ${lastRead.surah}, verse ${lastRead.ayah}`,
+              desc: continueReading(lastRead, surahs.get(lastRead.surah)?.name),
               to: `/read/${lastRead.surah}?v=${lastRead.ayah}`,
             }
           : e
