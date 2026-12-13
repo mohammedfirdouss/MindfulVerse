@@ -16,8 +16,9 @@ const SESSION_COOKIE = /__Secure-neon-auth\.session_token=[^;,\s]+/u;
 const CHALLENGE_COOKIES = /__Secure-neon-auth\.session_chall[ae]nge=[^;,\s]+/gu;
 const VERIFIER = "neon_auth_session_verifier";
 // Neon returns only to sites it trusts, so Google's answer comes back through
-// this page, which passes it on to GOOGLE_RETURN_URL.
-const GOOGLE_RETURN_PAGE = `${SITE_ORIGIN}/auth/app.html`;
+// this page, which passes it on to GOOGLE_RETURN_URL. It is under /assets/
+// because every web service worker already sent so far leaves that alone.
+const GOOGLE_RETURN_PAGE = `${SITE_ORIGIN}/assets/auth/app.html`;
 export const GOOGLE_RETURN_URL = "mindfulverse://account";
 export const GOOGLE_UNFINISHED =
   "Google sign-in didn't finish. Please try again.";

@@ -150,7 +150,7 @@ describe("signing in with Google", () => {
     });
     const body = JSON.parse(String(send.mock.calls[0]?.[1].body));
     expect(body).toMatchObject({
-      callbackURL: "https://mindfulverse.app/auth/app.html",
+      callbackURL: "https://mindfulverse.app/assets/auth/app.html",
       disableRedirect: true,
       provider: "google",
     });

@@ -30,8 +30,6 @@ registerRoute(
       /^\/fonts\//u,
       /^\/(?:robots\.txt|sitemap\.xml)$/u,
       /^\/\.well-known\//u,
-      // Hands a Google sign-in back to the Android app.
-      /^\/auth\//u,
     ],
   })
 );
