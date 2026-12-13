@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { ActivityIndicator, Pressable } from "react-native";
 import type { PressableProps, ViewStyle } from "react-native";
 
@@ -22,6 +23,7 @@ export function Button({
   title,
   kind = "primary",
   busy = false,
+  icon,
   disabled,
   style,
   onPress,
@@ -30,6 +32,8 @@ export function Button({
   title: string;
   kind?: ButtonKind;
   busy?: boolean;
+  /** Drawn before the title, in place of the busy spinner. */
+  icon?: ReactNode;
   style?: ViewStyle;
 }) {
   const { colors, scheme } = useTheme();
@@ -109,7 +113,7 @@ export function Button({
         style,
       ]}
     >
-      {busy ? <ActivityIndicator color={fg} /> : null}
+      {busy ? <ActivityIndicator color={fg} /> : icon}
       <Text
         style={{
           color: fg,
