@@ -1,29 +1,5 @@
 [
   {
-    "id": "anxious",
-    "label": "Anxious",
-    "framing": "Verses on ease",
-    "verseKeys": [
-      "94:5",
-      "94:6",
-      "65:3",
-      "13:28",
-      "20:46"
-    ]
-  },
-  {
-    "id": "grateful",
-    "label": "Grateful",
-    "framing": "Verses on gratitude",
-    "verseKeys": [
-      "2:152",
-      "16:18",
-      "27:19",
-      "93:11",
-      "93:5"
-    ]
-  },
-  {
     "id": "grieving",
     "label": "Grieving",
     "framing": "Verses of comfort in loss",
@@ -36,15 +12,27 @@
     ]
   },
   {
-    "id": "hopeful",
-    "label": "Hopeful",
-    "framing": "Verses on hope",
+    "id": "anxious",
+    "label": "Anxious",
+    "framing": "Verses on ease",
     "verseKeys": [
-      "39:53",
       "94:5",
       "94:6",
       "65:3",
-      "12:87"
+      "13:28",
+      "20:46"
+    ]
+  },
+  {
+    "id": "afraid",
+    "label": "Afraid",
+    "framing": "Verses on safety in God",
+    "verseKeys": [
+      "20:46",
+      "9:51",
+      "10:62",
+      "41:30",
+      "65:3"
     ]
   },
   {
@@ -72,27 +60,15 @@
     ]
   },
   {
-    "id": "seeking-guidance",
-    "label": "Seeking Guidance",
-    "framing": "Verses on guidance",
+    "id": "weary",
+    "label": "Weary",
+    "framing": "Verses on rest for the heart",
     "verseKeys": [
-      "1:5",
-      "1:6",
-      "1:7",
-      "2:2",
-      "93:7"
-    ]
-  },
-  {
-    "id": "restless",
-    "label": "Restless",
-    "framing": "Verses on peace of heart",
-    "verseKeys": [
+      "93:3",
+      "2:286",
       "13:28",
-      "89:27",
-      "89:28",
-      "2:152",
-      "2:186"
+      "94:8",
+      "2:153"
     ]
   },
   {
@@ -108,18 +84,6 @@
     ]
   },
   {
-    "id": "afraid",
-    "label": "Afraid",
-    "framing": "Verses on safety in God",
-    "verseKeys": [
-      "20:46",
-      "9:51",
-      "10:62",
-      "41:30",
-      "65:3"
-    ]
-  },
-  {
     "id": "angry",
     "label": "Angry",
     "framing": "Verses on patience and pardon",
@@ -132,15 +96,51 @@
     ]
   },
   {
-    "id": "weary",
-    "label": "Weary",
-    "framing": "Verses on rest for the heart",
+    "id": "restless",
+    "label": "Restless",
+    "framing": "Verses on peace of heart",
     "verseKeys": [
-      "93:3",
-      "2:286",
       "13:28",
-      "94:8",
-      "2:153"
+      "89:27",
+      "89:28",
+      "2:152",
+      "2:186"
+    ]
+  },
+  {
+    "id": "seeking-guidance",
+    "label": "Seeking guidance",
+    "framing": "Verses on guidance",
+    "verseKeys": [
+      "1:5",
+      "1:6",
+      "1:7",
+      "2:2",
+      "93:7"
+    ]
+  },
+  {
+    "id": "grateful",
+    "label": "Grateful",
+    "framing": "Verses on gratitude",
+    "verseKeys": [
+      "2:152",
+      "16:18",
+      "27:19",
+      "93:11",
+      "93:5"
+    ]
+  },
+  {
+    "id": "hopeful",
+    "label": "Hopeful",
+    "framing": "Verses on hope",
+    "verseKeys": [
+      "39:53",
+      "94:5",
+      "94:6",
+      "65:3",
+      "12:87"
     ]
   }
 ]

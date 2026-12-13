@@ -255,9 +255,7 @@ export default function CheckIn() {
     >
       <Screen edges="bottom">
         <View>
-          <Text variant="h1">
-            {atVerse ? "A quiet moment" : "How is your heart today?"}
-          </Text>
+          <Text variant="h1">How is your heart today?</Text>
           {atVerse ? null : (
             <Text
               variant="soft"
@@ -278,20 +276,6 @@ export default function CheckIn() {
             marginTop: atVerse ? 0 : space.sm,
           }}
         >
-          {atVerse ? (
-            <Text
-              accessibilityRole="header"
-              style={{
-                color: colors.inkSoft,
-                fontFamily: fonts.readSemiBold,
-                fontSize: 15,
-                lineHeight: 21,
-              }}
-            >
-              How is your heart today?
-            </Text>
-          ) : null}
-
           {emotionsError ? (
             <Text variant="muted">Not ready yet. Try again shortly.</Text>
           ) : emotions.length === 0 ? (
@@ -320,7 +304,7 @@ export default function CheckIn() {
                           ? colors.indigoWash
                           : colors.cottonRaised,
                       borderColor: isActive ? colors.indigo : colors.lineStrong,
-                      borderRadius: 999,
+                      borderRadius: radius.md,
                       borderWidth: 1,
                       justifyContent: "center",
                       minHeight: 44,
@@ -406,7 +390,7 @@ export default function CheckIn() {
                             ? colors.indigoWash
                             : colors.cottonRaised,
                           borderColor: colors.lineStrong,
-                          borderRadius: 999,
+                          borderRadius: radius.md,
                           borderWidth: 1,
                           justifyContent: "center",
                           minHeight: 44,
@@ -638,7 +622,7 @@ export default function CheckIn() {
                     variant="muted"
                     style={{ fontSize: 14.5, lineHeight: 20 }}
                   >
-                    Draft kept
+                    Draft saved on this device
                   </Text>
                 ) : null}
                 <Text
