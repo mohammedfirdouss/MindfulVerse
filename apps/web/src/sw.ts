@@ -51,6 +51,10 @@ registerRoute(
     url.origin === self.location.origin && url.pathname.startsWith("/data/"),
   new StaleWhileRevalidate({
     cacheName: "quran-data-v3",
+    // index.html preloads a surah's files, and a preload sends an Origin
+    // header that a plain fetch() doesn't. A host that answers with
+    // "Vary: Origin" would then hide the stored copy from the other request.
+    matchOptions: { ignoreVary: true },
     plugins: [
       new ExpirationPlugin({
         maxAgeSeconds: 60 * 60 * 24 * 365,

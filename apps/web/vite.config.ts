@@ -25,6 +25,8 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: "autoUpdate",
+      // Registering the service worker can wait until the page has parsed.
+      injectRegister: "script-defer",
       includeAssets: ["favicon.svg"],
       manifest: {
         background_color: "#f4f5f8",
