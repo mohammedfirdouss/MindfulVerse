@@ -379,7 +379,8 @@ p.eyebrow + h1 {
   margin: 4px 0 14px;
 }
 .commentary-open {
-  margin-top: 12px;
+  margin-top: 2px;
+  min-height: 44px;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -395,16 +396,12 @@ p.eyebrow + h1 {
 }
 /* Small text controls: a 44px-tall hit area around the text, without moving
    the layout. */
-.commentary-open,
-.link-btn,
 .back-link,
 .reader-links a,
 .home-attribution a,
 .size-btn {
   position: relative;
 }
-.commentary-open::after,
-.link-btn::after,
 .back-link::after,
 .reader-links a::after,
 .home-attribution a::after {
@@ -645,7 +642,7 @@ p.eyebrow + h1 {
   margin: 0;
 }
 .related-verses .commentary-open {
-  margin-top: 6px;
+  margin-top: 0;
 }
 
 /* Similar wording: the shared words get a quiet indigo wash, not a highlighter. */
@@ -760,6 +757,12 @@ select.field-input:disabled {
   flex: 1;
   height: 1px;
   background: var(--line);
+}
+.link-btn,
+.delete-quiet {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
 }
 .link-btn {
   background: none;

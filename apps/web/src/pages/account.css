@@ -429,12 +429,6 @@
   .reminder-time {
     gap: 4px 12px;
   }
-  .reminder-time .link-btn {
-    min-height: 44px;
-  }
-  .reminder-time .link-btn::after {
-    inset: 0 -6px;
-  }
   .switch {
     width: 44px;
     height: 26px;
