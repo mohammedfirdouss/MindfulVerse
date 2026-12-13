@@ -174,16 +174,25 @@ export async function enableReminder(time: string): Promise<EnableResult> {
 
   // Today's verse right away, through the same pipeline: doubles as a live
   // end-to-end test. Best effort.
-  let welcomed = false;
+  return { error: null, welcomed: await sendVerseNow(token) };
+}
+
+/** Sends today's verse to this phone the way the schedule does, so people
+ *  can see that it works. True when the push service took it. */
+export async function sendVerseNow(
+  token: string | null = storedToken()
+): Promise<boolean> {
+  if (!token) {
+    return false;
+  }
   try {
-    const { error: fnError } = await backend.invoke("send-reminders", {
+    const { error } = await backend.invoke("send-reminders", {
       endpoint: token,
     });
-    welcomed = !fnError;
+    return !error;
   } catch {
-    /* bonus only */
+    return false;
   }
-  return { error: null, welcomed };
 }
 
 /** No-op when this device has no registration. */
