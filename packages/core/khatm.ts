@@ -254,15 +254,20 @@ const MONTHS = [
   "Dec",
 ];
 
-/** "Mon 8 Feb" for "2027-02-08". */
-export function shortDate(day: string): string {
+/** "Mon 8 Feb" for "2027-02-08", or "Mon 8 Feb 2027" when `now` (a
+ *  "YYYY-MM-DD", today by default) is in another year. */
+export function shortDate(day: string, now: string = today()): string {
   const [y = Number.NaN, m = Number.NaN, d] = day.split("-").map(Number);
   const weekday = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
-  return `${WEEKDAYS[weekday]} ${d} ${MONTHS[m - 1]}`;
+  const date = `${WEEKDAYS[weekday]} ${d} ${MONTHS[m - 1]}`;
+  return now.startsWith(`${y}-`) ? date : `${date} ${y}`;
 }
 
-export function formatStartNote(startDay: string): string {
-  return `Your Khatm plan starts on ${shortDate(startDay)}.`;
+export function formatStartNote(
+  startDay: string,
+  now: string = today()
+): string {
+  return `Your Khatm plan starts on ${shortDate(startDay, now)}.`;
 }
 
 // Saved on the device
