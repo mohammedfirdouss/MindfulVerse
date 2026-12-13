@@ -14,7 +14,7 @@ import type {
   ReciterId,
   SurahRecitation,
 } from "@mindfulverse/core/recitation";
-import { useEffect, useReducer, useState } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 
 import { fetchWithTimeout } from "../platform/fetchWithTimeout";
 import { functionUrl } from "../platform/functionUrl";
@@ -48,6 +48,7 @@ const isAbort = (error: unknown) =>
 function createPlayer(
   surah: number,
   base: string,
+  wordCounts: () => readonly number[],
   dispatch: (event: RecitalEvent) => void
 ): Player {
   let reciter = getReciter();
@@ -141,7 +142,13 @@ function createPlayer(
     try {
       const t =
         timing ??
-        (await loadRecitation(base, reciter, surah, fetchWithTimeout));
+        (await loadRecitation(
+          base,
+          reciter,
+          surah,
+          wordCounts(),
+          fetchWithTimeout
+        ));
       if (mine !== request) {
         return;
       }
@@ -213,9 +220,19 @@ function createPlayer(
   };
 }
 
-export function useRecitation(surah: number, base: string): Recitation {
+/** `wordCounts[i]` is the number of words in ayah i + 1 as the page shows
+ *  it, so each of them lights as it is recited. */
+export function useRecitation(
+  surah: number,
+  base: string,
+  wordCounts: readonly number[]
+): Recitation {
   const [state, dispatch] = useReducer(recite, IDLE);
-  const [player] = useState(() => createPlayer(surah, base, dispatch));
+  const counts = useRef(wordCounts);
+  counts.current = wordCounts;
+  const [player] = useState(() =>
+    createPlayer(surah, base, () => counts.current, dispatch)
+  );
   const [reciter, setReciter] = useState(getReciter);
   // Leaving the surah stops it and lets go of the stream.
   useEffect(() => player.dispose, [player]);

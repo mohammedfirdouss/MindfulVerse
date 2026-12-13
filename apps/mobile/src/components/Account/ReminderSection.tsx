@@ -9,6 +9,8 @@ import * as Notifications from "expo-notifications";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Linking, Switch, View } from "react-native";
 
+import { getBackstop } from "../../localReminder";
+import { pushSupport, sendVerseNow } from "../../push";
 import {
   changeReminderTime,
   currentReminder,
@@ -22,6 +24,10 @@ import { BellIcon } from "../../ui/icons";
 import { DEFAULT_REMINDER_TIME, notificationsBlocked } from "./logic";
 import { FormError, LinkButton, Small } from "./parts";
 import { TimeStepper } from "./TimeStepper";
+
+const SENT =
+  "We sent today’s verse. If you don’t see it, allow notifications for MindfulVerse in this phone’s settings.";
+const SEND_FAILED = "Couldn’t send it. Try again.";
 
 async function permissionBlocked(): Promise<boolean> {
   try {
@@ -150,6 +156,25 @@ export function ReminderSection() {
     }
   }
 
+  async function sendNow() {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      if (await sendVerseNow()) {
+        setNotice(SENT);
+      } else {
+        setError(SEND_FAILED);
+      }
+    } catch {
+      setError(SEND_FAILED);
+    } finally {
+      if (mounted.current) {
+        setBusy(false);
+      }
+    }
+  }
+
   const dirty = reminderOn && reminderTime !== savedTime;
   const usable = !blocked || reminderOn;
   return (
@@ -232,6 +257,16 @@ export function ReminderSection() {
             ) : (
               <Small>Reminders go out on the hour and half hour.</Small>
             )}
+            {pushSupport() === "ok" && getBackstop() !== "push-failed" ? (
+              <View style={{ alignItems: "flex-start" }}>
+                <LinkButton
+                  title="Send one now"
+                  hint="Sends today’s verse to this phone now"
+                  disabled={busy}
+                  onPress={() => void sendNow()}
+                />
+              </View>
+            ) : null}
           </>
         ) : null}
 

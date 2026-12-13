@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { markShared, similarTo } from "./similar";
+import { countWords, markShared, similarTo } from "./similar";
 import type { SimilarVerses } from "./similar";
 
 const join = (parts: { text: string }[]) => parts.map((p) => p.text).join("");
@@ -60,5 +60,11 @@ describe(markShared, () => {
     ][][]) {
       expect(join(markShared(text, ranges))).toBe(text);
     }
+  });
+});
+
+describe(countWords, () => {
+  it("counts the words as markShared does, leaving out the rub mark", () => {
+    expect(countWords("۞ a  b\nc ")).toBe(3);
   });
 });

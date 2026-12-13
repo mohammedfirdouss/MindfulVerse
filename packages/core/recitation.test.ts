@@ -12,6 +12,7 @@ import {
   recite,
   recitedAt,
   saveReciter,
+  timeEveryWord,
 } from "./recitation";
 import type { RecitationGet, Recital, SurahRecitation } from "./recitation";
 
@@ -54,6 +55,46 @@ describe(recitedAt, () => {
 
   it("keeps the last ayah after the surah ends", () => {
     expect(recitedAt(timing, 99_000).ayah).toBe(3);
+  });
+});
+
+describe(timeEveryWord, () => {
+  // An ayah of 5 words, 10 s long, timed only as far as word 3, with a
+  // stray timing for word 1 after it.
+  const short: SurahRecitation = {
+    audio: timing.audio,
+    ayahs: [
+      [
+        0,
+        10_000,
+        [
+          [1, 0, 2000],
+          [2, 2000, 3000],
+          [3, 4000, 6000],
+          [1, 6000, 6500],
+        ],
+      ],
+    ],
+  };
+  const full = timeEveryWord(short, [5]);
+  const litAt = (ms: number) => recitedAt(full, ms).words;
+
+  it("lights the words left untimed in turn, through to the ayah's end", () => {
+    expect(litAt(5000)).toStrictEqual([3]);
+    expect(litAt(7000)).toStrictEqual([4]);
+    expect(litAt(9500)).toStrictEqual([5]);
+    expect(recitedAt(short, 9500).words).toStrictEqual([]);
+  });
+
+  it("keeps the timings before the last timed word", () => {
+    expect(litAt(1000)).toStrictEqual([1]);
+    expect(litAt(2500)).toStrictEqual([2]);
+    expect(litAt(3500)).toStrictEqual([]);
+  });
+
+  it("leaves an ayah timed to its last word, or not timed at all, alone", () => {
+    expect(timeEveryWord(short, [3])).toStrictEqual(short);
+    expect(timeEveryWord(timing, [2, 1, 4])).toStrictEqual(timing);
   });
 });
 
@@ -113,32 +154,56 @@ describe(loadRecitation, () => {
       expect(url).toBe("https://fn.test/?reciter=minshawi&surah=1");
       return Response.json(timing);
     }) as RecitationGet;
-    await loadRecitation("https://fn.test", "minshawi", 1, get);
+    await loadRecitation("https://fn.test", "minshawi", 1, [], get);
     await expect(
-      loadRecitation("https://fn.test", "minshawi", 1, get)
+      loadRecitation("https://fn.test", "minshawi", 1, [], get)
     ).resolves.toStrictEqual(timing);
     expect(calls).toBe(1);
   });
 
+  it("times every word of the text", async () => {
+    const short: SurahRecitation = {
+      ...timing,
+      ayahs: [[0, 4000, [[1, 0, 1000]]]],
+    };
+    const loaded = await loadRecitation(
+      "https://fn.test",
+      "shuraym",
+      3,
+      [2],
+      reply(200, short)
+    );
+    expect(loaded.ayahs[0]?.[2]).toStrictEqual([
+      [1, 0, 2000],
+      [2, 2000, 4000],
+    ]);
+  });
+
   it("says what went wrong, and tries again next time", async () => {
     await expect(
-      problem(loadRecitation("https://fn.test", "sudais", 2, reply(404, {})))
+      problem(
+        loadRecitation("https://fn.test", "sudais", 2, [], reply(404, {}))
+      )
     ).resolves.toBe("unavailable");
     await expect(
-      problem(loadRecitation("https://fn.test", "sudais", 2, reply(502, {})))
+      problem(
+        loadRecitation("https://fn.test", "sudais", 2, [], reply(502, {}))
+      )
     ).resolves.toBe("failed");
     await expect(
-      problem(loadRecitation("https://fn.test", "sudais", 2, reply(200, {})))
+      problem(
+        loadRecitation("https://fn.test", "sudais", 2, [], reply(200, {}))
+      )
     ).resolves.toBe("failed");
     const down = (async () => {
       throw new TypeError("Failed to fetch");
     }) as RecitationGet;
     await expect(
-      problem(loadRecitation("https://fn.test", "sudais", 2, down))
+      problem(loadRecitation("https://fn.test", "sudais", 2, [], down))
     ).resolves.toBe("offline");
     await expect(
       problem(
-        loadRecitation("https://fn.test", "sudais", 2, reply(200, timing))
+        loadRecitation("https://fn.test", "sudais", 2, [], reply(200, timing))
       )
     ).resolves.toBe("none");
   });

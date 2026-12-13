@@ -185,6 +185,37 @@ export function parseRecitation(json: unknown): SurahRecitation {
   return r as SurahRecitation;
 }
 
+/** Every word of each ayah timed. Quran Foundation sometimes times fewer
+ *  words than our text has: one left out near the end, or two of ours read
+ *  as one. The words it never reaches share the time from the start of the
+ *  last word it does reach to the ayah's end, so each lights in turn.
+ *  Timings after that word stray back into the ayah and are dropped.
+ *  `wordCounts[i]` is the number of words in ayah i + 1. */
+export function timeEveryWord(
+  timing: SurahRecitation,
+  wordCounts: readonly number[]
+): SurahRecitation {
+  const ayahs = timing.ayahs.map((ayah, i): AyahTiming => {
+    const [from, to, words] = ayah;
+    const count = wordCounts[i] ?? 0;
+    const reached = Math.max(0, ...words.map(([w]) => w));
+    if (reached === 0 || reached >= count) {
+      return ayah;
+    }
+    const last = words.map(([w]) => w).lastIndexOf(reached);
+    const [, start = 0, end = 0] = words[last] ?? [];
+    const shares = count - reached + 1;
+    const step = (Math.max(to - from, end) - start) / shares;
+    const rest = Array.from({ length: shares }, (_, k): WordTiming => [
+      reached + k,
+      Math.round(start + k * step),
+      Math.round(start + (k + 1) * step),
+    ]);
+    return [from, to, [...words.slice(0, last), ...rest]];
+  });
+  return { ...timing, ayahs };
+}
+
 export type RecitationProblem = "offline" | "failed" | "unavailable";
 
 export class RecitationError extends Error {
@@ -204,12 +235,14 @@ export type RecitationGet = (
 ) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
 const loaded = new Map<string, Promise<SurahRecitation>>();
 
-/** A surah's timings from the recitation function at `base`, kept for the
- *  session. Throws a RecitationError saying what went wrong. */
+/** A surah's timings from the recitation function at `base`, with every
+ *  word timed, kept for the session. `wordCounts[i]` is the number of words
+ *  in ayah i + 1. Throws a RecitationError saying what went wrong. */
 export function loadRecitation(
   base: string,
   reciter: ReciterId,
   surah: number,
+  wordCounts: readonly number[],
   get: RecitationGet = fetch
 ): Promise<SurahRecitation> {
   const key = `${reciter}:${surah}`;
@@ -231,7 +264,7 @@ export function loadRecitation(
       throw new RecitationError("failed");
     }
     try {
-      return parseRecitation(await res.json());
+      return timeEveryWord(parseRecitation(await res.json()), wordCounts);
     } catch {
       throw new RecitationError("failed");
     }

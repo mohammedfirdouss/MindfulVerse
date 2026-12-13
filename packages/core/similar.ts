@@ -33,6 +33,10 @@ export function similarTo(
     .map(([key, shared]) => ({ shared, verseKey: key }));
 }
 
+/** How many words markShared counts in the Arabic. */
+export const countWords = (arabic: string): number =>
+  arabic.split(/\s+/u).filter((t) => t !== "" && !NOT_A_WORD.has(t)).length;
+
 export interface ArabicPart {
   text: string;
   shared: boolean;

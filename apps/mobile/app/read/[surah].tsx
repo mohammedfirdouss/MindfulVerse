@@ -13,6 +13,7 @@ import {
   scaleFor,
 } from "@mindfulverse/core/readingPrefs";
 import type { ReadView } from "@mindfulverse/core/readingPrefs";
+import { countWords } from "@mindfulverse/core/similar";
 import type { Ayah, SurahMeta, Theme } from "@mindfulverse/core/types";
 // Surah reader — port of apps/web/src/pages/Surah.tsx.
 // Translation view: one FlatList row per ayah. Reading view (Arabic only,
@@ -115,10 +116,15 @@ function SurahReader({ surah }: { surah: string }) {
   const tafsir = useTafsir();
   const scale = scaleFor(sizeKey);
   const canListen = RECITATION_URL !== null;
+  const wordCounts = useMemo(
+    () => ayahs.map((a) => countWords(a.arabic)),
+    [ayahs]
+  );
   const recitation = useRecitation(
     surahNumber,
     RECITATION_URL ?? "",
-    meta?.name ?? `Surah ${surahNumber}`
+    meta?.name ?? `Surah ${surahNumber}`,
+    wordCounts
   );
   const reciting = "ayah" in recitation.state ? recitation.state : null;
   const recitingAyah = reciting?.ayah ?? null;

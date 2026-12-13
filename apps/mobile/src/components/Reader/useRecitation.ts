@@ -55,13 +55,18 @@ export interface Recitation {
   stop: () => void;
 }
 
-/** `title` names the surah on the lock screen and in the notification. */
+/** `title` names the surah on the lock screen and in the notification.
+ *  `wordCounts[i]` is the number of words in ayah i + 1 as the reader
+ *  shows it, so each of them lights as it is recited. */
 export function useRecitation(
   surah: number,
   base: string,
-  title: string
+  title: string,
+  wordCounts: readonly number[]
 ): Recitation {
   const [state, dispatch] = useReducer(recite, IDLE);
+  const counts = useRef(wordCounts);
+  counts.current = wordCounts;
   const [reciter, setReciter] = useState(getReciter);
   const reciterRef = useRef(reciter);
   const player = useAudioPlayer(null, { updateInterval: UPDATE_MS });
@@ -146,6 +151,7 @@ export function useRecitation(
             base,
             reciterRef.current,
             surah,
+            counts.current,
             fetchWithTimeout
           ));
         if (mine !== request.current) {

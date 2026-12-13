@@ -24,6 +24,7 @@ import {
   parseKhatm,
   planDay,
   setDone,
+  shortDate,
   startKhatm,
   startPlan,
   todayJuz,
@@ -239,9 +240,26 @@ describe(parseKhatm, () => {
 
 describe("the start note", () => {
   it("names the weekday and date", () => {
-    expect(formatStartNote("2027-02-08")).toBe(
+    expect(formatStartNote("2027-02-08", "2027-01-20")).toBe(
       "Your Khatm plan starts on Mon 8 Feb."
     );
+  });
+});
+
+describe(shortDate, () => {
+  it("leaves the year out for a day this year", () => {
+    expect(shortDate("2026-12-13", "2026-01-01")).toBe("Sun 13 Dec");
+  });
+
+  it("adds the year for a day in another year", () => {
+    expect(shortDate("2027-12-13", "2026-12-13")).toBe("Mon 13 Dec 2027");
+    expect(shortDate("2025-06-02", "2026-12-13")).toBe("Mon 2 Jun 2025");
+  });
+
+  it("changes at the turn of the year", () => {
+    expect(shortDate("2027-01-01", "2026-12-31")).toBe("Fri 1 Jan 2027");
+    expect(shortDate("2026-12-31", "2026-12-31")).toBe("Thu 31 Dec");
+    expect(shortDate("2027-01-01", "2027-01-01")).toBe("Fri 1 Jan");
   });
 });
 

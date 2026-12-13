@@ -27,6 +27,8 @@ import {
   addDays,
   clampStart,
   earliestStart,
+  LATEST_START_NOTE,
+  latestStart,
   manzilRange,
 } from "../src/components/Khatm/khatmModel";
 import { usePartHref, useKhatm } from "../src/components/Khatm/useKhatm";
@@ -113,6 +115,7 @@ function StartForm({ today, onStart }: { today: string; onStart: () => void }) {
     setOther((d) => clampStart(addDays(d, delta), today, length));
   };
   const word = length === MANZIL_DAYS ? "manzil" : "juz";
+  const atLatest = other >= latestStart(today);
   const startDay = {
     other,
     today,
@@ -181,9 +184,16 @@ function StartForm({ today, onStart }: { today: string; onStart: () => void }) {
               kind="secondary"
               title="Later"
               accessibilityLabel="One day later"
+              accessibilityHint={atLatest ? LATEST_START_NOTE : undefined}
+              disabled={atLatest}
               onPress={() => step(1)}
             />
           </View>
+        ) : null}
+        {choice === "other" && atLatest ? (
+          <Text variant="muted" accessibilityLiveRegion="polite">
+            {LATEST_START_NOTE}
+          </Text>
         ) : null}
       </View>
       <Text

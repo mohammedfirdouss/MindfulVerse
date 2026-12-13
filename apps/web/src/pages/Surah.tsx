@@ -14,8 +14,9 @@ import {
   scaleFor,
 } from "@mindfulverse/core/readingPrefs";
 import type { ReadView } from "@mindfulverse/core/readingPrefs";
+import { countWords } from "@mindfulverse/core/similar";
 import type { Ayah, SurahMeta, Theme } from "@mindfulverse/core/types";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Link,
   useNavigate,
@@ -96,7 +97,15 @@ function SurahReader() {
   const [contentsOpen, setContentsOpen] = useState(false);
   const navigate = useNavigate();
   const canListen = RECITATION_URL !== null;
-  const recitation = useRecitation(surahNumber, RECITATION_URL ?? "");
+  const wordCounts = useMemo(
+    () => ayahs.map((a) => countWords(a.arabic)),
+    [ayahs]
+  );
+  const recitation = useRecitation(
+    surahNumber,
+    RECITATION_URL ?? "",
+    wordCounts
+  );
   const reciting = "ayah" in recitation.state ? recitation.state : null;
   const recitingAyah = reciting?.ayah ?? null;
   const reducedMotion = usePrefersReducedMotion();

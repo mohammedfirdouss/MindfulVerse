@@ -35,6 +35,13 @@ export const earliestStart = (
   length: KhatmLength = KHATM_DAYS
 ): string => addDays(today, -(length - 1));
 
+/** The latest start day, a year from today. */
+export const latestStart = (today: string): string =>
+  addDays(today, MAX_DAYS_AHEAD);
+
+/** Why "Later" stops at the latest start day. */
+export const LATEST_START_NOTE = "A plan can start up to a year ahead.";
+
 export function clampStart(
   day: string,
   today: string,
@@ -44,7 +51,7 @@ export function clampStart(
   if (day < earliest) {
     return earliest;
   }
-  const latest = addDays(today, MAX_DAYS_AHEAD);
+  const latest = latestStart(today);
   return day > latest ? latest : day;
 }
 

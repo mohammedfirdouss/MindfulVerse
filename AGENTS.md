@@ -11,7 +11,7 @@ Accounts run on [Neon](https://neon.com): Postgres, Neon Auth (Managed Better Au
 
 Key patterns:
 
-- Schema changes go in `migrations/` and are applied with `scripts/migrate.mjs`. Every table in `public` has row-level security on.
+- Schema changes go in `migrations/` and are applied with `node scripts/migrate.mjs <branch>`, where the branch must match `NEON_BRANCH` in `.env`. Applied files are recorded in `system.migrations`. Every table in `public` has row-level security on.
 - Functions live in `functions/`. Deploy to production only with an explicit `--project-id`, `--branch production` and `--no-env-pull`; to change one function, use `neon functions deploy <slug>`.
 - The reminder schedule runs every 30 minutes, and each run wakes the database, so keep schedules few.
 
