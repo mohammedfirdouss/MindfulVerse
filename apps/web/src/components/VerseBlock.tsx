@@ -3,7 +3,7 @@ import type { Ayah } from "@mindfulverse/core/types";
 import { memo } from "react";
 
 import { useShareFeedback } from "../lib/useShareFeedback";
-import { commentaryLabel, coveringFor } from "./Commentary";
+import { commentaryLabel, coveringFor, deeperLookTitle } from "./Commentary";
 import type { TafsirIndex } from "./Commentary";
 import RecitedArabic from "./RecitedArabic";
 
@@ -60,6 +60,7 @@ function VerseBlock({
           type="button"
           className="commentary-open"
           disabled={covering === null}
+          aria-label={covering === null ? undefined : deeperLookTitle(ayah)}
           onClick={() => onCommentary(ayah)}
         >
           {commentaryLabel(index, ayah)}
@@ -67,6 +68,7 @@ function VerseBlock({
         <button
           type="button"
           className="commentary-open"
+          aria-label={share.label ? undefined : `Share ${ayah.verseKey}`}
           onClick={() => void share.share(ayah)}
         >
           {share.label ?? "Share"}
