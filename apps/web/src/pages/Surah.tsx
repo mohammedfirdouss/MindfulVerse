@@ -35,6 +35,7 @@ import ReadingText, { BASMALAH } from "../components/ReadingText";
 import RecitationDock from "../components/RecitationDock";
 import VerseBlock from "../components/VerseBlock";
 import VerseSheet from "../components/VerseSheet";
+import { followScroll } from "../lib/recitationFollow";
 import { findVerseElement, useHoldVerse } from "../lib/useHoldVerse";
 import { useLastReadTracker } from "../lib/useLastReadTracker";
 import { usePrefersReducedMotion } from "../lib/usePrefersReducedMotion";
@@ -48,8 +49,20 @@ type Status = "loading" | "ready" | "error";
 const SURAH_PARAM_RE = /^\d{1,3}$/u;
 const SURAH_COUNT = 114;
 const FLASH_MS = 1600;
-// Room the recitation bar and tab bar take at the foot of the screen.
-const BAR_ROOM = 190;
+// Space kept clear above the recited verse or word.
+const FOLLOW_TOP = 16;
+// After the reader scrolls by hand, the recitation waits this long (or for
+// the next verse) before following again.
+const FOLLOW_PAUSE_MS = 4000;
+const SCROLL_KEYS = new Set([
+  "ArrowDown",
+  "ArrowUp",
+  "End",
+  "Home",
+  "PageDown",
+  "PageUp",
+  " ",
+]);
 
 /** The first verse showing below the top of the screen. */
 function verseInView(): number {
@@ -198,24 +211,65 @@ function SurahReader() {
     return () => window.clearTimeout(t);
   }, [flashKey]);
 
-  // Keep the verse being recited on screen, moving only when it leaves.
+  // A scroll by hand pauses following until the next verse or a short wait.
+  const dockRoom = useRef(0);
+  const handScrollAt = useRef(0);
+  const listening = recitingAyah !== null;
+  useEffect(() => {
+    if (!listening) {
+      return;
+    }
+    const mark = () => {
+      handScrollAt.current = Date.now();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      const inControl =
+        e.target instanceof Element &&
+        e.target.closest("button, input, select, textarea") !== null;
+      if (SCROLL_KEYS.has(e.key) && !inControl) {
+        mark();
+      }
+    };
+    window.addEventListener("wheel", mark, { passive: true });
+    window.addEventListener("touchmove", mark, { passive: true });
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("wheel", mark);
+      window.removeEventListener("touchmove", mark);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [listening]);
+
+  useEffect(() => {
+    handScrollAt.current = 0;
+  }, [recitingAyah]);
+
+  // Keep the verse being recited, or in a long verse the word, on screen
+  // and clear of the dock, moving only when it leaves.
+  const recitingWords = reciting?.words;
   useEffect(() => {
     if (recitingAyah === null) {
+      return;
+    }
+    if (Date.now() - handScrollAt.current < FOLLOW_PAUSE_MS) {
       return;
     }
     const el = findVerseElement(surahNumber, recitingAyah, surahNumber);
     if (!el) {
       return;
     }
-    const { top, bottom } = el.getBoundingClientRect();
-    if (top >= 16 && bottom <= window.innerHeight - BAR_ROOM) {
-      return;
-    }
-    el.scrollIntoView({
-      behavior: reducedMotion ? "auto" : "smooth",
-      block: el.classList.contains("rv") ? "center" : "start",
+    const word = el.querySelector(".word-now")?.getBoundingClientRect() ?? null;
+    const delta = followScroll(el.getBoundingClientRect(), word, {
+      bottom: window.innerHeight - dockRoom.current,
+      top: FOLLOW_TOP,
     });
-  }, [recitingAyah, surahNumber, view, reducedMotion]);
+    if (delta !== 0) {
+      window.scrollBy({
+        behavior: reducedMotion ? "auto" : "smooth",
+        top: delta,
+      });
+    }
+  }, [recitingAyah, recitingWords, surahNumber, view, reducedMotion]);
 
   useLastReadTracker(status === "ready", surahNumber, view);
   const holdVerse = useHoldVerse(view, surahNumber);
@@ -401,6 +455,9 @@ function SurahReader() {
         <RecitationDock
           recitation={recitation}
           onListen={() => recitation.play(verseInView())}
+          onRoom={(px) => {
+            dockRoom.current = px;
+          }}
         />
       )}
     </div>

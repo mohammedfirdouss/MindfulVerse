@@ -8,14 +8,26 @@ import { useEffect, useRef } from "react";
 
 import type { Recitation } from "../lib/useRecitation";
 
+const PX_RE = /px$/u;
+
+/** The room the dock takes at the foot of the screen, tab bar included:
+ *  its height plus the gap it sticks at. */
+function dockRoom(el: HTMLElement): number {
+  const gap = Number(getComputedStyle(el).bottom.replace(PX_RE, "")) || 0;
+  return el.offsetHeight + gap;
+}
+
 /** At the foot of the screen wherever you are in the surah: "Listen", then
- *  the player while it recites, with whose recitation it is. */
+ *  the player while it recites, with whose recitation it is. `onRoom` hears
+ *  how much of the screen's foot it covers, whenever that changes. */
 export default function RecitationDock({
   recitation,
   onListen,
+  onRoom,
 }: {
   recitation: Recitation;
   onListen: () => void;
+  onRoom?: (px: number) => void;
 }) {
   const { state } = recitation;
   const active = "ayah" in state;
@@ -48,6 +60,33 @@ export default function RecitationDock({
 
   // When Listen and the player swap, the pressed button is gone: put focus
   // on the one that took its place. Never on the first render.
+  const dockRef = useRef<HTMLDivElement>(null);
+  const onRoomRef = useRef(onRoom);
+  onRoomRef.current = onRoom;
+
+  // Measured, not assumed: the bar wraps on narrow screens and at large text.
+  useEffect(() => {
+    const el = dockRef.current;
+    if (!el) {
+      return;
+    }
+    const root = document.documentElement;
+    const measure = () => {
+      const room = dockRoom(el);
+      root.style.setProperty("--dock-room", `${room}px`);
+      onRoomRef.current?.(room);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+      root.style.removeProperty("--dock-room");
+    };
+  }, []);
+
   const listenRef = useRef<HTMLButtonElement>(null);
   const pauseRef = useRef<HTMLButtonElement>(null);
   const shown = useRef(active);
@@ -63,7 +102,7 @@ export default function RecitationDock({
   }, [active]);
 
   return (
-    <div className="listen-dock">
+    <div ref={dockRef} className={`listen-dock${active ? " is-active" : ""}`}>
       {/* Always there, so screen readers hear a message when it comes. */}
       <p className="listen-note" role="status">
         {note}

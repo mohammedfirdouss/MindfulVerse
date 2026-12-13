@@ -436,8 +436,13 @@
 }
 
 /* --- Recitation --- */
-/* Sticks to the foot of the reading column, above the phone's tab bar. Only
-   its controls take taps, so the text behind stays reachable. */
+/* Sticks to the foot of the reading column, above the phone's tab bar. Idle,
+   only its controls take taps, so the text behind stays reachable. Playing, it
+   is a solid bar, and the page keeps scroll targets clear of it
+   (--dock-room, set by RecitationDock). */
+html {
+  scroll-padding-bottom: var(--dock-room, 0px);
+}
 .listen-dock {
   position: sticky;
   bottom: calc(72px + env(safe-area-inset-bottom));
@@ -452,6 +457,32 @@
 }
 .listen-dock > * {
   pointer-events: auto;
+}
+.listen-dock.is-active {
+  padding: 10px 0 8px;
+  background: var(--cotton);
+  border-top: 1px solid var(--line-strong);
+  box-shadow: 0 24px 0 var(--cotton);
+  pointer-events: auto;
+}
+/* On a phone the bar runs edge to edge. */
+@media (max-width: 899px) {
+  .listen-dock.is-active {
+    margin-inline: -22px;
+    padding-inline: 22px;
+  }
+}
+@media (max-width: 719px) {
+  .listen-dock.is-active {
+    margin-inline: -18px;
+    padding-inline: 18px;
+  }
+}
+.listen-dock.is-active .listen-bar {
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
 }
 .listen-idle {
   display: flex;
