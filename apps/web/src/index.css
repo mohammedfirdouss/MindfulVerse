@@ -992,6 +992,9 @@ select.field-input:disabled {
 .cloth a {
   color: var(--on-cloth);
 }
+.cloth :focus-visible {
+  outline-color: var(--on-cloth);
+}
 /* The cotton button that sits on cloth; light indigo on night cloth. */
 .btn.cloth-btn {
   background: var(--cotton-raised);
