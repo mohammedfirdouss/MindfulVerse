@@ -4,18 +4,19 @@ import { lazy, Suspense, useEffect } from "react";
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 
 import AppShell from "./components/AppShell";
-import CheckIn from "./pages/CheckIn";
 import Home from "./pages/Home";
-import Journal from "./pages/Journal";
 import NotFound from "./pages/NotFound";
 import Reader from "./pages/Reader";
-import Sessions from "./pages/Sessions";
 import Surah from "./pages/Surah";
-import SurahTadabbur from "./pages/SurahTadabbur";
 import { onSessionChange } from "./platform/neon";
 
-// Rarely visited pages load on demand; the service worker precaches their
-// chunks, so they still open offline.
+// Every page but Home and the reader loads on demand, so a cold start runs
+// less code. The service worker precaches their chunks, so they still open
+// offline.
+const CheckIn = lazy(() => import("./pages/CheckIn"));
+const Journal = lazy(() => import("./pages/Journal"));
+const Sessions = lazy(() => import("./pages/Sessions"));
+const SurahTadabbur = lazy(() => import("./pages/SurahTadabbur"));
 const Account = lazy(() => import("./pages/Account"));
 const CircleInvite = lazy(() => import("./pages/CircleInvite"));
 const Circles = lazy(() => import("./pages/Circles"));

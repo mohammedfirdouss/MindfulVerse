@@ -80,20 +80,15 @@ function boot() {
     </React.StrictMode>
   );
 
-  // Dismiss the inline splash once the app has painted — but hold it on screen
-  // for a minimum beat so the mark registers instead of blinking away.
-  const SPLASH_MIN_MS = 1400;
+  // Dismiss the inline splash as soon as the app has painted. It used to stay
+  // for at least 1.4 s, which held back the page and ate the first taps.
   requestAnimationFrame(() => {
     const splash = document.querySelector("#splash");
     if (!splash) {
       return;
     }
-    const elapsed = performance.now();
-    const wait = Math.max(0, SPLASH_MIN_MS - elapsed);
-    setTimeout(() => {
-      splash.classList.add("done");
-      setTimeout(() => splash.remove(), 450);
-    }, wait);
+    splash.classList.add("done");
+    setTimeout(() => splash.remove(), 450);
   });
 }
 

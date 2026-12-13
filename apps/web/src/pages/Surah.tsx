@@ -157,6 +157,18 @@ function SurahReader() {
         setStatus("error");
       });
 
+    return () => {
+      active = false;
+    };
+  }, [surahNumber]);
+
+  // The titled passages (about 300 KB) only feed Contents, so they wait until
+  // the verses are on screen instead of competing with them.
+  useEffect(() => {
+    if (status !== "ready") {
+      return;
+    }
+    let active = true;
     loadThemes()
       .then((themes) => {
         if (active) {
@@ -164,11 +176,10 @@ function SurahReader() {
         }
       })
       .catch(() => {});
-
     return () => {
       active = false;
     };
-  }, [surahNumber]);
+  }, [status]);
 
   useEffect(() => {
     document.title = meta
