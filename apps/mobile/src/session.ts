@@ -1,8 +1,6 @@
 // Accounts on Neon. A browser keeps Neon's session cookie by itself; here it is
 // kept in expo-secure-store and sent by hand. It is exchanged for the short-lived
 // token that the database and the server functions accept.
-//
-// Email and password only: Google sign-in is on the website.
 import { SITE_ORIGIN } from "@mindfulverse/core/shareText";
 import { NETWORK_ERROR, problemFrom } from "@mindfulverse/core/sync/neonErrors";
 import * as SecureStore from "expo-secure-store";
@@ -14,6 +12,16 @@ import type { SessionToken } from "./sessionToken";
 
 const COOKIE_KEY = "mindfulverse.sessionCookie.v1";
 const SESSION_COOKIE = /__Secure-neon-auth\.session_token=[^;,\s]+/u;
+// Neon sends both spellings.
+const CHALLENGE_COOKIES = /__Secure-neon-auth\.session_chall[ae]nge=[^;,\s]+/gu;
+const VERIFIER = "neon_auth_session_verifier";
+// Neon returns only to sites it trusts, so Google's answer comes back through
+// this page, which passes it on to GOOGLE_RETURN_URL. It is under /assets/
+// because every web service worker already sent so far leaves that alone.
+const GOOGLE_RETURN_PAGE = `${SITE_ORIGIN}/assets/auth/app.html`;
+export const GOOGLE_RETURN_URL = "mindfulverse://account";
+export const GOOGLE_UNFINISHED =
+  "Google sign-in didn't finish. Please try again.";
 const HTTP_UNAUTHORIZED = 401;
 export const NOT_SET_UP = "Accounts aren't available right now.";
 
@@ -265,6 +273,68 @@ export async function resetPassword(
   return problem
     ? { needsCode: false, problem }
     : await signIn(email, password);
+}
+
+// Proves to Neon that this phone started the Google sign-in it finishes.
+let challenge: string | null = null;
+
+/** The Google page to open in the browser. */
+export async function startGoogleSignIn(): Promise<
+  { url: string } | { problem: string }
+> {
+  if (!NEON_AUTH_BASE_URL) {
+    return { problem: NOT_SET_UP };
+  }
+  try {
+    const res = await request("/sign-in/social", {
+      body: {
+        callbackURL: GOOGLE_RETURN_PAGE,
+        disableRedirect: true,
+        errorCallbackURL: GOOGLE_RETURN_PAGE,
+        provider: "google",
+      },
+    });
+    const reply = (await res.json().catch(() => ({}))) as { url?: string };
+    if (!res.ok) {
+      return {
+        problem: problemFrom({ error: { ...reply, status: res.status } }).text,
+      };
+    }
+    const cookies = (res.headers.get("set-cookie") ?? "").match(
+      CHALLENGE_COOKIES
+    );
+    if (!(reply.url && cookies)) {
+      return { problem: NETWORK_ERROR };
+    }
+    challenge = cookies.join("; ");
+    return { url: reply.url };
+  } catch {
+    return { problem: NETWORK_ERROR };
+  }
+}
+
+/** Signs in with what Google sent back to GOOGLE_RETURN_URL. */
+export async function finishGoogleSignIn(returnedTo: string): Promise<Outcome> {
+  const mine = challenge;
+  challenge = null;
+  try {
+    const verifier = new URL(returnedTo).searchParams.get(VERIFIER);
+    if (!(verifier && mine)) {
+      return GOOGLE_UNFINISHED;
+    }
+    const res = await request(
+      `/get-session?${VERIFIER}=${encodeURIComponent(verifier)}`,
+      { cookie: mine }
+    );
+    const next = SESSION_COOKIE.exec(res.headers.get("set-cookie") ?? "")?.[0];
+    if (!(res.ok && next)) {
+      return GOOGLE_UNFINISHED;
+    }
+    await setCookie(next);
+    return null;
+  } catch {
+    return NETWORK_ERROR;
+  }
 }
 
 /** Signs out on this phone even when the server can't be told.

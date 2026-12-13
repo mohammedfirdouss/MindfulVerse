@@ -122,6 +122,94 @@ describe("signing in", () => {
   });
 });
 
+describe("signing in with Google", () => {
+  const CHALLENGE =
+    "__Secure-neon-auth.session_challenge=c1; __Secure-neon-auth.session_challange=c1";
+  const started = () =>
+    Response.json(
+      { redirect: false, url: "https://auth.test/to-google" },
+      {
+        headers: {
+          "set-cookie": CHALLENGE.split("; ")
+            .map((c) => `${c}; Max-Age=600; HttpOnly`)
+            .join(", "),
+        },
+      }
+    );
+  const back = (query: string) => `mindfulverse://account?${query}`;
+
+  it("opens Google, then signs in with what comes back", async () => {
+    const s = await load();
+    answers = {
+      "/get-session": signedIn,
+      "/sign-in/social": started,
+      "/token": () => tokenFor("g1"),
+    };
+    await expect(s.startGoogleSignIn()).resolves.toStrictEqual({
+      url: "https://auth.test/to-google",
+    });
+    const body = JSON.parse(String(send.mock.calls[0]?.[1].body));
+    expect(body).toMatchObject({
+      callbackURL: "https://mindfulverse.app/assets/auth/app.html",
+      disableRedirect: true,
+      provider: "google",
+    });
+    await expect(
+      s.finishGoogleSignIn(back("neon_auth_session_verifier=v%2B1"))
+    ).resolves.toBeNull();
+    const [url] = send.mock.calls[1] ?? [];
+    expect(
+      new URL(String(url)).searchParams.get("neon_auth_session_verifier")
+    ).toBe("v+1");
+    expect(headersOf(1).get("cookie")).toBe(CHALLENGE);
+    expect(store.get(COOKIE_KEY)).toBe(COOKIE);
+    expect((await s.currentSession())?.user.id).toBe("g1");
+  });
+
+  it("finishes only a sign-in this phone started, and only once", async () => {
+    const s = await load();
+    answers = { "/get-session": signedIn, "/sign-in/social": started };
+    const verified = back("neon_auth_session_verifier=v1");
+    await expect(s.finishGoogleSignIn(verified)).resolves.toBe(
+      s.GOOGLE_UNFINISHED
+    );
+    await s.startGoogleSignIn();
+    await expect(
+      s.finishGoogleSignIn(back("error=access_denied"))
+    ).resolves.toBe(s.GOOGLE_UNFINISHED);
+    await expect(s.finishGoogleSignIn(verified)).resolves.toBe(
+      s.GOOGLE_UNFINISHED
+    );
+    expect(send).toHaveBeenCalledOnce();
+    expect(store.size).toBe(0);
+  });
+
+  it("stays signed out when the server turns it down", async () => {
+    const s = await load();
+    answers = {
+      "/get-session": () => refused(401, "INVALID_VERIFIER"),
+      "/sign-in/social": started,
+    };
+    await s.startGoogleSignIn();
+    await expect(
+      s.finishGoogleSignIn(back("neon_auth_session_verifier=v1"))
+    ).resolves.toBe(s.GOOGLE_UNFINISHED);
+    expect(store.size).toBe(0);
+  });
+
+  it("says what went wrong before the browser opens", async () => {
+    const s = await load();
+    answers = { "/sign-in/social": () => refused(403, "INVALID_ORIGIN") };
+    await expect(s.startGoogleSignIn()).resolves.toStrictEqual({
+      problem: "INVALID_ORIGIN",
+    });
+    answers = {};
+    await expect(s.startGoogleSignIn()).resolves.toStrictEqual({
+      problem: expect.stringMatching(/Couldn't reach/u),
+    });
+  });
+});
+
 describe("the saved session", () => {
   it("costs a signed-out reader no request", async () => {
     const s = await load();

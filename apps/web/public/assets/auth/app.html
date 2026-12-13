@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Back to MindfulVerse</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 48px 16px;
+        font:
+          17px/1.5 system-ui,
+          sans-serif;
+        text-align: center;
+        background: #f4f5f8;
+        color: #161a2e;
+      }
+      a {
+        color: #2a3a8c;
+      }
+      @media (prefers-color-scheme: dark) {
+        body {
+          background: #12141d;
+          color: #e8eaf2;
+        }
+        a {
+          color: #93a5e4;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Neon can only send Google's answer to this site, so this page hands it to the Android app. -->
+    <p>Taking you back to the app.</p>
+    <p><a id="open" href="mindfulverse://account">Open MindfulVerse</a></p>
+    <script>
+      const target = `mindfulverse://account${location.search}`;
+      document.getElementById("open").href = target;
+      location.replace(target);
+    </script>
+  </body>
+</html>

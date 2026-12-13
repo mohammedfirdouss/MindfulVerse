@@ -45,6 +45,7 @@
       "expo-asset",
       "expo-secure-store",
       "expo-sharing",
+      "expo-web-browser",
       [
         "expo-splash-screen",
         {

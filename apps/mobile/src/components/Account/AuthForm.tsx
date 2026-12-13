@@ -1,16 +1,21 @@
 // Signed-out state of /account, the same steps and words as web's Account.tsx:
-// sign in, create an account, set a new password, and the emailed codes.
+// Google, sign in, create an account, set a new password, and the emailed codes.
 import { track } from "@mindfulverse/core/analytics";
+import { openAuthSessionAsync } from "expo-web-browser";
 import { useEffect, useRef, useState } from "react";
 import type { TextInputInstance } from "react-native";
 import { View } from "react-native";
 
 import {
   confirmEmail,
+  finishGoogleSignIn,
+  GOOGLE_RETURN_URL,
+  GOOGLE_UNFINISHED,
   resetPassword,
   sendCode,
   signIn,
   signUp,
+  startGoogleSignIn,
 } from "../../session";
 import type { SignInOutcome } from "../../session";
 import { space } from "../../theme";
@@ -22,7 +27,14 @@ import {
   validateOtp,
   validatePassword,
 } from "./logic";
-import { CodeBoxes, Field, FormError, LinkButton, Small } from "./parts";
+import {
+  CodeBoxes,
+  Field,
+  FormError,
+  GoogleMark,
+  LinkButton,
+  OrDivider,
+} from "./parts";
 
 export type AuthMode = "signin" | "signup" | "reset";
 
@@ -98,7 +110,8 @@ export function AuthForm({
   const [pendingVerification, setPendingVerification] = useState(false);
   const [resetCodeSent, setResetCodeSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busyWith, setBusyWith] = useState<"form" | "google" | null>(null);
+  const busy = busyWith !== null;
   const passwordRef = useRef<TextInputInstance>(null);
   const mounted = useRef(true);
   useEffect(() => {
@@ -112,12 +125,15 @@ export function AuthForm({
   const isNewPassword = mode !== "signin";
   const asksForPassword = mode !== "reset" || resetCodeSent;
 
-  async function send(step: () => Promise<string | null>) {
+  async function send(
+    step: () => Promise<string | null>,
+    via: "form" | "google" = "form"
+  ) {
     if (busy) {
       return;
     }
     setError(null);
-    setBusy(true);
+    setBusyWith(via);
     try {
       const problem = await step();
       if (problem) {
@@ -126,7 +142,7 @@ export function AuthForm({
       }
     } finally {
       if (mounted.current) {
-        setBusy(false);
+        setBusyWith(null);
       }
     }
   }
@@ -185,6 +201,32 @@ export function AuthForm({
       }
       return problem;
     });
+  }
+
+  function google() {
+    track({ method: "google", type: "account_signin" });
+    void send(async () => {
+      const started = await startGoogleSignIn();
+      if ("problem" in started) {
+        return started.problem;
+      }
+      const back = await openAuthSessionAsync(
+        started.url,
+        GOOGLE_RETURN_URL
+      ).catch(() => null);
+      if (!back) {
+        return GOOGLE_UNFINISHED;
+      }
+      if (back.type !== "success") {
+        return null;
+      }
+      const problem = await finishGoogleSignIn(back.url);
+      if (!problem) {
+        switchMode("signin");
+        await onSignedIn();
+      }
+      return problem;
+    }, "google");
   }
 
   function submitCode() {
@@ -282,6 +324,19 @@ export function AuthForm({
 
   return (
     <View style={{ gap: space.md }}>
+      {mode === "reset" ? null : (
+        <>
+          <Button
+            title="Continue with Google"
+            kind="secondary"
+            icon={<GoogleMark />}
+            busy={busyWith === "google"}
+            disabled={busy}
+            onPress={google}
+          />
+          <OrDivider>or use your email</OrDivider>
+        </>
+      )}
       <Field
         label="Email"
         value={email}
@@ -331,8 +386,9 @@ export function AuthForm({
       ) : null}
       <FormError message={error} />
       <Button
-        title={busy ? "Please wait…" : submitTitle}
-        busy={busy}
+        title={busyWith === "form" ? "Please wait…" : submitTitle}
+        busy={busyWith === "form"}
+        disabled={busy}
         onPress={submit}
       />
       <View>
@@ -373,9 +429,6 @@ export function AuthForm({
           </>
         )}
       </View>
-      {mode === "reset" ? null : (
-        <Small>Google sign-in is on the website for now.</Small>
-      )}
     </View>
   );
 }
