@@ -36,7 +36,7 @@ const SYSTEM_PAUSE_MS = 1500;
 // Often enough to light each word as it is recited.
 const UPDATE_MS = 100;
 // Keeps reciting with the screen locked. A call pauses it until the call
-// ends; another app playing stops it.
+// ends; another app playing pauses it.
 const AUDIO_MODE = {
   interruptionMode: "doNotMixPersistent",
   playsInSilentMode: true,
