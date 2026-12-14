@@ -494,12 +494,16 @@ export const ReflectionArea = memo(
         // JOURNAL_SAVED_EVENT is not dispatched on native (F1 guard), so nothing
         // here waits on it: the Journal tab re-reads on focus.
         saved = addEntry(entry);
-        if (replacing) {
-          deleteEntry(replacing);
-        }
       } catch {
         setStatus("failed"); // storage full/unavailable: keep the draft
         return;
+      }
+      if (replacing) {
+        try {
+          deleteEntry(replacing);
+        } catch {
+          // The new words are saved: keep both rather than save them twice on a retry.
+        }
       }
       track({ context: "tadabbur", type: "journal_save" });
       if (cloudOptIn && draft.feelings.length > 0) {

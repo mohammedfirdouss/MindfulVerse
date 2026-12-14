@@ -409,6 +409,7 @@ function ReflectionArea({
   }
 
   function edit(patch: Partial<ReflectionDraft>) {
+    setSaveFailed(false);
     onDraft({ ...draft, ...patch });
   }
 
@@ -437,12 +438,16 @@ function ReflectionArea({
         context: { kind: "tadabbur", ref: ayah.verseKey },
         prompt: `Tadabbur on ${ayah.verseKey}`,
       });
-      if (replacing) {
-        deleteEntry(replacing);
-      }
     } catch {
       setSaveFailed(true);
       return;
+    }
+    if (replacing) {
+      try {
+        deleteEntry(replacing);
+      } catch {
+        // The new words are saved: keep both rather than save them twice on a retry.
+      }
     }
     setSaveFailed(false);
     if (replacing) {
