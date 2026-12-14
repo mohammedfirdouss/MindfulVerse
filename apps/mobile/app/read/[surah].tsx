@@ -422,9 +422,15 @@ function SurahReader({ surah }: { surah: string }) {
       top: laid.top - scrollY.current,
     };
     const count = wordCounts[recitingAyah - 1] ?? 0;
+    const band = { bottom: listHeight.current - dockHeight, top: FOLLOW_TOP };
     let verse = onScreen;
+    // A row that fits stays whole above the dock; a taller one follows the
+    // word through its Arabic.
+    const fits = onScreen.bottom - onScreen.top <= band.bottom - band.top;
     const arabic =
-      row.kind === "verse" ? arabicLayouts.current.get(row.key) : undefined;
+      row.kind === "verse" && !fits
+        ? arabicLayouts.current.get(row.key)
+        : undefined;
     if (arabic) {
       verse = {
         bottom: onScreen.top + arabic.bottom,
@@ -442,10 +448,7 @@ function SurahReader({ surah }: { surah: string }) {
     const lit = recitingWords?.length ? Math.max(...recitingWords) : null;
     const word =
       lit === null ? null : partOf(verse, lit, lit, count, ARABIC_LINE * scale);
-    const delta = followScroll(verse, word, {
-      bottom: listHeight.current - dockHeight,
-      top: FOLLOW_TOP,
-    });
+    const delta = followScroll(verse, word, band);
     if (delta !== 0) {
       listRef.current?.scrollToOffset({
         animated: !reduceMotion,
