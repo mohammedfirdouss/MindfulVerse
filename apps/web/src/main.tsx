@@ -21,6 +21,24 @@ import { applyTheme, getTheme } from "./lib/theme";
 
 import "./index.css";
 
+const IDLE_FALLBACK_MS = 2000;
+
+/** After the page has loaded and the browser has nothing else to do. */
+function whenIdle(run: () => void): void {
+  const schedule = () => {
+    if ("requestIdleCallback" in window) {
+      requestIdleCallback(run, { timeout: IDLE_FALLBACK_MS });
+    } else {
+      setTimeout(run, IDLE_FALLBACK_MS);
+    }
+  };
+  if (document.readyState === "complete") {
+    schedule();
+  } else {
+    window.addEventListener("load", schedule, { once: true });
+  }
+}
+
 /** Everything that starts the app. Runs only when the page is staying. */
 function boot() {
   // A fresh deploy activates its service worker seconds after the (stale,
@@ -44,7 +62,8 @@ function boot() {
     navigator.webdriver === true
   );
   if (countVisit) {
-    pingActiveDay("web");
+    // Sending it loads the account code, so it waits until the page is drawn.
+    whenIdle(() => pingActiveDay("web"));
   }
   // The same rule keeps test and preview browsers out of the feelings cloud.
   allowFeelingSharing(countVisit);
