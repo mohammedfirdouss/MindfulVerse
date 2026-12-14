@@ -11,14 +11,12 @@ import { createAuthClient } from "@neon/neon-js/auth";
 import { fetchWithTimeout, timeoutSignal } from "./fetchWithTimeout";
 import { functionUrl } from "./functionUrl";
 import { holdSession } from "./heldSession";
+import { mayBeSignedIn, onForgetSession, setSignedIn } from "./signedIn";
 
 const { NEON_AUTH_BASE_URL: AUTH_URL, NEON_DATA_API_URL: DATA_URL } =
   import.meta.env;
 
 const NOT_SET_UP = "Accounts aren’t available right now.";
-// Neon adds this to the address when someone comes back from Google.
-const GOOGLE_RETURN = "neon_auth_session_verifier";
-const SIGNED_IN_KEY = "mindfulverse.signedIn.v1";
 
 // A build without the Neon addresses still runs, signed out.
 const auth =
@@ -35,35 +33,6 @@ const auth =
       })
     : null;
 
-// The session cookie can't be read here, so this remembers that there may be
-// one. People who never signed in then cost no request.
-let signedIn =
-  new URLSearchParams(window.location.search).has(GOOGLE_RETURN) ||
-  readSignedIn();
-
-function readSignedIn(): boolean {
-  try {
-    return localStorage.getItem(SIGNED_IN_KEY) !== null;
-  } catch {
-    // Storage blocked: ask the server.
-    return true;
-  }
-}
-
-/** Saves the person's id, so that other tabs notice when it is someone else. */
-function setSignedIn(who: string | null): void {
-  signedIn = who !== null;
-  try {
-    if (who === null) {
-      localStorage.removeItem(SIGNED_IN_KEY);
-    } else {
-      localStorage.setItem(SIGNED_IN_KEY, who);
-    }
-  } catch {
-    /* storage blocked: kept for this visit only */
-  }
-}
-
 // Until the server has said who it is.
 const SOMEONE = "1";
 
@@ -72,7 +41,7 @@ const SOMEONE = "1";
 const ASK_SERVER = { headers: { "X-Force-Fetch": "true" } };
 
 const held = holdSession(async () => {
-  if (!(auth && signedIn)) {
+  if (!(auth && mayBeSignedIn())) {
     return null;
   }
   const { data, error } = await auth.getSession({ fetchOptions: ASK_SERVER });
@@ -82,27 +51,11 @@ const held = holdSession(async () => {
   return data;
 });
 
-const listeners = new Set<() => void>();
-
-/** Called when another tab signs in or out. Returns an unsubscribe function. */
-export function onSessionChange(cb: () => void): () => void {
-  listeners.add(cb);
-  return () => listeners.delete(cb);
-}
-
-window.addEventListener("storage", ({ key }) => {
-  if (key === SIGNED_IN_KEY || key === null) {
-    signedIn = readSignedIn();
-    held.changed();
-    for (const cb of listeners) {
-      cb();
-    }
-  }
-});
+onForgetSession(held.changed);
 
 async function session(options?: { fresh: boolean }) {
   const data = await held.current(options);
-  if (!signedIn) {
+  if (!mayBeSignedIn()) {
     return null;
   }
   setSignedIn(data?.user.id ?? null);
@@ -133,6 +86,8 @@ const anonymousDatabase = database(
   fetchWithToken(anonymousToken, fetchWithTimeout)
 );
 
+const readerDatabase = database(asReader);
+
 async function currentUser(): Promise<AccountUser | null> {
   const user = (await session())?.user;
   return user
@@ -148,7 +103,7 @@ export async function recheckUser(): Promise<AccountUser | null> {
 
 export const neonBackend: Backend = {
   currentUser,
-  database: database(asReader),
+  database: async () => readerDatabase,
   insertAnonymously: async (table, row) => {
     const { error } = await anonymousDatabase.from(table).insert([row]);
     return error;

@@ -122,7 +122,7 @@ vi.mock(import("./backend"), () => ({
       }
       return currentUserId ? { email: "", id: currentUserId } : null;
     },
-    database: { from: (table: string) => query(table) },
+    database: async () => ({ from: (table: string) => query(table) }),
   } as never,
 }));
 

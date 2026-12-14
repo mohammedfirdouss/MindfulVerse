@@ -6,11 +6,11 @@ import { configureData } from "@mindfulverse/core/data";
 import { configureBackend } from "@mindfulverse/core/sync/backend";
 import { configureSyncTriggers } from "@mindfulverse/core/sync/engine";
 
+import { webBackend } from "./platform/backend";
 import { fetchJson } from "./platform/data";
-import { neonBackend } from "./platform/neon";
 import { webSyncTriggers } from "./platform/syncTriggers";
 
-configureBackend(neonBackend);
+configureBackend(webBackend);
 configureData(fetchJson);
 configureAnalytics({
   onTrack: import.meta.env.DEV ? (e) => console.debug("[track]", e) : undefined,

@@ -93,8 +93,10 @@ export type FetchFeelingCloud = (
 const sendToServer: SendSurahFeeling = async (row) =>
   await backend.insertAnonymously("surah_feelings", { ...row });
 
-const fetchFromServer: FetchFeelingCloud = async (surah) =>
-  await backend.database.rpc("surah_feeling_cloud", { p_surah: surah });
+const fetchFromServer: FetchFeelingCloud = async (surah) => {
+  const db = await backend.database();
+  return await db.rpc("surah_feeling_cloud", { p_surah: surah });
+};
 
 function isSurah(n: number): boolean {
   return Number.isInteger(n) && n >= 1 && n <= SURAH_COUNT;

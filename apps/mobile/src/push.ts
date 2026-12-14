@@ -125,7 +125,8 @@ export async function getReminder(): Promise<{ time: string } | null> {
   if (!token) {
     return null;
   }
-  const { data } = await backend.database
+  const db = await backend.database();
+  const { data } = await db
     .from("push_subscriptions")
     .select("reminder_time")
     .eq("endpoint", token)
@@ -153,11 +154,9 @@ export async function enableReminder(time: string): Promise<EnableResult> {
   // another account still owns this device's token (its sign-out couldn't
   // reach the server), the insert hits the PK. That residual case can only be
   // cleared by that account (sign in, turn off) or by the server pruning it.
-  await backend.database
-    .from("push_subscriptions")
-    .delete()
-    .eq("endpoint", token);
-  const { error } = await backend.database
+  const db = await backend.database();
+  await db.from("push_subscriptions").delete().eq("endpoint", token);
+  const { error } = await db
     .from("push_subscriptions")
     .insert([
       { endpoint: token, platform: "expo", reminder_time: time, timezone },
@@ -203,7 +202,8 @@ export async function updateReminderTime(
   if (!token) {
     return { error: null };
   }
-  const { error } = await backend.database
+  const db = await backend.database();
+  const { error } = await db
     .from("push_subscriptions")
     .update(reminderTimeChange(time))
     .eq("endpoint", token);
@@ -215,7 +215,8 @@ export async function disableReminder(): Promise<{ error: string | null }> {
   if (!token) {
     return { error: null };
   }
-  const { error } = await backend.database
+  const db = await backend.database();
+  const { error } = await db
     .from("push_subscriptions")
     .delete()
     .eq("endpoint", token);
@@ -238,7 +239,8 @@ export function forgetPushToken(): void {
 export async function unregisterPush(
   userId: string
 ): Promise<{ error: string | null }> {
-  const { error } = await backend.database
+  const db = await backend.database();
+  const { error } = await db
     .from("push_subscriptions")
     .delete()
     .eq("user_id", userId);

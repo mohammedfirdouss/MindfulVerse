@@ -11,7 +11,8 @@ export interface AccountUser {
 export interface Backend {
   /** Null when nobody is signed in. Rejects when the server can't be reached. */
   currentUser: () => Promise<AccountUser | null>;
-  database: Pick<NeonPostgrestClient, "from" | "rpc">;
+  /** A promise, so that an app can load its server code on first use. */
+  database: () => Promise<Pick<NeonPostgrestClient, "from" | "rpc">>;
   /** Adds a row without ever sending a signed-in reader's token. Resolves to
    *  the error, or null. */
   insertAnonymously: (

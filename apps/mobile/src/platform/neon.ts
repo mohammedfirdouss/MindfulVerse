@@ -21,11 +21,13 @@ function database(token: () => Promise<string>) {
 
 const anonymousDatabase = database(anonymousToken);
 
+const readerDatabase = database(
+  async () => (await currentSession())?.token ?? (await anonymousToken())
+);
+
 export const neonBackend: Backend = {
   currentUser: async () => (await currentSession())?.user ?? null,
-  database: database(
-    async () => (await currentSession())?.token ?? (await anonymousToken())
-  ),
+  database: async () => readerDatabase,
   insertAnonymously: async (table, row) => {
     const { error } = await anonymousDatabase.from(table).insert([row]);
     return error;

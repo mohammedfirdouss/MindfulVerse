@@ -8,7 +8,7 @@ import Home from "./pages/Home";
 import NotFound from "./pages/NotFound";
 import Reader from "./pages/Reader";
 import Surah from "./pages/Surah";
-import { onSessionChange } from "./platform/neon";
+import { onSessionChange } from "./platform/signedIn";
 
 // Every page but Home and the reader loads on demand, so a cold start runs
 // less code. The service worker precaches their chunks, so they still open

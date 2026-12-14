@@ -294,21 +294,12 @@ export default function Account() {
       }
       // Only sign out once every delete succeeded — signing out on a partial
       // failure would strand data the user believes is gone.
+      const db = await backend.database();
       const [circles, ...rest] = await Promise.all([
-        backend.database
-          .from("circles")
-          .delete()
-          .eq("owner_id", person.id)
-          .select("code"),
-        backend.database
-          .from("journal_entries")
-          .delete()
-          .eq("user_id", person.id),
-        backend.database.from("progress").delete().eq("user_id", person.id),
-        backend.database
-          .from("push_subscriptions")
-          .delete()
-          .eq("user_id", person.id),
+        db.from("circles").delete().eq("owner_id", person.id).select("code"),
+        db.from("journal_entries").delete().eq("user_id", person.id),
+        db.from("progress").delete().eq("user_id", person.id),
+        db.from("push_subscriptions").delete().eq("user_id", person.id),
       ]);
       if (circles.error || rest.some((r) => r.error)) {
         setNotice(null);
