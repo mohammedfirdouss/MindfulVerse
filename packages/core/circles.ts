@@ -210,28 +210,34 @@ export interface CircleApi {
 }
 
 export const serverCircleApi: CircleApi = {
-  get: async (code) =>
-    await backend.database.rpc("get_circle", { p_code: code }),
-  insert: async (row) =>
-    await backend.database.from("circles").insert([row]).select(COLUMNS),
-  listMine: async () =>
-    await backend.database
+  get: async (code) => {
+    const db = await backend.database();
+    return await db.rpc("get_circle", { p_code: code });
+  },
+  insert: async (row) => {
+    const db = await backend.database();
+    return await db.from("circles").insert([row]).select(COLUMNS);
+  },
+  listMine: async () => {
+    const db = await backend.database();
+    return await db
       .from("circles")
       .select(COLUMNS)
       .order("updated_at", { ascending: false })
-      .limit(LIST_LIMIT),
-  remove: async (code) =>
-    await backend.database
-      .from("circles")
-      .delete()
-      .eq("code", code)
-      .select("code"),
-  update: async (code, patch) =>
-    await backend.database
+      .limit(LIST_LIMIT);
+  },
+  remove: async (code) => {
+    const db = await backend.database();
+    return await db.from("circles").delete().eq("code", code).select("code");
+  },
+  update: async (code, patch) => {
+    const db = await backend.database();
+    return await db
       .from("circles")
       .update(patch)
       .eq("code", code)
-      .select(COLUMNS),
+      .select(COLUMNS);
+  },
 };
 
 export function circleFromRow(row: unknown): Circle | null {
@@ -739,7 +745,8 @@ export type CircleMemberCall = (
 const TOUCHED_KEY = "mindfulverse.circleTouched.v1";
 
 const callMemberRpc: CircleMemberCall = async (fn, args) => {
-  const { error } = await backend.database.rpc(fn, args);
+  const db = await backend.database();
+  const { error } = await db.rpc(fn, args);
   return error;
 };
 
@@ -823,8 +830,10 @@ export type FetchCount = (
   code: string
 ) => Promise<ApiResponse<unknown>>;
 
-const fetchCountFromServer: FetchCount = async (fn, code) =>
-  await backend.database.rpc(fn, { p_code: code });
+const fetchCountFromServer: FetchCount = async (fn, code) => {
+  const db = await backend.database();
+  return await db.rpc(fn, { p_code: code });
+};
 
 /** Devices in the circle that opened the app in the last 30 days. Null on any
  *  error. */
@@ -855,8 +864,10 @@ export interface CircleHistoryEntry {
 
 export type FetchHistory = (code: string) => Promise<ApiResponse<unknown>>;
 
-const fetchHistoryFromServer: FetchHistory = async (code) =>
-  await backend.database.rpc("circle_history", { p_code: code });
+const fetchHistoryFromServer: FetchHistory = async (code) => {
+  const db = await backend.database();
+  return await db.rpc("circle_history", { p_code: code });
+};
 
 export function historyFromRows(data: unknown): CircleHistoryEntry[] {
   if (!Array.isArray(data)) {
@@ -934,14 +945,15 @@ const LAST_REFLECTION_KEY = "mindfulverse.circleReflection.v1";
 const MIN_SHOWN_COUNT = 2;
 
 const sendReflectionToServer: SendCircleReflection = async (row) => {
-  const { error } = await backend.database
-    .from("circle_reflections")
-    .insert([row]);
+  const db = await backend.database();
+  const { error } = await db.from("circle_reflections").insert([row]);
   return error;
 };
 
-const fetchWeekCountFromServer: FetchWeekCount = async (code) =>
-  await backend.database.rpc("circle_week_count", { p_code: code });
+const fetchWeekCountFromServer: FetchWeekCount = async (code) => {
+  const db = await backend.database();
+  return await db.rpc("circle_week_count", { p_code: code });
+};
 
 function readSent(): string[] {
   try {

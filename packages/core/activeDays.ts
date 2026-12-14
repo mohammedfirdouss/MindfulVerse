@@ -24,7 +24,8 @@ export type SendActiveDay = (row: ActiveDayRow) => Promise<unknown>;
 const LAST_DAY_KEY = "mindfulverse.activeDay.v1";
 
 const sendToServer: SendActiveDay = async (row) => {
-  const { error } = await backend.database.from("active_days").insert([row]);
+  const db = await backend.database();
+  const { error } = await db.from("active_days").insert([row]);
   return error;
 };
 

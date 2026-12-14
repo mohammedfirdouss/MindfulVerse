@@ -232,6 +232,7 @@ async function runPass(): Promise<void> {
       setStatus("switched-account");
       return;
     }
+    const db = await backend.database();
 
     setStatus("syncing");
 
@@ -241,7 +242,7 @@ async function runPass(): Promise<void> {
     // re-push rows forever.
     const remoteRows: RemoteJournalRow[] = [];
     for (let from = 0; ; from += PULL_PAGE_SIZE) {
-      const { data: page, error: pullErr } = await backend.database
+      const { data: page, error: pullErr } = await db
         .from("journal_entries")
         .select(
           "id, prompt, body, context_kind, context_ref, created_at, deleted_at"
@@ -293,15 +294,13 @@ async function runPass(): Promise<void> {
     }));
     for (let i = 0; i < toInsert.length; i += PUSH_BATCH_SIZE) {
       const batch = toInsert.slice(i, i + PUSH_BATCH_SIZE);
-      const { error } = await backend.database
-        .from("journal_entries")
-        .insert(batch);
+      const { error } = await db.from("journal_entries").insert(batch);
       if (!error) {
         continue;
       }
       // One bad row must not sink the batch: retry row-by-row.
       for (const row of batch) {
-        const { error: rowErr } = await backend.database
+        const { error: rowErr } = await db
           .from("journal_entries")
           .insert([row]);
         if (!rowErr) {
@@ -322,7 +321,7 @@ async function runPass(): Promise<void> {
     }
     for (const id of merged.toDelete) {
       const tomb = merged.tombstones.find((t) => t.id === id);
-      const { error } = await backend.database
+      const { error } = await db
         .from("journal_entries")
         .update({ deleted_at: tomb?.deletedAt ?? Date.now() })
         .eq("id", id);
@@ -332,7 +331,7 @@ async function runPass(): Promise<void> {
     }
 
     // --- progress ---
-    const { data: remoteProgress, error: progErr } = await backend.database
+    const { data: remoteProgress, error: progErr } = await db
       .from("progress")
       .select("visits, session_progress, surah_tadabbur, last_read, khatm")
       .eq("user_id", userId)
@@ -366,13 +365,8 @@ async function runPass(): Promise<void> {
       visits: mergedProgress.visits,
     };
     const { error } = remoteProgress
-      ? await backend.database
-          .from("progress")
-          .update(row)
-          .eq("user_id", userId)
-      : await backend.database
-          .from("progress")
-          .insert([{ ...row, user_id: userId }]);
+      ? await db.from("progress").update(row).eq("user_id", userId)
+      : await db.from("progress").insert([{ ...row, user_id: userId }]);
     if (error) {
       setStatus("error");
       return;

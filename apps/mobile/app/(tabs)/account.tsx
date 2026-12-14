@@ -159,15 +159,12 @@ export default function Account() {
     try {
       // Only sign out once every delete succeeded — signing out on a partial
       // failure would strand data the user believes is gone.
+      const db = await backend.database();
       const [circles, ...results] = await Promise.all([
         // The circles this account started. Returns their codes.
-        backend.database
-          .from("circles")
-          .delete()
-          .eq("owner_id", userId)
-          .select("code"),
-        backend.database.from("journal_entries").delete().eq("user_id", userId),
-        backend.database.from("progress").delete().eq("user_id", userId),
+        db.from("circles").delete().eq("owner_id", userId).select("code"),
+        db.from("journal_entries").delete().eq("user_id", userId),
+        db.from("progress").delete().eq("user_id", userId),
         unregisterPush(userId), // every device's reminder for this account
       ]);
       // A deleted circle is gone for everyone, this device included.

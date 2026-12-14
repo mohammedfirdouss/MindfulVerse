@@ -76,7 +76,7 @@ describe(shareFeelings, () => {
     });
     configureBackend({
       currentUser: asReader,
-      database: { from: asReader, rpc: asReader },
+      database: async () => ({ from: asReader, rpc: asReader }),
       insertAnonymously,
       invoke: asReader,
     });

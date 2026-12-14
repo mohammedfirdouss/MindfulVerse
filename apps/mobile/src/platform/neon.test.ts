@@ -34,13 +34,13 @@ afterEach(() => {
 
 describe("the Android app's requests to Neon", () => {
   it("go out as the signed-in reader", async () => {
-    await neonBackend.database.from("progress").select("visits");
+    await (await neonBackend.database()).from("progress").select("visits");
     expect(sentAs()).toBe("Bearer reader");
   });
 
   it("go out as anyone when nobody is signed in", async () => {
     reader.signedIn = false;
-    await neonBackend.database.from("circles").select("code");
+    await (await neonBackend.database()).from("circles").select("code");
     expect(sentAs()).toBe("Bearer anyone");
   });
 

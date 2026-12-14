@@ -49,7 +49,8 @@ export async function getReminder(): Promise<{ time: string } | null> {
   if (!(sub && madeWithKey(sub, serverKey()))) {
     return null;
   }
-  const { data } = await backend.database
+  const db = await backend.database();
+  const { data } = await db
     .from("push_subscriptions")
     .select("reminder_time")
     .eq("endpoint", sub.endpoint)
@@ -82,11 +83,9 @@ export async function enableReminder(time: string): Promise<EnableResult> {
   const json = sub.toJSON();
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   // endpoint is the PK: delete-then-insert acts as an upsert under RLS.
-  await backend.database
-    .from("push_subscriptions")
-    .delete()
-    .eq("endpoint", sub.endpoint);
-  const { error } = await backend.database.from("push_subscriptions").insert([
+  const db = await backend.database();
+  await db.from("push_subscriptions").delete().eq("endpoint", sub.endpoint);
+  const { error } = await db.from("push_subscriptions").insert([
     {
       endpoint: sub.endpoint,
       keys: json.keys,
@@ -130,7 +129,8 @@ export async function updateReminderTime(
   if (!sub) {
     return { error: null };
   }
-  const { error } = await backend.database
+  const db = await backend.database();
+  const { error } = await db
     .from("push_subscriptions")
     .update(reminderTimeChange(time))
     .eq("endpoint", sub.endpoint);
@@ -142,9 +142,7 @@ export async function disableReminder(): Promise<void> {
   if (!sub) {
     return;
   }
-  await backend.database
-    .from("push_subscriptions")
-    .delete()
-    .eq("endpoint", sub.endpoint);
+  const db = await backend.database();
+  await db.from("push_subscriptions").delete().eq("endpoint", sub.endpoint);
   await sub.unsubscribe();
 }
