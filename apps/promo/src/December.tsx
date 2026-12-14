@@ -43,8 +43,8 @@ const CREAM = "#faf6ea";
 const LAVENDER = "#b5c2ef";
 const SOFT = "#d6d9ea";
 
-/** Scene lengths in frames: listen, reflections, khatm, similar, end. */
-const LENGTHS = [470, 330, 360, 300, 180] as const;
+/** Scene lengths in frames: hook, listen, reflections, khatm, similar, end. */
+const LENGTHS = [105, 470, 330, 360, 300, 180] as const;
 const OV = 10;
 const STARTS = LENGTHS.map((_, i) =>
   LENGTHS.slice(0, i).reduce((a, b) => a + b, 0)
@@ -388,6 +388,26 @@ function Brand({ t, L }: SceneProps) {
   );
 }
 
+function Hook({ t, L: base }: SceneProps) {
+  const L = { ...base, textW: base.square ? 936 : base.textW };
+  const top = L.square ? 330 : 720;
+  return (
+    <>
+      <Tag t={t} L={{ ...L, tagY: top - (L.square ? 80 : 110) }}>
+        What’s new
+      </Tag>
+      <Headline
+        t={t}
+        L={L}
+        plain="Four new things"
+        italic="in MindfulVerse."
+        top={top}
+        scale={L.square ? 1.2 : 1.15}
+      />
+    </>
+  );
+}
+
 const RECITERS = [
   { id: "sudais", name: "as-Sudais" },
   { id: "shuraym", name: "ash-Shuraym" },
@@ -626,7 +646,7 @@ function End({ t, L }: SceneProps) {
   );
 }
 
-const SCENES = [Listen, Reflections, Khatm, Similar, End] as const;
+const SCENES = [Hook, Listen, Reflections, Khatm, Similar, End] as const;
 
 /** A soft pad, faded in and out; no recitation, no voice. */
 function Pad() {
