@@ -604,30 +604,13 @@ function End({ t, L: base }: SceneProps) {
       <div
         style={{
           ...rise(t, 34, 16),
-          background: CREAM,
-          borderRadius: 8,
-          color: C.indigoDeep,
-          fontFamily: F.ui,
-          fontSize: L.square ? 44 : 56,
-          fontWeight: 600,
-          left: L.x,
-          padding: L.square ? "22px 40px" : "30px 52px",
-          position: "absolute",
-          top: top + (L.square ? 280 : 330),
-        }}
-      >
-        mindfulverse.app
-      </div>
-      <div
-        style={{
-          ...rise(t, 44, 16),
           color: SOFT,
           fontFamily: F.ui,
           fontSize: L.square ? 34 : 42,
           fontWeight: 500,
           left: L.x,
           position: "absolute",
-          top: top + (L.square ? 420 : 530),
+          top: top + (L.square ? 280 : 330),
         }}
       >
         Free. No ads.
