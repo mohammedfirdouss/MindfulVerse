@@ -1,6 +1,7 @@
 import { Composition } from "remotion";
 
 import { DAY_DURATION, DAY_FPS, DayInTheLife } from "./DayInTheLife";
+import { DECEMBER_DURATION, DECEMBER_FPS, December } from "./December";
 import { DEEPER_DURATION, DEEPER_FPS, DeeperLook } from "./DeeperLook";
 import { EXPLAINER_DURATION, EXPLAINER_FPS, Explainer } from "./Explainer";
 import { DURATION, FPS, HeartPromo } from "./HeartPromo";
@@ -229,6 +230,25 @@ export function Root() {
         width={1080}
         height={1920}
         defaultProps={{ withNasheed: false }}
+      />
+      {/* What's new in December: live-site screencasts on the night cloth. */}
+      <Composition
+        id="WhatsNewDecember"
+        component={December}
+        durationInFrames={DECEMBER_DURATION}
+        fps={DECEMBER_FPS}
+        width={1080}
+        height={1920}
+        defaultProps={{ square: false }}
+      />
+      <Composition
+        id="WhatsNewDecemberSquare"
+        component={December}
+        durationInFrames={DECEMBER_DURATION}
+        fps={DECEMBER_FPS}
+        width={1080}
+        height={1080}
+        defaultProps={{ square: true }}
       />
     </>
   );

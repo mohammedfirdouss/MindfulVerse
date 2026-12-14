@@ -24,6 +24,9 @@
     "render:explainer:silent": "remotion render src/index.ts ExplainerSilent out/explainer-silent.mp4",
     "capture:deeper": "node scripts/capture-deeper.mjs",
     "render:deeper": "remotion render src/index.ts DeeperLook out/deeper-look.mp4",
+    "capture:december": "node scripts/capture-december.mjs",
+    "render:december": "remotion render src/index.ts WhatsNewDecember out/whats-new-december.mp4",
+    "render:december:square": "remotion render src/index.ts WhatsNewDecemberSquare out/whats-new-december-square.mp4",
     "render:deeper:silent": "remotion render src/index.ts DeeperLookSilent out/deeper-look-silent.mp4"
   },
   "dependencies": {
