@@ -494,6 +494,9 @@ export const ReflectionArea = memo(
         // JOURNAL_SAVED_EVENT is not dispatched on native (F1 guard), so nothing
         // here waits on it: the Journal tab re-reads on focus.
         saved = addEntry(entry);
+        if (replacing) {
+          deleteEntry(replacing);
+        }
       } catch {
         setStatus("failed"); // storage full/unavailable: keep the draft
         return;
@@ -504,7 +507,6 @@ export const ReflectionArea = memo(
         void shareFeelings(surah, draft.feelings);
       }
       if (replacing) {
-        deleteEntry(replacing);
         setReplacing(null);
         onReplacing(verseKey, null);
       }

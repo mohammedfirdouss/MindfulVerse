@@ -373,6 +373,7 @@ function ReflectionArea({
     draft: ReflectionDraft;
   } | null>(null);
   const [cloudOptIn, setCloudOptInState] = useState(getCloudOptIn);
+  const [saveFailed, setSaveFailed] = useState(false);
   const [step, setStep] = useState(() => firstAnsweredStep(draft));
   const [freeMode, setFreeMode] = useState(() => opensAsFreeWrite(draft));
   const questionRef = useRef<HTMLDivElement>(null);
@@ -429,13 +430,22 @@ function ReflectionArea({
     if (!canKeep) {
       return;
     }
-    const entry = addEntry({
-      body: reflectionBody(draft),
-      context: { kind: "tadabbur", ref: ayah.verseKey },
-      prompt: `Tadabbur on ${ayah.verseKey}`,
-    });
+    let entry;
+    try {
+      entry = addEntry({
+        body: reflectionBody(draft),
+        context: { kind: "tadabbur", ref: ayah.verseKey },
+        prompt: `Tadabbur on ${ayah.verseKey}`,
+      });
+      if (replacing) {
+        deleteEntry(replacing);
+      }
+    } catch {
+      setSaveFailed(true);
+      return;
+    }
+    setSaveFailed(false);
     if (replacing) {
-      deleteEntry(replacing);
       onReplacing(null);
     }
     track({ context: "tadabbur", type: "journal_save" });
@@ -599,6 +609,12 @@ function ReflectionArea({
             {canKeep ? "Draft saved on this device" : ""}
           </span>
         </div>
+      )}
+      {saveFailed && !kept && (
+        <p className="soft" role="alert" style={{ margin: 0 }}>
+          That reflection couldn’t be kept on this device. Your words are still
+          here. Try again.
+        </p>
       )}
     </div>
   );
