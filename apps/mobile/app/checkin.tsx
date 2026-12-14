@@ -215,6 +215,21 @@ export default function CheckIn() {
       });
   }
 
+  // "Find a verse" (or the keyboard's search key) goes straight to the closest
+  // feeling, without waiting for the pause in typing.
+  function findOwnWords(): void {
+    const [best] = matchFeelings(
+      ownWords,
+      emotions.map((x) => x.id)
+    );
+    const entry = best && emotions.find((x) => x.id === best.id);
+    if (entry) {
+      selectEmotion(entry);
+    } else {
+      setSettledWords(ownWords);
+    }
+  }
+
   function saveJournal(): void {
     const body = journalBody.trim();
     if (!body) {
@@ -341,34 +356,42 @@ export default function CheckIn() {
               >
                 Or describe it in your own words
               </Text>
-              <TextInput
-                accessibilityLabel="Or describe it in your own words"
-                accessibilityLabelledBy="checkin-own-label"
-                accessibilityHint="Suggests a feeling to tap. Your words stay on this device."
-                value={ownWords}
-                onChangeText={setOwnWords}
-                onFocus={() => setOwnFocused(true)}
-                onBlur={() => setOwnFocused(false)}
-                maxLength={FEELING_TEXT_MAX}
-                placeholder="I feel…"
-                placeholderTextColor={colors.inkFaint}
-                autoComplete="off"
-                autoCorrect
-                importantForAutofill="no"
-                returnKeyType="done"
-                style={{
-                  backgroundColor: colors.cottonRaised,
-                  borderColor: ownFocused ? colors.indigo : colors.lineStrong,
-                  borderRadius: radius.md,
-                  borderWidth: 1,
-                  color: colors.ink,
-                  fontFamily: fonts.read,
-                  fontSize: typeScale.body.fontSize,
-                  minHeight: 44,
-                  paddingHorizontal: space.md,
-                  paddingVertical: space.sm,
-                }}
-              />
+              <View style={{ flexDirection: "row", gap: space.sm }}>
+                <TextInput
+                  accessibilityLabel="Or describe it in your own words"
+                  accessibilityLabelledBy="checkin-own-label"
+                  accessibilityHint="Suggests a feeling to tap. Your words stay on this device."
+                  value={ownWords}
+                  onChangeText={setOwnWords}
+                  onSubmitEditing={findOwnWords}
+                  onFocus={() => setOwnFocused(true)}
+                  onBlur={() => setOwnFocused(false)}
+                  maxLength={FEELING_TEXT_MAX}
+                  placeholder="I feel…"
+                  placeholderTextColor={colors.inkFaint}
+                  autoComplete="off"
+                  autoCorrect
+                  importantForAutofill="no"
+                  returnKeyType="search"
+                  style={{
+                    backgroundColor: colors.cottonRaised,
+                    borderColor: ownFocused ? colors.indigo : colors.lineStrong,
+                    borderRadius: radius.md,
+                    borderWidth: 1,
+                    color: colors.ink,
+                    flex: 1,
+                    fontFamily: fonts.read,
+                    fontSize: typeScale.body.fontSize,
+                    minHeight: 44,
+                    minWidth: 0,
+                    paddingHorizontal: space.md,
+                    paddingVertical: space.sm,
+                  }}
+                />
+                {ownWords.trim() === "" ? null : (
+                  <Button title="Find a verse" onPress={findOwnWords} />
+                )}
+              </View>
               <View accessibilityLiveRegion="polite" style={{ gap: space.sm }}>
                 {suggestions.length > 0 ? (
                   <View
@@ -425,89 +448,24 @@ export default function CheckIn() {
           ) : null}
 
           {atVerse ? null : (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setStage("verse")}
-              hitSlop={{ bottom: 4, left: 8, right: 8, top: 4 }}
-              style={({ pressed }) => ({
-                alignSelf: "flex-start",
-                justifyContent: "center",
-                marginTop: space.xs,
-                minHeight: 44,
-                opacity: pressed ? 0.6 : 1,
-              })}
-            >
-              <Text
-                style={{
-                  color: colors.indigo,
-                  fontFamily: fonts.read,
-                  fontSize: 16,
-                  lineHeight: 22,
-                  textDecorationLine: "underline",
-                }}
-              >
-                Just show me today’s verse
-              </Text>
-            </Pressable>
+            <View style={{ alignItems: "flex-start", marginTop: space.xs }}>
+              <Button
+                kind="secondary"
+                title="Just show me today’s verse"
+                onPress={() => setStage("verse")}
+              />
+            </View>
           )}
         </View>
 
         {atVerse ? (
           <Reveal reduce={reduce} style={{ gap: space.lg }}>
-            {/* Verse of the day: the anchor, laid on the dyed cloth, as Home's
-                surah lead card is. */}
-            <AdireCloth style={{ paddingHorizontal: 20, paddingVertical: 18 }}>
-              {dailyError ? (
-                <Text style={{ color: cloth.soft, marginTop: 10 }}>
-                  Today’s verse isn’t ready yet. Try again shortly.
-                </Text>
-              ) : dailyAyah ? (
-                <AyahView
-                  ayah={dailyAyah}
-                  surahName={surahNames.get(dailyAyah.surah)}
-                  scale={scale}
-                  onCloth
-                  trailing={
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={
-                        share.label ?? `Share verse ${dailyAyah.verseKey}`
-                      }
-                      onPress={() => void share.share(dailyAyah)}
-                      hitSlop={{ bottom: 4, left: 8, right: 8, top: 4 }}
-                      style={({ pressed }) => ({
-                        justifyContent: "center",
-                        minHeight: 44,
-                        opacity: pressed ? 0.6 : 1,
-                      })}
-                    >
-                      <Text
-                        style={{
-                          color: cloth.strong,
-                          fontFamily: fonts.readSemiBold,
-                          fontSize: 15,
-                          lineHeight: 20,
-                          textDecorationLine: "underline",
-                        }}
-                      >
-                        {share.label ?? "Share this verse"}
-                      </Text>
-                    </Pressable>
-                  }
-                />
-              ) : (
-                <Text style={{ color: cloth.soft, marginTop: 10 }}>
-                  Bringing today’s verse to you…
-                </Text>
-              )}
-            </AdireCloth>
-
-            {/* The feeling's verses: a gentle follow-on beneath the anchor. */}
+            {/* The feeling's verses first: they answer the tap. */}
             {selected ? (
               <Reveal
                 key={selected.id}
                 reduce={reduce}
-                style={{ gap: space.md, marginTop: space.sm }}
+                style={{ gap: space.md }}
               >
                 <Text
                   variant="h2"
@@ -559,6 +517,72 @@ export default function CheckIn() {
                 )}
               </Reveal>
             ) : null}
+
+            {/* Verse of the day, after them, on the dyed cloth. */}
+            <AdireCloth
+              style={{
+                marginTop: selected ? space.md : 0,
+                paddingHorizontal: 20,
+                paddingVertical: 18,
+              }}
+            >
+              {selected ? (
+                <Text
+                  accessibilityRole="header"
+                  style={{
+                    color: cloth.soft,
+                    fontFamily: fonts.readMedium,
+                    fontSize: 14,
+                    lineHeight: 19,
+                  }}
+                >
+                  Verse of the day
+                </Text>
+              ) : null}
+              {dailyError ? (
+                <Text style={{ color: cloth.soft, marginTop: 10 }}>
+                  Today’s verse isn’t ready yet. Try again shortly.
+                </Text>
+              ) : dailyAyah ? (
+                <AyahView
+                  ayah={dailyAyah}
+                  surahName={surahNames.get(dailyAyah.surah)}
+                  scale={scale}
+                  onCloth
+                  trailing={
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        share.label ?? `Share verse ${dailyAyah.verseKey}`
+                      }
+                      onPress={() => void share.share(dailyAyah)}
+                      hitSlop={{ bottom: 4, left: 8, right: 8, top: 4 }}
+                      style={({ pressed }) => ({
+                        justifyContent: "center",
+                        minHeight: 44,
+                        opacity: pressed ? 0.6 : 1,
+                      })}
+                    >
+                      <Text
+                        style={{
+                          color: cloth.strong,
+                          fontFamily: fonts.readSemiBold,
+                          fontSize: 15,
+                          lineHeight: 20,
+                          textDecorationLine: "underline",
+                        }}
+                      >
+                        {share.label ?? "Share this verse"}
+                      </Text>
+                    </Pressable>
+                  }
+                />
+              ) : (
+                <Text style={{ color: cloth.soft, marginTop: 10 }}>
+                  Bringing today’s verse to you…
+                </Text>
+              )}
+            </AdireCloth>
 
             <DyeRule style={{ marginVertical: space.sm }} />
 

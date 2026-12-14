@@ -14,7 +14,7 @@ import {
   setCloudOptIn,
   shareFeelings,
 } from "@mindfulverse/core/feelingCloud";
-import { addEntry } from "@mindfulverse/core/journal";
+import { addEntry, deleteEntry } from "@mindfulverse/core/journal";
 import {
   EMPTY_REFLECTION,
   FEELINGS,
@@ -418,6 +418,8 @@ export const ReflectionArea = memo(
     name,
     initial,
     onDraft,
+    replacing: initialReplacing,
+    onReplacing,
     onFocusInput,
   }: {
     verseKey: string;
@@ -425,11 +427,23 @@ export const ReflectionArea = memo(
     name: string;
     initial: ReflectionDraft;
     onDraft: (verseKey: string, d: ReflectionDraft) => void;
+    /** The kept entry being edited, so keeping again replaces it. Held by
+     *  the screen, so it outlasts moving to another verse and back. */
+    replacing: string | null;
+    onReplacing: (verseKey: string, id: string | null) => void;
     /** Lets the screen scroll the focused input above the keyboard. */
     onFocusInput: (input: TextInputInstance) => void;
   }) => {
+    const { colors } = useTheme();
     const [draft, setDraft] = useState<ReflectionDraft>(initial);
-    const [status, setStatus] = useState<"idle" | "kept" | "failed">("idle");
+    const [status, setStatus] = useState<"idle" | "failed">("idle");
+    // What was just kept, shown read-only until the reader edits or moves on.
+    const [kept, setKept] = useState<{
+      id: string;
+      body: string;
+      draft: ReflectionDraft;
+    } | null>(null);
+    const [replacing, setReplacing] = useState(initialReplacing);
     const [step, setStep] = useState(() => firstAnsweredStep(initial));
     const [writing, setWriting] = useState(() => opensAsFreeWrite(initial));
     const [cloudOptIn, setCloudOptInState] = useState(getCloudOptIn);
@@ -474,26 +488,90 @@ export const ReflectionArea = memo(
       if (!entry) {
         return;
       }
+      let saved;
       try {
         // Sync MMKV write; marks the journal dirty for the sync engine. Core's
         // JOURNAL_SAVED_EVENT is not dispatched on native (F1 guard), so nothing
         // here waits on it: the Journal tab re-reads on focus.
-        addEntry(entry);
+        saved = addEntry(entry);
       } catch {
         setStatus("failed"); // storage full/unavailable: keep the draft
         return;
+      }
+      if (replacing) {
+        try {
+          deleteEntry(replacing);
+        } catch {
+          // The new words are saved: keep both rather than save them twice on a retry.
+        }
       }
       track({ context: "tadabbur", type: "journal_save" });
       if (cloudOptIn && draft.feelings.length > 0) {
         // Fire and forget: the entry is already saved, sharing never blocks it.
         void shareFeelings(surah, draft.feelings);
       }
+      if (replacing) {
+        setReplacing(null);
+        onReplacing(verseKey, null);
+      }
+      setKept({ body: saved.body, draft, id: saved.id });
       setDraft(EMPTY_REFLECTION);
       onDraft(verseKey, EMPTY_REFLECTION);
       setStep(0);
       setWriting(false);
-      setStatus("kept");
+      setStatus("idle");
       tapSuccess();
+    }
+
+    function editKept() {
+      if (!kept) {
+        return;
+      }
+      tickSelection();
+      setReplacing(kept.id);
+      onReplacing(verseKey, kept.id);
+      setDraft(kept.draft);
+      onDraft(verseKey, kept.draft);
+      setStep(firstAnsweredStep(kept.draft));
+      setWriting(opensAsFreeWrite(kept.draft));
+      setKept(null);
+      moved.current = true;
+    }
+
+    if (kept) {
+      return (
+        <View style={{ gap: space.md }}>
+          <DyeRule style={{ marginVertical: space.sm }} />
+          <Text variant="eyebrow" accessibilityRole="header">
+            Your tadabbur
+          </Text>
+          <View style={{ alignItems: "flex-start", gap: space.sm }}>
+            <Text
+              variant="muted"
+              accessibilityLiveRegion="polite"
+              accessibilityRole="text"
+            >
+              Kept in your journal ✓
+            </Text>
+            <View
+              style={{
+                alignSelf: "stretch",
+                borderLeftColor: colors.line,
+                borderLeftWidth: 2,
+                paddingLeft: 12,
+              }}
+            >
+              <Text selectable>{kept.body}</Text>
+            </View>
+            <Button
+              kind="ghost"
+              title="Edit"
+              accessibilityLabel="Edit this reflection"
+              onPress={editKept}
+            />
+          </View>
+        </View>
+      );
     }
 
     return (
@@ -603,15 +681,7 @@ export const ReflectionArea = memo(
             onPress={keep}
             disabled={!canKeep}
           />
-          {status === "kept" ? (
-            <Text
-              variant="muted"
-              accessibilityLiveRegion="polite"
-              accessibilityRole="text"
-            >
-              Kept in your journal ✓
-            </Text>
-          ) : canKeep && status === "idle" ? (
+          {canKeep && status === "idle" ? (
             <Text variant="muted" style={{ fontSize: 14 }}>
               Draft saved on this device
             </Text>

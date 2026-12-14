@@ -16,6 +16,10 @@ import {
   loadSurahTafsir,
   loadTafsirIndex,
 } from "@mindfulverse/core/data";
+import {
+  readIntentionDraft,
+  writeIntentionDraft,
+} from "@mindfulverse/core/drafts";
 import { getEntries } from "@mindfulverse/core/journal";
 import {
   getSurahTadabbur,
@@ -144,6 +148,11 @@ function TadabburPage() {
   if (drafts.current === null) {
     drafts.current = validSurah ? loadTadabburDrafts(n) : {};
   }
+  // The kept entry each verse is editing, so keeping again replaces it.
+  const replacing = useRef<Record<string, string | null>>({});
+  const onReplacing = useCallback((verseKey: string, id: string | null) => {
+    replacing.current[verseKey] = id;
+  }, []);
   const onDraft = useCallback(
     (verseKey: string, d: ReflectionDraft) => {
       if (drafts.current) {
@@ -223,7 +232,9 @@ function TadabburPage() {
     [n]
   );
 
-  const [intentionDraft, setIntentionDraft] = useState("");
+  const [intentionDraft, setIntentionDraft] = useState(() =>
+    readIntentionDraft(n)
+  );
   const [intentionFailed, setIntentionFailed] = useState(false);
 
   // Begin and Continue keep a typed intention; a failed save stays put.
@@ -232,6 +243,7 @@ function TadabburPage() {
       setIntentionFailed(true);
       return;
     }
+    writeIntentionDraft(n, "");
     setIntentionDraft("");
     setIntentionFailed(false);
     begin(at);
@@ -437,6 +449,7 @@ function TadabburPage() {
             surah={n}
             draft={intentionDraft}
             onDraft={(d) => {
+              writeIntentionDraft(n, d);
               setIntentionDraft(d);
               setIntentionFailed(false);
             }}
@@ -615,6 +628,8 @@ function TadabburPage() {
           name={name}
           initial={drafts.current?.[a.verseKey] ?? EMPTY_REFLECTION}
           onDraft={onDraft}
+          replacing={replacing.current[a.verseKey] ?? null}
+          onReplacing={onReplacing}
           onFocusInput={onFocusInput}
         />
       </FadeRise>

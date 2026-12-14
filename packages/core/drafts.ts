@@ -1,10 +1,11 @@
 import { setAside } from "./journal";
 
 // Unsaved writing kept on this device: the check-in, each surah's tadabbur and
-// each session.
+// intention, and each session.
 export const CHECKIN_DRAFT_KEY = "mindfulverse.checkinDraft.v1";
 export const TADABBUR_DRAFTS_PREFIX = "mindfulverse.tadabburDrafts.v1:";
 export const SESSION_DRAFT_PREFIX = "mindfulverse.sessionDraft.v1:";
+export const INTENTION_DRAFT_PREFIX = "mindfulverse.intentionDraft.v1:";
 
 /** Remove every draft, so the next person on this device can't read them. */
 export function clearDrafts(): void {
@@ -15,7 +16,8 @@ export function clearDrafts(): void {
     if (
       key === CHECKIN_DRAFT_KEY ||
       key?.startsWith(TADABBUR_DRAFTS_PREFIX) ||
-      key?.startsWith(SESSION_DRAFT_PREFIX)
+      key?.startsWith(SESSION_DRAFT_PREFIX) ||
+      key?.startsWith(INTENTION_DRAFT_PREFIX)
     ) {
       localStorage.removeItem(key);
     }
@@ -50,22 +52,39 @@ export function replaceDraft(key: string, draft: object | null): void {
   }
 }
 
-export function readCheckinDraft(): string {
+function readText(key: string): string {
   try {
-    return localStorage.getItem(CHECKIN_DRAFT_KEY) ?? "";
+    return localStorage.getItem(key) ?? "";
   } catch {
     return "";
   }
 }
 
-export function writeCheckinDraft(text: string): void {
+function writeText(key: string, text: string): void {
   try {
     if (text) {
-      localStorage.setItem(CHECKIN_DRAFT_KEY, text);
+      localStorage.setItem(key, text);
     } else {
-      localStorage.removeItem(CHECKIN_DRAFT_KEY);
+      localStorage.removeItem(key);
     }
   } catch {
     // Storage full or blocked: the draft is a convenience.
   }
+}
+
+export function readCheckinDraft(): string {
+  return readText(CHECKIN_DRAFT_KEY);
+}
+
+export function writeCheckinDraft(text: string): void {
+  writeText(CHECKIN_DRAFT_KEY, text);
+}
+
+/** A surah's typed intention, until Begin or Continue keeps it. */
+export function readIntentionDraft(surah: number): string {
+  return readText(INTENTION_DRAFT_PREFIX + surah);
+}
+
+export function writeIntentionDraft(surah: number, text: string): void {
+  writeText(INTENTION_DRAFT_PREFIX + surah, text);
 }

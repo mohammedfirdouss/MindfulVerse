@@ -19,9 +19,13 @@ import type { Recitation } from "./useRecitation";
 export function RecitationDock({
   recitation,
   onListen,
+  onHeight,
 }: {
   recitation: Recitation;
   onListen: () => void;
+  /** Space the dock takes from the foot of the screen, so the reader can
+   *  keep the recited verse clear of it. */
+  onHeight?: (height: number) => void;
 }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -124,6 +128,9 @@ export function RecitationDock({
   return (
     <View
       pointerEvents="box-none"
+      onLayout={(e) =>
+        onHeight?.(e.nativeEvent.layout.height + insets.bottom + space.md)
+      }
       style={{
         bottom: insets.bottom + space.md,
         left: space.lg,

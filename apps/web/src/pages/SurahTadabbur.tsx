@@ -8,6 +8,10 @@ import {
   loadTafsirIndex,
 } from "@mindfulverse/core/data";
 import {
+  readIntentionDraft,
+  writeIntentionDraft,
+} from "@mindfulverse/core/drafts";
+import {
   CLOUD_COPY,
   getCloudOptIn,
   setCloudOptIn,
@@ -369,6 +373,7 @@ function ReflectionArea({
     draft: ReflectionDraft;
   } | null>(null);
   const [cloudOptIn, setCloudOptInState] = useState(getCloudOptIn);
+  const [saveFailed, setSaveFailed] = useState(false);
   const [step, setStep] = useState(() => firstAnsweredStep(draft));
   const [freeMode, setFreeMode] = useState(() => opensAsFreeWrite(draft));
   const questionRef = useRef<HTMLDivElement>(null);
@@ -404,6 +409,7 @@ function ReflectionArea({
   }
 
   function edit(patch: Partial<ReflectionDraft>) {
+    setSaveFailed(false);
     onDraft({ ...draft, ...patch });
   }
 
@@ -425,13 +431,26 @@ function ReflectionArea({
     if (!canKeep) {
       return;
     }
-    const entry = addEntry({
-      body: reflectionBody(draft),
-      context: { kind: "tadabbur", ref: ayah.verseKey },
-      prompt: `Tadabbur on ${ayah.verseKey}`,
-    });
+    let entry;
+    try {
+      entry = addEntry({
+        body: reflectionBody(draft),
+        context: { kind: "tadabbur", ref: ayah.verseKey },
+        prompt: `Tadabbur on ${ayah.verseKey}`,
+      });
+    } catch {
+      setSaveFailed(true);
+      return;
+    }
     if (replacing) {
-      deleteEntry(replacing);
+      try {
+        deleteEntry(replacing);
+      } catch {
+        // The new words are saved: keep both rather than save them twice on a retry.
+      }
+    }
+    setSaveFailed(false);
+    if (replacing) {
       onReplacing(null);
     }
     track({ context: "tadabbur", type: "journal_save" });
@@ -596,6 +615,12 @@ function ReflectionArea({
           </span>
         </div>
       )}
+      {saveFailed && !kept && (
+        <p className="soft" role="alert" style={{ margin: 0 }}>
+          That reflection couldn’t be kept on this device. Your words are still
+          here. Try again.
+        </p>
+      )}
     </div>
   );
 }
@@ -630,7 +655,9 @@ function SurahTadabburPage() {
   /** -1 = about screen, 0..count-1 = a verse, count = completion. */
   const [phase, setPhase] = useState(-1);
   const [started, setStarted] = useState(false);
-  const [intentionDraft, setIntentionDraft] = useState("");
+  const [intentionDraft, setIntentionDraft] = useState(() =>
+    validSurah ? readIntentionDraft(surahNumber) : ""
+  );
   // Restored from storage; every change is written back (saveTadabburDraft),
   // so leaving never loses words and needs no warning.
   const [drafts, setDrafts] = useState<Record<string, ReflectionDraft>>(() =>
@@ -734,9 +761,14 @@ function SurahTadabburPage() {
 
   const mounted = useMounted(phase);
 
+  function changeIntentionDraft(d: string) {
+    writeIntentionDraft(surahNumber, d);
+    setIntentionDraft(d);
+  }
+
   function begin(at: number) {
     keepIntention(surahNumber, name, intentionDraft);
-    setIntentionDraft("");
+    changeIntentionDraft("");
     if (!started) {
       track({ sessionId: `surah-${surahNumber}`, type: "session_start" });
       setStarted(true);
@@ -841,7 +873,7 @@ function SurahTadabburPage() {
           <IntentionField
             surah={surahNumber}
             draft={intentionDraft}
-            onDraft={setIntentionDraft}
+            onDraft={changeIntentionDraft}
           />
         </FadeRise>
         <FadeRise show={mounted} reduce={reduce} delay={reduce ? 0 : 120}>
