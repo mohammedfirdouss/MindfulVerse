@@ -592,30 +592,14 @@ function End({ t, L: base }: SceneProps) {
   const L = { ...base, textW: base.square ? 936 : base.textW };
   const top = L.square ? 300 : 700;
   return (
-    <>
-      <Headline
-        t={t}
-        L={L}
-        plain="Faster and smoother,"
-        italic="and still free."
-        top={top}
-        scale={L.square ? 0.8 : 0.86}
-      />
-      <div
-        style={{
-          ...rise(t, 34, 16),
-          color: SOFT,
-          fontFamily: F.ui,
-          fontSize: L.square ? 34 : 42,
-          fontWeight: 500,
-          left: L.x,
-          position: "absolute",
-          top: top + (L.square ? 280 : 330),
-        }}
-      >
-        Free. No ads.
-      </div>
-    </>
+    <Headline
+      t={t}
+      L={L}
+      plain="Faster and smoother,"
+      italic="and still free."
+      top={top}
+      scale={L.square ? 0.8 : 0.86}
+    />
   );
 }
 
