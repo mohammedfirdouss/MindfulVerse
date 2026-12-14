@@ -404,9 +404,6 @@ function Hook({ t, L: base }: SceneProps) {
         top={top}
         scale={L.square ? 1.2 : 1.15}
       />
-      <Sub t={t} L={L} from={30} top={top + (L.square ? 210 : 290)}>
-        In the free Qur’an reflection app.
-      </Sub>
     </>
   );
 }
