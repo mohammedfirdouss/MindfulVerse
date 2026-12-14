@@ -591,15 +591,36 @@ function Similar({ t, L }: SceneProps) {
 function End({ t, L: base }: SceneProps) {
   const L = { ...base, textW: base.square ? 936 : base.textW };
   const top = L.square ? 300 : 700;
+  const markSize = L.square ? 120 : 160;
   return (
-    <Headline
-      t={t}
-      L={L}
-      plain="Faster and smoother,"
-      italic="and still free."
-      top={top}
-      scale={L.square ? 0.8 : 0.86}
-    />
+    <>
+      <Headline
+        t={t}
+        L={L}
+        plain="Faster and smoother,"
+        italic="and still free."
+        top={top}
+        scale={L.square ? 0.8 : 0.86}
+      />
+      <div
+        style={{
+          ...rise(t, 34, 16),
+          alignItems: "center",
+          color: CREAM,
+          display: "flex",
+          fontFamily: F.ui,
+          fontSize: L.square ? 64 : 80,
+          fontWeight: 600,
+          gap: 28,
+          left: L.x - 12,
+          position: "absolute",
+          top: top + (L.square ? 260 : 320),
+        }}
+      >
+        <Mark frame={t + 30} size={markSize} ground="transparent" ink={CREAM} />
+        MindfulVerse
+      </div>
+    </>
   );
 }
 
@@ -631,7 +652,7 @@ export function December({ square = false }: { square?: boolean }) {
       <Fonts />
       <style>{italicFace}</style>
       <Cloth L={L} />
-      <Brand t={f} L={L} />
+      {f < STARTS[SCENES.length - 1] && <Brand t={f} L={L} />}
       {SCENES.map((SceneAt, i) => {
         const start = STARTS[i];
         const from = i === 0 ? 0 : start - OV;
