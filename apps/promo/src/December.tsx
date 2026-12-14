@@ -43,8 +43,8 @@ const CREAM = "#faf6ea";
 const LAVENDER = "#b5c2ef";
 const SOFT = "#d6d9ea";
 
-/** Scene lengths in frames: hook, listen, reflections, khatm, similar, end. */
-const LENGTHS = [105, 470, 330, 360, 300, 165] as const;
+/** Scene lengths in frames: listen, reflections, khatm, similar, end. */
+const LENGTHS = [470, 330, 360, 300, 180] as const;
 const OV = 10;
 const STARTS = LENGTHS.map((_, i) =>
   LENGTHS.slice(0, i).reduce((a, b) => a + b, 0)
@@ -388,26 +388,6 @@ function Brand({ t, L }: SceneProps) {
   );
 }
 
-function Hook({ t, L: base }: SceneProps) {
-  const L = { ...base, textW: base.square ? 936 : base.textW };
-  const top = L.square ? 330 : 720;
-  return (
-    <>
-      <Tag t={t} L={{ ...L, tagY: top - (L.square ? 80 : 110) }}>
-        What’s new
-      </Tag>
-      <Headline
-        t={t}
-        L={L}
-        plain="Four new things"
-        italic="this December."
-        top={top}
-        scale={L.square ? 1.2 : 1.15}
-      />
-    </>
-  );
-}
-
 const RECITERS = [
   { id: "sudais", name: "as-Sudais" },
   { id: "shuraym", name: "ash-Shuraym" },
@@ -588,43 +568,65 @@ function Similar({ t, L }: SceneProps) {
   );
 }
 
-function End({ t, L: base }: SceneProps) {
-  const L = { ...base, textW: base.square ? 936 : base.textW };
-  const top = L.square ? 300 : 700;
-  const markSize = L.square ? 120 : 160;
+function End({ t, L }: SceneProps) {
+  const markSize = L.square ? 200 : 260;
+  const head = L.head * (L.square ? 0.7 : 0.72);
   return (
-    <>
-      <Headline
-        t={t}
-        L={L}
-        plain="Faster and smoother,"
-        italic="and still free."
-        top={top}
-        scale={L.square ? 0.8 : 0.86}
-      />
+    <AbsoluteFill
+      style={{
+        alignItems: "center",
+        justifyContent: "center",
+        textAlign: "center",
+      }}
+    >
+      <div style={{ ...rise(t, 0, 18) }}>
+        <Mark frame={t + 30} size={markSize} ground="transparent" ink={CREAM} />
+      </div>
       <div
         style={{
-          ...rise(t, 34, 16),
-          alignItems: "center",
+          ...rise(t, 8, 18),
           color: CREAM,
-          display: "flex",
           fontFamily: F.ui,
-          fontSize: L.square ? 64 : 80,
+          fontSize: L.square ? 84 : 104,
           fontWeight: 600,
-          gap: 28,
-          left: L.x - 12,
-          position: "absolute",
-          top: top + (L.square ? 260 : 320),
+          letterSpacing: "-0.03em",
+          marginTop: L.square ? 20 : 28,
         }}
       >
-        <Mark frame={t + 30} size={markSize} ground="transparent" ink={CREAM} />
         MindfulVerse
       </div>
-    </>
+      <div
+        style={{
+          ...rise(t, 24, 18),
+          color: CREAM,
+          fontFamily: F.ui,
+          fontSize: head,
+          fontWeight: 600,
+          letterSpacing: "-0.03em",
+          lineHeight: 1.05,
+          marginTop: L.square ? 56 : 90,
+        }}
+      >
+        Faster and smoother,
+      </div>
+      <div
+        style={{
+          ...rise(t, 32, 18),
+          color: LAVENDER,
+          fontFamily: "LiterataItalic, serif",
+          fontSize: head * 1.06,
+          fontStyle: "italic",
+          letterSpacing: "-0.02em",
+          lineHeight: 1.12,
+        }}
+      >
+        and still free.
+      </div>
+    </AbsoluteFill>
   );
 }
 
-const SCENES = [Hook, Listen, Reflections, Khatm, Similar, End] as const;
+const SCENES = [Listen, Reflections, Khatm, Similar, End] as const;
 
 /** A soft pad, faded in and out; no recitation, no voice. */
 function Pad() {
