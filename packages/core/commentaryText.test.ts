@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { commentaryParagraphs, excerptCount } from "./commentaryText";
+import { commentaryParagraphs } from "./commentaryText";
 
 describe(commentaryParagraphs, () => {
   it("puts each verse of the opening list on its own line", () => {
@@ -73,20 +73,5 @@ describe(commentaryParagraphs, () => {
   it("returns nothing for empty or missing text", () => {
     expect(commentaryParagraphs(null)).toStrictEqual([]);
     expect(commentaryParagraphs("")).toStrictEqual([]);
-  });
-});
-
-describe(excerptCount, () => {
-  it("takes whole paragraphs until past 700 characters", () => {
-    const paragraphs = ["a".repeat(400), "b".repeat(400), "c".repeat(400)];
-    expect(excerptCount(paragraphs)).toBe(2);
-  });
-
-  it("always takes at least one paragraph", () => {
-    expect(excerptCount(["x".repeat(2000), "y"])).toBe(1);
-  });
-
-  it("takes everything when short", () => {
-    expect(excerptCount(["one", "two"])).toBe(2);
   });
 });

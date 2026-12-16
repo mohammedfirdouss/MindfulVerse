@@ -14,9 +14,8 @@ import {
   scaleFor,
 } from "@mindfulverse/core/readingPrefs";
 import type { ReadView } from "@mindfulverse/core/readingPrefs";
-import { tafsirGroups } from "@mindfulverse/core/tafsirGroup";
 import type { Ayah, Division } from "@mindfulverse/core/types";
-import { useEffect, useRef, useState, useMemo } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 
 import BackLink from "../components/BackLink";
@@ -24,10 +23,9 @@ import { CommentarySheet, useTafsir } from "../components/Commentary";
 import type { TafsirIndex } from "../components/Commentary";
 import ReaderTools from "../components/ReaderTools";
 import ReadingText, { BASMALAH } from "../components/ReadingText";
-import TafsirText from "../components/TafsirText";
 import VerseBlock from "../components/VerseBlock";
 import VerseSheet from "../components/VerseSheet";
-import { landingFor, useHoldVerse } from "../lib/useHoldVerse";
+import { useHoldVerse } from "../lib/useHoldVerse";
 import { useLastReadTracker } from "../lib/useLastReadTracker";
 import NotFound from "./NotFound";
 
@@ -58,8 +56,6 @@ function JuzReader() {
     "loading"
   );
   const [ayahs, setAyahs] = useState<Ayah[]>([]);
-  // Every verse of the surahs here: a group can start before the juz does.
-  const [whole, setWhole] = useState<Ayah[]>([]);
   const [range, setRange] = useState<Division | null>(null);
   const [hizbs, setHizbs] = useState<Division[]>([]);
   const [surahNames, setSurahNames] = useState<Map<number, string>>(new Map());
@@ -96,7 +92,13 @@ function JuzReader() {
         const counts = new Map(surahs.map((s) => [s.number, s.ayahCount]));
         const spans = spansInRange(r.first, r.last, counts);
         const slices = await Promise.all(
-          spans.map((sp) => loadSurahAyahs(sp.surah).catch(() => null))
+          spans.map((sp) =>
+            loadSurahAyahs(sp.surah)
+              .then((list) =>
+                list.filter((a) => a.ayah >= sp.from && a.ayah <= sp.to)
+              )
+              .catch(() => null)
+          )
         );
         if (!active) {
           return;
@@ -108,14 +110,7 @@ function JuzReader() {
         setMissing(
           spans.filter((_, i) => slices[i] === null).map((sp) => sp.surah)
         );
-        setWhole(slices.flatMap((s) => s ?? []));
-        setAyahs(
-          slices.flatMap((s, i) =>
-            (s ?? []).filter(
-              (a) => a.ayah >= spans[i].from && a.ayah <= spans[i].to
-            )
-          )
-        );
+        setAyahs(slices.flatMap((s) => s ?? []));
         setStatus("ready");
       } catch {
         if (active) {
@@ -128,40 +123,12 @@ function JuzReader() {
     };
   }, [juz]);
 
-  const groups = useMemo(() => {
-    const here = new Set(ayahs.map((a) => a.verseKey));
-    return [...new Set(ayahs.map((a) => a.surah))]
-      .flatMap((s) =>
-        tafsirGroups(
-          index?.[String(s)] ?? [],
-          whole.filter((a) => a.surah === s)
-        )
-      )
-      .filter((g) => g.some((a) => here.has(a.verseKey)));
-  }, [ayahs, whole, index]);
-
-  // The Tafsir view waits for its text, so the page never grows under you.
-  const { request: requestTafsir } = tafsir;
-  const opening =
-    view === "tafsir" && !groups.every((g) => tafsir.settled(g[0].surah));
-  const shownView = opening ? "opening" : view;
-  useEffect(() => {
-    if (view === "tafsir") {
-      for (const s of new Set(groups.map((g) => g[0].surah))) {
-        requestTafsir(s);
-      }
-    }
-  }, [view, groups, requestTafsir]);
-
   // Deep link (?v=S:A): scroll there once per navigation and glow briefly.
   // The guard keeps a view switch or a closing sheet from jumping back to it
   // (this component is keyed on the juz, so the guard resets with it).
   const jumpedTo = useRef<string | null>(null);
   useEffect(() => {
     if (status !== "ready") {
-      return;
-    }
-    if (opening) {
       return;
     }
     const key = params.get("v");
@@ -177,10 +144,10 @@ function JuzReader() {
     if (!el) {
       return;
     }
-    landingFor(el).scrollIntoView({ block: "start" });
+    el.scrollIntoView({ block: "start" });
     recordLastRead(s, a);
     setFlashKey(key);
-  }, [status, opening, params]);
+  }, [status, params]);
 
   // The glow on a jumped-to verse fades by itself.
   useEffect(() => {
@@ -191,13 +158,11 @@ function JuzReader() {
     return () => window.clearTimeout(t);
   }, [flashKey]);
 
-  useLastReadTracker(status === "ready", null, shownView);
-  const holdVerse = useHoldVerse(shownView, null);
+  useLastReadTracker(status === "ready", null, view);
+  const holdVerse = useHoldVerse(view, null);
 
   function chooseView(v: ReadView) {
-    if (!opening) {
-      holdVerse();
-    }
+    holdVerse();
     setView(v);
     saveReadView(v);
   }
@@ -297,18 +262,7 @@ function JuzReader() {
         </p>
       )}
 
-      {status === "ready" && view === "tafsir" && (
-        <TafsirText
-          groups={groups}
-          surahNames={surahNames}
-          tafsir={tafsir}
-          activeKey={selected?.verseKey ?? flashKey}
-          onSelect={setSelected}
-        />
-      )}
-
       {status === "ready" &&
-        view !== "tafsir" &&
         (view === "reading" ? (
           <ReadingText
             ayahs={ayahs}

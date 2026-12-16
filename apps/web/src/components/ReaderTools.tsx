@@ -1,5 +1,5 @@
 import type { ReadView } from "@mindfulverse/core/readingPrefs";
-// The reader's control row: the Translation / Reading / Tafsir switch in plain sight,
+// The reader's control row: the Translation / Reading switch in plain sight,
 // "Aa" for the text size sheet, and the numbered diamond for a small "go to a
 // verse" sheet. Everything else stays off the page.
 import { useEffect, useRef, useState } from "react";
@@ -65,14 +65,6 @@ export default function ReaderTools({
           onClick={() => onView("reading")}
         >
           Reading
-        </button>
-        <button
-          type="button"
-          className="view-switch-btn"
-          aria-pressed={view === "tafsir"}
-          onClick={() => onView("tafsir")}
-        >
-          Tafsir
         </button>
       </div>
       <div className="reader-tools">

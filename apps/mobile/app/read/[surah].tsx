@@ -16,8 +16,6 @@ import type { ReadView } from "@mindfulverse/core/readingPrefs";
 import { followScroll, partOf } from "@mindfulverse/core/recitationFollow";
 import type { Span } from "@mindfulverse/core/recitationFollow";
 import { countWords } from "@mindfulverse/core/similar";
-import { TAFSIR_CREDIT } from "@mindfulverse/core/tafsirCredit";
-import { tafsirGroups } from "@mindfulverse/core/tafsirGroup";
 import type { Ayah, SurahMeta, Theme } from "@mindfulverse/core/types";
 // Surah reader — port of apps/web/src/pages/Surah.tsx.
 // Translation view: one FlatList row per ayah. Reading view (Arabic only,
@@ -70,7 +68,6 @@ import {
   CommentarySheet,
   VerseSheet,
 } from "../../src/components/Reader/Sheets";
-import { TafsirRow } from "../../src/components/Reader/TafsirRow";
 import { TitlePlate } from "../../src/components/Reader/TitlePlate";
 import {
   RECITATION_URL,
@@ -87,7 +84,7 @@ type Status = "loading" | "ready" | "error";
 type Row =
   | { kind: "verse"; key: string; first: number; last: number; ayah: Ayah }
   | {
-      kind: "chunk" | "tafsir";
+      kind: "chunk";
       key: string;
       first: number;
       last: number;
@@ -280,51 +277,25 @@ function SurahReader({ surah }: { surah: string }) {
   }, []);
 
   const chunks = useMemo(() => chunkAyahs(ayahs), [ayahs]);
-  // The Tafsir view waits for its text, so rows never grow under you.
-  const { request: requestTafsir } = tafsir;
-  const opening = view === "tafsir" && !tafsir.settled(surahNumber);
-  useEffect(() => {
-    if (status === "ready" && view === "tafsir") {
-      requestTafsir(surahNumber);
-    }
-  }, [status, view, surahNumber, requestTafsir]);
-  const groups = useMemo(
-    () => tafsirGroups(index?.[String(surahNumber)] ?? [], ayahs),
-    [index, ayahs, surahNumber]
+  const rows = useMemo<Row[]>(
+    () =>
+      view === "reading"
+        ? chunks.map((c) => ({
+            chunk: c,
+            first: c.first,
+            key: c.key,
+            kind: "chunk",
+            last: c.last,
+          }))
+        : ayahs.map((a) => ({
+            ayah: a,
+            first: a.ayah,
+            key: a.verseKey,
+            kind: "verse",
+            last: a.ayah,
+          })),
+    [view, chunks, ayahs]
   );
-  const rows = useMemo<Row[]>(() => {
-    if (view === "tafsir") {
-      return opening
-        ? []
-        : groups.map((g) => {
-            const key = g[0].verseKey;
-            const first = g[0].ayah;
-            const last = first + g.length - 1;
-            return {
-              chunk: { ayahs: g, first, key, last },
-              first,
-              key,
-              kind: "tafsir",
-              last,
-            };
-          });
-    }
-    return view === "reading"
-      ? chunks.map((c) => ({
-          chunk: c,
-          first: c.first,
-          key: c.key,
-          kind: "chunk",
-          last: c.last,
-        }))
-      : ayahs.map((a) => ({
-          ayah: a,
-          first: a.ayah,
-          key: a.verseKey,
-          kind: "verse",
-          last: a.ayah,
-        }));
-  }, [view, opening, groups, chunks, ayahs]);
 
   const [scheduler] = useState(() =>
     createLastReadScheduler((a) => recordLastRead(surahNumber, a))
@@ -434,13 +405,11 @@ function SurahReader({ surah }: { surah: string }) {
     [later, surahNumber]
   );
 
-  const jumpedTo = useRef<string | undefined>(undefined);
   // Deep link (?v=n): scroll there once the surah renders; it counts as read.
   useEffect(() => {
-    if (status !== "ready" || opening || jumpedTo.current === v) {
+    if (status !== "ready") {
       return;
     }
-    jumpedTo.current = v;
     const n = parseVerseParam(v, ayahs.length);
     if (n === null) {
       return;
@@ -451,7 +420,6 @@ function SurahReader({ surah }: { surah: string }) {
     flash(n);
   }, [
     status,
-    opening,
     v,
     ayahs.length,
     surahNumber,
@@ -522,7 +490,7 @@ function SurahReader({ surah }: { surah: string }) {
     // word through its Arabic.
     const fits = onScreen.bottom - onScreen.top <= band.bottom - band.top;
     const arabic =
-      row.kind === "tafsir" || (row.kind === "verse" && !fits)
+      row.kind === "verse" && !fits
         ? arabicLayouts.current.get(row.key)
         : undefined;
     if (arabic) {
@@ -530,15 +498,14 @@ function SurahReader({ surah }: { surah: string }) {
         bottom: onScreen.top + arabic.bottom,
         top: onScreen.top + arabic.top,
       };
-    }
-    if (row.kind !== "verse") {
+    } else if (row.kind === "chunk") {
       const before = wordCounts
         .slice(row.first - 1, recitingAyah - 1)
         .reduce((sum, n) => sum + n, 0);
       const total = wordCounts
         .slice(row.first - 1, row.last)
         .reduce((sum, n) => sum + n, 0);
-      verse = partOf(verse, before + 1, before + count, total);
+      verse = partOf(onScreen, before + 1, before + count, total);
     }
     const lit = recitingWords?.length ? Math.max(...recitingWords) : null;
     const word =
@@ -563,24 +530,20 @@ function SurahReader({ surah }: { surah: string }) {
   // Swapping views keeps your place (web re-runs the ?v= jump instead).
   const keepPlace = useRef<number | null>(null);
   const chooseView = useCallback((next: ReadView) => {
-    // Keep the last place if the tafsir is still opening.
     const top = topmostRow(visibleRef.current);
     const n = landedOn.current;
     const stillThere = top && n !== null && n >= top.first && n <= top.last;
-    keepPlace.current ??= stillThere ? n : topRef.current;
+    keepPlace.current = stillThere ? n : topRef.current;
     setView(next);
     saveReadView(next);
   }, []);
   useEffect(() => {
-    if (opening) {
-      return;
-    }
     const n = keepPlace.current;
     keepPlace.current = null;
     if (n !== null && n > 1) {
       later(() => scrollToAyah(n, false), 0);
     }
-  }, [view, opening, later, scrollToAyah]);
+  }, [view, later, scrollToAyah]);
 
   const goFromContents = useCallback(
     (target: ContentsTarget) => {
@@ -612,43 +575,40 @@ function SurahReader({ surah }: { surah: string }) {
   const activeKey = selected?.verseKey ?? flashKey;
   const activeAyah = activeKey ? Number(activeKey.split(":")[1]) : null;
 
-  const tafsirText = tafsir.bySurah[surahNumber];
-  const tafsirFailed = tafsir.failedFor(surahNumber);
   const renderItem = useCallback<ListRenderItem<Row>>(
-    ({ item }) => {
-      if (item.kind === "verse") {
-        return (
-          <VerseRow
-            ayah={item.ayah}
-            scale={scale}
-            index={index}
-            flash={flashKey === item.ayah.verseKey}
-            onCommentary={setOpenAyah}
-            reciting={recitingAyah === item.ayah.ayah ? reciting?.words : null}
-            onListen={canListen ? recitation.play : undefined}
-            onArabicLayout={recordArabic}
-          />
-        );
-      }
-      const within = (n: number) => n >= item.first && n <= item.last;
-      const paragraph = {
-        activeAyah:
-          activeAyah !== null && within(activeAyah) ? activeAyah : null,
-        chunk: item.chunk,
-        onSelect: setSelected,
-        reciting: reciting && within(reciting.ayah) ? reciting : null,
-        scale,
-      };
-      return item.kind === "tafsir" ? (
-        <TafsirRow
-          {...paragraph}
-          text={tafsirText?.[String(item.first)] ?? null}
+    ({ item }) =>
+      item.kind === "verse" ? (
+        <VerseRow
+          ayah={item.ayah}
+          scale={scale}
+          index={index}
+          flash={flashKey === item.ayah.verseKey}
+          onCommentary={setOpenAyah}
+          reciting={recitingAyah === item.ayah.ayah ? reciting?.words : null}
+          onListen={canListen ? recitation.play : undefined}
           onArabicLayout={recordArabic}
         />
       ) : (
-        <ReadingParagraph {...paragraph} />
-      );
-    },
+        <ReadingParagraph
+          chunk={item.chunk}
+          scale={scale}
+          activeAyah={
+            activeAyah !== null &&
+            activeAyah >= item.first &&
+            activeAyah <= item.last
+              ? activeAyah
+              : null
+          }
+          reciting={
+            reciting &&
+            reciting.ayah >= item.first &&
+            reciting.ayah <= item.last
+              ? reciting
+              : null
+          }
+          onSelect={setSelected}
+        />
+      ),
     [
       scale,
       index,
@@ -659,7 +619,6 @@ function SurahReader({ surah }: { surah: string }) {
       canListen,
       recitation.play,
       recordArabic,
-      tafsirText,
     ]
   );
 
@@ -681,20 +640,11 @@ function SurahReader({ surah }: { surah: string }) {
             />
           </View>
         ) : null}
-        {view === "tafsir" && tafsirFailed ? (
-          <View style={{ alignItems: "flex-start", gap: space.sm }}>
-            <Text variant="muted">The commentary couldn’t be loaded.</Text>
-            <ActionLink
-              title="Try again"
-              onPress={() => requestTafsir(surahNumber)}
-            />
-          </View>
-        ) : null}
         {showsBasmalah(surahNumber) ? (
           <View style={{ paddingTop: 6 }}>
             <DyeRule />
             <ArabicText
-              scale={scale * (view === "translation" ? 1 : 1.7 / 1.9)}
+              scale={scale * (view === "reading" ? 1.7 / 1.9 : 1)}
               style={{ paddingBottom: 4, paddingTop: 10, textAlign: "center" }}
             >
               {BASMALAH}
@@ -703,28 +653,10 @@ function SurahReader({ surah }: { surah: string }) {
         ) : null}
       </View>
     ),
-    [
-      meta,
-      surahNumber,
-      scale,
-      view,
-      chooseView,
-      allSurahs.length,
-      tafsirFailed,
-      requestTafsir,
-    ]
+    [meta, surahNumber, scale, view, chooseView, allSurahs.length]
   );
 
-  const empty =
-    view === "tafsir" ? (
-      <Text variant="muted" accessibilityLiveRegion="polite">
-        {opening
-          ? "Opening the tafsir…"
-          : "The commentary isn’t available right now."}
-      </Text>
-    ) : undefined;
-
-  const nextSurah = useMemo(
+  const footer = useMemo(
     () =>
       surahNumber < 114 ? (
         <View
@@ -743,17 +675,6 @@ function SurahReader({ surah }: { surah: string }) {
         </View>
       ) : null,
     [surahNumber]
-  );
-
-  const footer = (
-    <>
-      {view === "tafsir" && tafsirText ? (
-        <Text variant="muted" style={{ fontSize: 13.5, lineHeight: 20 }}>
-          {TAFSIR_CREDIT}
-        </Text>
-      ) : null}
-      {nextSurah}
-    </>
   );
 
   const title = meta
@@ -800,11 +721,10 @@ function SurahReader({ surah }: { surah: string }) {
             keyExtractor={(r) => r.key}
             renderItem={renderItem}
             ListHeaderComponent={header}
-            ListEmptyComponent={empty}
-            ListFooterComponent={footer}
+            ListFooterComponent={footer ?? undefined}
             onViewableItemsChanged={onViewableItemsChanged}
             viewabilityConfig={VIEWABILITY}
-            initialNumToRender={view === "translation" ? 5 : 4}
+            initialNumToRender={view === "reading" ? 4 : 5}
             maxToRenderPerBatch={6}
             updateCellsBatchingPeriod={40}
             windowSize={9}

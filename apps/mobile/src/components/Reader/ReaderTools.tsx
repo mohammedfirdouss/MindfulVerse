@@ -1,6 +1,6 @@
 import type { ReadView } from "@mindfulverse/core/readingPrefs";
 // Port of apps/web/src/components/ReaderTools.tsx: one row under the title
-// plate with the Translation / Reading / Tafsir switch in plain sight, the numbered
+// plate with the Translation / Reading switch in plain sight, the numbered
 // diamond ("Go to a verse") and "Aa" ("Text size"), and the two sheets they
 // open. The open sheet is owned by the
 // screen, not this row: the list header remounts when the view changes, and
@@ -67,11 +67,6 @@ export function ReaderToolbar({
               accessibilityLabel: "Reading view: Arabic only",
               key: "reading",
               label: "Reading",
-            },
-            {
-              accessibilityLabel: "Tafsir view: verses with Ibn Kathir",
-              key: "tafsir",
-              label: "Tafsir",
             },
           ]}
         />

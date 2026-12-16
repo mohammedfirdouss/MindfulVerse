@@ -548,31 +548,6 @@ p.eyebrow + h1 {
   font-family: var(--font-arabic);
   margin: 0;
 }
-.tafsir-view {
-  padding-top: 12px;
-}
-.tafsir-view .reading-text,
-.tafsir-view .reading-basmalah {
-  color: var(--indigo-deep);
-}
-.tafsir-view .notice-wash {
-  margin-bottom: 18px;
-}
-.tafsir-part {
-  scroll-margin-top: 24px;
-}
-.tafsir-part + .tafsir-part {
-  margin-top: 36px;
-}
-.tafsir-view .tafsir {
-  margin-top: 16px;
-  font-size: calc(1rem * var(--read-scale, 1));
-}
-.tafsir-credit {
-  margin: 32px 0 0;
-  font-size: 0.8rem;
-}
-
 /* --- Deeper look: the verse word by word --- */
 .verse-words,
 .verse-words-plain {

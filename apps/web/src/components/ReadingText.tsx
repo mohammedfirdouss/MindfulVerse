@@ -8,56 +8,6 @@ import RecitedArabic from "./RecitedArabic";
  *  with the basmalah in the mushaf. */
 export const BASMALAH = "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ";
 
-/** A run of verses as one flowing passage, each closed by its numbered mark.
- *  Tapping a verse selects it. */
-export function VerseRun({
-  ayahs,
-  activeKey,
-  reciting = null,
-  onSelect,
-}: {
-  ayahs: Ayah[];
-  activeKey: string | null;
-  /** The verse being recited and its words being read. */
-  reciting?: { verseKey: string; words: readonly number[] } | null;
-  onSelect: (a: Ayah) => void;
-}) {
-  return (
-    <p className="reading-text" lang="ar" dir="rtl">
-      {ayahs.map((a) => (
-        <Fragment key={a.verseKey}>
-          <span
-            id={verseId(a.surah, a.ayah)}
-            className={
-              a.verseKey === reciting?.verseKey
-                ? "rv reciting"
-                : a.verseKey === activeKey
-                  ? "rv active"
-                  : "rv"
-            }
-            role="button"
-            tabIndex={0}
-            onClick={() => onSelect(a)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                onSelect(a);
-              }
-            }}
-          >
-            {a.verseKey === reciting?.verseKey ? (
-              <RecitedArabic arabic={a.arabic} words={reciting.words} />
-            ) : (
-              a.arabic
-            )}{" "}
-            <span className="ayah-end">{toArabicDigits(a.ayah)}</span>
-          </span>{" "}
-        </Fragment>
-      ))}
-    </p>
-  );
-}
-
 /** Flowing, mushaf-style Arabic: verses run on as one justified passage, each
  *  closed by its numbered end-of-ayah mark. Tapping a verse selects it. */
 export default function ReadingText({
@@ -104,12 +54,38 @@ export default function ReadingText({
                 {BASMALAH}
               </p>
             )}
-            <VerseRun
-              ayahs={g.ayahs}
-              activeKey={activeKey}
-              reciting={reciting}
-              onSelect={onSelect}
-            />
+            <p className="reading-text" lang="ar" dir="rtl">
+              {g.ayahs.map((a) => (
+                <Fragment key={a.verseKey}>
+                  <span
+                    id={verseId(a.surah, a.ayah)}
+                    className={
+                      a.verseKey === reciting?.verseKey
+                        ? "rv reciting"
+                        : a.verseKey === activeKey
+                          ? "rv active"
+                          : "rv"
+                    }
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => onSelect(a)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        onSelect(a);
+                      }
+                    }}
+                  >
+                    {a.verseKey === reciting?.verseKey ? (
+                      <RecitedArabic arabic={a.arabic} words={reciting.words} />
+                    ) : (
+                      a.arabic
+                    )}{" "}
+                    <span className="ayah-end">{toArabicDigits(a.ayah)}</span>
+                  </span>{" "}
+                </Fragment>
+              ))}
+            </p>
           </section>
         );
       })}

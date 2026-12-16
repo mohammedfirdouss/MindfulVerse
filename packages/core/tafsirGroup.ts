@@ -19,16 +19,6 @@ export function tafsirGroup(
   return ayahs.filter((a) => a.ayah >= from && a.ayah < next);
 }
 
-/** The whole surah as its groups, in order. */
-export function tafsirGroups(
-  indexed: readonly number[],
-  ayahs: readonly Ayah[]
-): Ayah[][] {
-  return indexed
-    .map((n) => tafsirGroup(indexed, ayahs, n))
-    .filter((g) => g.length > 0);
-}
-
 function groupRange(group: readonly Ayah[]): string {
   const first = group[0]?.verseKey ?? "";
   const last = group.at(-1)?.verseKey ?? "";

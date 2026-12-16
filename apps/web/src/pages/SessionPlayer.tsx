@@ -1,4 +1,5 @@
 import { track } from "@mindfulverse/core/analytics";
+import { commentaryParagraphs } from "@mindfulverse/core/commentaryText";
 import {
   loadSessions,
   loadAyahsByKeys,
@@ -32,7 +33,6 @@ import { Link, useParams } from "react-router-dom";
 
 import BackLink from "../components/BackLink";
 import FeedbackLink from "../components/FeedbackLink";
-import TafsirExcerpt from "../components/TafsirExcerpt";
 import TafsirGroup from "../components/TafsirGroup";
 import { usePrefersReducedMotion } from "../lib/usePrefersReducedMotion";
 
@@ -427,6 +427,47 @@ type TafsirStatus =
   | { kind: "loading" }
   | { kind: "error" }
   | { kind: "ready"; entries: TafsirEntry[] };
+
+/** Show the opening of a long commentary entry, verbatim, with the rest one
+ *  tap away. Truncation at a paragraph boundary — never mid-thought, and
+ *  never rewritten. Keeps a session feeling guided rather than like homework. */
+function TafsirExcerpt({ text }: { text: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const paragraphs = commentaryParagraphs(text);
+
+  // Take whole paragraphs until ~700 chars; always at least one.
+  let excerptCount = 0;
+  let chars = 0;
+  for (const p of paragraphs) {
+    excerptCount++;
+    chars += p.length;
+    if (chars > 700) {
+      break;
+    }
+  }
+  const isTruncated = excerptCount < paragraphs.length;
+  const shown = expanded ? paragraphs : paragraphs.slice(0, excerptCount);
+
+  return (
+    <div>
+      {shown.map((p, i) => (
+        <p key={i} style={{ margin: i === 0 ? 0 : "0.8em 0 0" }}>
+          {p}
+        </p>
+      ))}
+      {isTruncated && !expanded && (
+        <button
+          type="button"
+          className="commentary-open"
+          style={{ marginTop: 10 }}
+          onClick={() => setExpanded(true)}
+        >
+          Read the full commentary
+        </button>
+      )}
+    </div>
+  );
+}
 
 function TafsirDisclosure({ verseKeys }: { verseKeys: string[] }) {
   const [open, setOpen] = useState(false);

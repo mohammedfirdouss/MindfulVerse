@@ -5,7 +5,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   tafsirGroup,
-  tafsirGroups,
   tafsirHeading,
   tafsirOpenLabel,
   tafsirReadingLine,
@@ -57,7 +56,7 @@ describe(tafsirGroup, () => {
     for (const s of surahs) {
       const list = index[String(s.number)] ?? [];
       const whole = surah(s.number, s.ayahCount);
-      const joined = tafsirGroups(list, whole).flatMap(numbers);
+      const joined = list.flatMap((n) => numbers(tafsirGroup(list, whole, n)));
       expect(joined).toStrictEqual(numbers(whole));
       total += joined.length;
     }

@@ -1,3 +1,4 @@
+import { commentaryParagraphs } from "@mindfulverse/core/commentaryText";
 // Web's SessionPlayer TafsirDisclosure: Ibn Kathir for the step's verses, read
 // on first open. Long entries show their opening paragraphs verbatim with the
 // rest one tap away, so a session stays guided rather than like homework.
@@ -15,8 +16,8 @@ import { View } from "react-native";
 import { radius, space, useTheme } from "../../theme";
 import { Diamond, Text } from "../../ui";
 import { ActionLink } from "../Reader/ActionLink";
-import { TafsirExcerpt } from "../Reader/TafsirExcerpt";
 import { TafsirGroup } from "../Reader/TafsirGroup";
+import { excerptCount } from "./logic";
 
 interface TafsirEntry {
   verseKey: string;
@@ -30,6 +31,30 @@ type TafsirStatus =
   | { kind: "loading" }
   | { kind: "error" }
   | { kind: "ready"; entries: TafsirEntry[] };
+
+function TafsirExcerpt({ text }: { text: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const paragraphs = commentaryParagraphs(text);
+  const count = excerptCount(paragraphs);
+  const truncated = count < paragraphs.length;
+  const shown = expanded ? paragraphs : paragraphs.slice(0, count);
+  return (
+    <View style={{ alignItems: "flex-start", gap: space.sm + 4 }}>
+      {shown.map((p, i) => (
+        <Text key={i} selectable>
+          {p}
+        </Text>
+      ))}
+      {truncated && !expanded ? (
+        <ActionLink
+          title="Read the full commentary"
+          onPress={() => setExpanded(true)}
+          style={{ justifyContent: "center", minHeight: 44 }}
+        />
+      ) : null}
+    </View>
+  );
+}
 
 export function TafsirDisclosure({
   verseKeys,

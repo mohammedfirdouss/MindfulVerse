@@ -12,6 +12,8 @@ export interface SessionRow {
   step: number | null;
 }
 
+const EXCERPT_CHARS = 700;
+
 export function sessionState(p: SessionProgress | undefined): SessionState {
   if (p?.completedAt !== null && p?.completedAt !== undefined) {
     return "completed";
@@ -54,6 +56,21 @@ export function resumeStepFor(
     return null;
   }
   return Math.min(p.step, stepCount - 1);
+}
+
+/** How many whole paragraphs open a long commentary: up to ~700 chars, at
+ *  least one, never cut mid-paragraph and never rewritten. */
+export function excerptCount(paragraphs: string[]): number {
+  let count = 0;
+  let chars = 0;
+  for (const p of paragraphs) {
+    count += 1;
+    chars += p.length;
+    if (chars > EXCERPT_CHARS) {
+      break;
+    }
+  }
+  return count;
 }
 
 /** "Al-Baqarah 2:255", or the bare key while surah names load. */
