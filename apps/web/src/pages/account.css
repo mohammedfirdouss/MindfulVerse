@@ -199,6 +199,13 @@
   gap: 18px;
   margin-top: 26px;
 }
+.account-form-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
 .account-fields {
   display: grid;
   gap: 18px;
@@ -255,9 +262,6 @@
 }
 .account-switch p {
   margin: 0;
-}
-.account-form .set-group {
-  margin-top: 8px;
 }
 
 .code-boxes {
