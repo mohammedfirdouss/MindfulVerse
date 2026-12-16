@@ -70,7 +70,7 @@ npm run export:android -w @mindfulverse/mobile && npm run check:bundle -w @mindf
 
 - Branch from `main` (`feat/…`, `fix/…`, `chore/…`).
 - Write one-line commit messages in the imperative that say what changed for the reader, for example `Show the starter surahs by name only`.
-- Keep each pull request to one change. Say what it does, why, and how you checked it. Add a screenshot for anything visual.
+- Keep each pull request to one change. Fill in the template: what it does, why, and how you checked it. Add a screenshot for anything visual.
 - Database changes go in a new file in `migrations/` with row-level security. Anonymous access should only be able to do what the feature needs.
 
 ## Data, secrets and privacy
