@@ -2,6 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import { verseKeyFor } from "../packages/core/dailyVerse";
 import {
+  SAMPLE_ARABIC,
+  SAMPLE_RESPONSE,
+  SAMPLE_TRANSLATION,
+} from "../packages/core/sampleVerse";
+import {
   TRANSLATION_CREDIT,
   TRANSLATION_LICENSE,
   TRANSLATION_SOURCE_URL,
@@ -369,5 +374,25 @@ describe(pickVerse, () => {
 
   it("throws when the ayah is missing", () => {
     expect(() => pickVerse("1:9", ayahs, surahs)).toThrow("not found");
+  });
+});
+
+describe("the developers page", () => {
+  it("shows exactly what the API replies", async () => {
+    const { deps } = makeDeps(Date.UTC(2027, 0, 16, 12), {
+      verse: () =>
+        Promise.resolve({
+          arabic: SAMPLE_ARABIC,
+          surahName: "Ash-Sharh",
+          translation: SAMPLE_TRANSLATION,
+        }),
+    });
+    const res = await handleDailyVerse(
+      new Request(`https://api.example.com/?tz=${LAGOS}`, {
+        headers: { Authorization: `Bearer ${API_KEY}` },
+      }),
+      deps
+    );
+    await expect(res.json()).resolves.toStrictEqual(SAMPLE_RESPONSE);
   });
 });
