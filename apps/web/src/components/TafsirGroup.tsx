@@ -43,7 +43,8 @@ export default function TafsirGroup({ group }: { group: Ayah[] }) {
       <p className="reading-text" lang="ar" dir="rtl">
         {group.map((a) => (
           <Fragment key={a.verseKey}>
-            {a.arabic}{" "}
+            {a.arabic}
+            {"\u00A0"}
             <span className="ayah-end">{toArabicDigits(a.ayah)}</span>{" "}
           </Fragment>
         ))}

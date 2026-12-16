@@ -928,7 +928,9 @@ select.field-input:disabled {
 /* --- Reading mode: flowing mushaf-style text --- */
 .reading {
   color: var(--indigo-deep);
-  padding-top: 8px;
+}
+.dye-rule.reading-rule {
+  margin: 8px 0;
 }
 .reading-surah + .reading-surah {
   margin-top: 30px;
@@ -952,23 +954,24 @@ select.field-input:disabled {
   font-family: var(--font-arabic);
   text-align: center;
   font-size: calc(1.7rem * var(--read-scale, 1));
-  line-height: 2.2;
-  margin: 6px 0 4px;
+  line-height: 1.85;
+  word-spacing: -0.1em;
+  margin: 0 0 4px;
 }
 .reading-text {
   font-family: var(--font-arabic);
   font-size: calc(1.9rem * var(--read-scale, 1));
-  line-height: 2.15;
+  line-height: 1.95;
   /* A printed mushaf fills a line by lengthening letters; browsers can only
      widen the spaces, which leaves holes between words. So lines end where
      they end, and the font's wide space is drawn in a little. */
   text-align: start;
-  word-spacing: -0.08em;
+  word-spacing: -0.1em;
   margin: 0;
 }
 @media (max-width: 640px) {
   .reading-text {
-    /* Tighter on a phone, where 2.15 reads as loose; the marks above and
+    /* Tighter on a phone, where lines are short; the marks above and
        below the letters still clear the next line. */
     line-height: 1.85;
   }
