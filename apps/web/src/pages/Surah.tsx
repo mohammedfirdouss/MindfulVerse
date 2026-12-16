@@ -16,6 +16,7 @@ import {
 import type { ReadView } from "@mindfulverse/core/readingPrefs";
 import { followScroll } from "@mindfulverse/core/recitationFollow";
 import { countWords } from "@mindfulverse/core/similar";
+import { tafsirGroups } from "@mindfulverse/core/tafsirGroup";
 import type { Ayah, SurahMeta, Theme } from "@mindfulverse/core/types";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -34,9 +35,14 @@ import type { ContentsTarget } from "../components/ContentsSheet";
 import ReaderTools from "../components/ReaderTools";
 import ReadingText, { BASMALAH } from "../components/ReadingText";
 import RecitationDock from "../components/RecitationDock";
+import TafsirText from "../components/TafsirText";
 import VerseBlock from "../components/VerseBlock";
 import VerseSheet from "../components/VerseSheet";
-import { findVerseElement, useHoldVerse } from "../lib/useHoldVerse";
+import {
+  landingFor,
+  findVerseElement,
+  useHoldVerse,
+} from "../lib/useHoldVerse";
 import { useLastReadTracker } from "../lib/useLastReadTracker";
 import { usePrefersReducedMotion } from "../lib/usePrefersReducedMotion";
 import { RECITATION_URL, useRecitation } from "../lib/useRecitation";
@@ -187,12 +193,29 @@ function SurahReader() {
       : "Read | MindfulVerse";
   }, [meta]);
 
+  // The Tafsir view waits for its text, so the page never grows under you.
+  const { request: requestTafsir } = tafsir;
+  const opening = view === "tafsir" && !tafsir.settled(surahNumber);
+  const shownView = opening ? "opening" : view;
+  useEffect(() => {
+    if (status === "ready" && view === "tafsir") {
+      requestTafsir(surahNumber);
+    }
+  }, [status, view, surahNumber, requestTafsir]);
+  const groups = useMemo(
+    () => tafsirGroups(index?.[String(surahNumber)] ?? [], ayahs),
+    [index, ayahs, surahNumber]
+  );
+
   // Deep link (?v=n): scroll there once per navigation, in either view. The
   // guard keeps a view switch or a closing sheet from jumping back to it
   // (this component is keyed on the surah, so the guard resets with it).
   const jumpedTo = useRef<string | null>(null);
   useEffect(() => {
     if (status !== "ready") {
+      return;
+    }
+    if (opening) {
       return;
     }
     const raw = params.get("v");
@@ -208,10 +231,10 @@ function SurahReader() {
     if (!el) {
       return;
     }
-    el.scrollIntoView({ block: "start" });
+    landingFor(el).scrollIntoView({ block: "start" });
     recordLastRead(surahNumber, v);
     setFlashKey(`${surahNumber}:${v}`);
-  }, [status, params, surahNumber]);
+  }, [status, opening, params, surahNumber]);
 
   // The glow on a jumped-to verse fades by itself.
   useEffect(() => {
@@ -282,11 +305,13 @@ function SurahReader() {
     }
   }, [recitingAyah, recitingWords, surahNumber, view, reducedMotion]);
 
-  useLastReadTracker(status === "ready", surahNumber, view);
-  const holdVerse = useHoldVerse(view, surahNumber);
+  useLastReadTracker(status === "ready", surahNumber, shownView);
+  const holdVerse = useHoldVerse(shownView, surahNumber);
 
   function chooseView(v: ReadView) {
-    holdVerse();
+    if (!opening) {
+      holdVerse();
+    }
     setView(v);
     saveReadView(v);
   }
@@ -299,12 +324,12 @@ function SurahReader() {
   // Out-of-range numbers are caught in the jump sheet; a missing row is a no-op.
   function goToVerse(n: number) {
     const el = document.getElementById(
-      view === "reading" ? verseId(surahNumber, n) : `v${n}`
+      view === "translation" ? `v${n}` : verseId(surahNumber, n)
     );
     if (!el) {
       return;
     }
-    el.scrollIntoView({ behavior: "smooth", block: "start" });
+    landingFor(el).scrollIntoView({ behavior: "smooth", block: "start" });
     recordLastRead(surahNumber, n);
     setFlashKey(`${surahNumber}:${n}`);
   }
@@ -391,7 +416,21 @@ function SurahReader() {
 
       {status === "ready" && (
         <div>
-          {view === "reading" ? (
+          {view === "tafsir" && (
+            <TafsirText
+              groups={groups}
+              tafsir={tafsir}
+              activeKey={selected?.verseKey ?? flashKey}
+              reciting={
+                reciting && {
+                  verseKey: `${surahNumber}:${reciting.ayah}`,
+                  words: reciting.words,
+                }
+              }
+              onSelect={setSelected}
+            />
+          )}
+          {view === "reading" && (
             <>
               {surahNumber !== 1 && surahNumber !== 9 && (
                 <DyeRule className="reading-rule" />
@@ -409,7 +448,8 @@ function SurahReader() {
                 onSelect={setSelected}
               />
             </>
-          ) : (
+          )}
+          {view === "translation" && (
             <>
               {surahNumber !== 1 && surahNumber !== 9 && (
                 <div className="surah-opening">

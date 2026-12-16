@@ -105,10 +105,19 @@ describe("text helpers", () => {
   it("labels counts and the commentary toggle", () => {
     expect(verseCount(1)).toBe("1 verse");
     expect(verseCount(7)).toBe("7 verses");
-    expect(commentaryToggleLabel(true, 3, 1)).toBe("Hide the commentary");
-    expect(commentaryToggleLabel(false, 3, 3)).toBe("Read the commentary");
-    expect(commentaryToggleLabel(false, 3, 1)).toBe(
-      "Read the commentary (with verse 1)"
+    const verse = (ayah: number) => ({
+      arabic: "عربي",
+      ayah,
+      surah: 1,
+      translation: "Text",
+      verseKey: `1:${ayah}`,
+    });
+    expect(commentaryToggleLabel(true, [verse(1)])).toBe("Hide the commentary");
+    expect(commentaryToggleLabel(false, [verse(3)])).toBe(
+      "Read the commentary"
+    );
+    expect(commentaryToggleLabel(false, [verse(1), verse(2)])).toBe(
+      "Read the tafsir of 2 ayat"
     );
   });
 });

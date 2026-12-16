@@ -16,6 +16,8 @@ import type { ReadView } from "@mindfulverse/core/readingPrefs";
 import { followScroll, partOf } from "@mindfulverse/core/recitationFollow";
 import type { Span } from "@mindfulverse/core/recitationFollow";
 import { countWords } from "@mindfulverse/core/similar";
+import { TAFSIR_CREDIT } from "@mindfulverse/core/tafsirCredit";
+import { tafsirGroups } from "@mindfulverse/core/tafsirGroup";
 import type { Ayah, SurahMeta, Theme } from "@mindfulverse/core/types";
 // Surah reader — port of apps/web/src/pages/Surah.tsx.
 // Translation view: one FlatList row per ayah. Reading view (Arabic only,
@@ -68,6 +70,7 @@ import {
   CommentarySheet,
   VerseSheet,
 } from "../../src/components/Reader/Sheets";
+import { TafsirRow } from "../../src/components/Reader/TafsirRow";
 import { TitlePlate } from "../../src/components/Reader/TitlePlate";
 import {
   RECITATION_URL,
@@ -84,7 +87,7 @@ type Status = "loading" | "ready" | "error";
 type Row =
   | { kind: "verse"; key: string; first: number; last: number; ayah: Ayah }
   | {
-      kind: "chunk";
+      kind: "chunk" | "tafsir";
       key: string;
       first: number;
       last: number;
@@ -109,8 +112,45 @@ const VIEWABILITY = {
   minimumViewTime: 100,
 } as const;
 
+const JUMP_STEP_MS = 60;
+const MAX_JUMP_STEPS = 50;
+// Past this many steps a jump takes half steps, so it can't swing to and fro.
+const FULL_JUMP_STEPS = 6;
+
+/** About where an unmeasured row starts, going by the nearest measured one. */
+function estimateTop(
+  rows: Row[],
+  laid: ReadonlyMap<string, Span>,
+  target: number,
+  halfStep: boolean
+): number | null {
+  let nearest: { index: number; top: number } | null = null;
+  let height = 0;
+  let count = 0;
+  for (const [index, row] of rows.entries()) {
+    const span = laid.get(row.key);
+    if (span) {
+      height += span.bottom - span.top;
+      count += 1;
+      if (
+        !nearest ||
+        Math.abs(target - index) < Math.abs(target - nearest.index)
+      ) {
+        nearest = { index, top: span.top };
+      }
+    }
+  }
+  if (!nearest) {
+    return null;
+  }
+  const away = (target - nearest.index) * (height / count);
+  return nearest.top + (halfStep ? away / 2 : away);
+}
+
 // Each row's place in the list, so the recitation can follow inside a row.
-const RowLayouts = createContext<(key: string, span: Span) => void>(() => {});
+const RowLayouts = createContext<(key: string, span: Span | null) => void>(
+  () => {}
+);
 
 function RowCell({
   item,
@@ -126,6 +166,8 @@ function RowCell({
   onFocusCapture?: ViewProps["onFocusCapture"];
 }) {
   const record = useContext(RowLayouts);
+  const { key } = item;
+  useEffect(() => () => record(key, null), [record, key]);
   return (
     <View
       style={style}
@@ -238,25 +280,51 @@ function SurahReader({ surah }: { surah: string }) {
   }, []);
 
   const chunks = useMemo(() => chunkAyahs(ayahs), [ayahs]);
-  const rows = useMemo<Row[]>(
-    () =>
-      view === "reading"
-        ? chunks.map((c) => ({
-            chunk: c,
-            first: c.first,
-            key: c.key,
-            kind: "chunk",
-            last: c.last,
-          }))
-        : ayahs.map((a) => ({
-            ayah: a,
-            first: a.ayah,
-            key: a.verseKey,
-            kind: "verse",
-            last: a.ayah,
-          })),
-    [view, chunks, ayahs]
+  // The Tafsir view waits for its text, so rows never grow under you.
+  const { request: requestTafsir } = tafsir;
+  const opening = view === "tafsir" && !tafsir.settled(surahNumber);
+  useEffect(() => {
+    if (status === "ready" && view === "tafsir") {
+      requestTafsir(surahNumber);
+    }
+  }, [status, view, surahNumber, requestTafsir]);
+  const groups = useMemo(
+    () => tafsirGroups(index?.[String(surahNumber)] ?? [], ayahs),
+    [index, ayahs, surahNumber]
   );
+  const rows = useMemo<Row[]>(() => {
+    if (view === "tafsir") {
+      return opening
+        ? []
+        : groups.map((g) => {
+            const key = g[0].verseKey;
+            const first = g[0].ayah;
+            const last = first + g.length - 1;
+            return {
+              chunk: { ayahs: g, first, key, last },
+              first,
+              key,
+              kind: "tafsir",
+              last,
+            };
+          });
+    }
+    return view === "reading"
+      ? chunks.map((c) => ({
+          chunk: c,
+          first: c.first,
+          key: c.key,
+          kind: "chunk",
+          last: c.last,
+        }))
+      : ayahs.map((a) => ({
+          ayah: a,
+          first: a.ayah,
+          key: a.verseKey,
+          kind: "verse",
+          last: a.ayah,
+        }));
+  }, [view, opening, groups, chunks, ayahs]);
 
   const [scheduler] = useState(() =>
     createLastReadScheduler((a) => recordLastRead(surahNumber, a))
@@ -282,7 +350,6 @@ function SurahReader({ surah }: { surah: string }) {
   const listRef = useRef<FlatList<Row>>(null);
   const rowsRef = useRef(rows);
   rowsRef.current = rows;
-  const pending = useRef<{ index: number; tries: number } | null>(null);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   useEffect(
     () => () => {
@@ -296,37 +363,65 @@ function SurahReader({ surah }: { surah: string }) {
     timers.current.push(setTimeout(fn, ms));
   }, []);
 
-  const scrollToAyah = useCallback((n: number, animated: boolean) => {
-    const i = rowIndexFor(rowsRef.current, n);
-    if (i < 0) {
-      return;
+  // Where each row now in the list sits, the list's own height and scroll.
+  const rowLayouts = useRef(new Map<string, Span>());
+  const recordRow = useCallback((key: string, span: Span | null) => {
+    if (span) {
+      rowLayouts.current.set(key, span);
+    } else {
+      rowLayouts.current.delete(key);
     }
-    pending.current = { index: i, tries: 0 };
-    listRef.current?.scrollToIndex({ animated, index: i, viewPosition: 0 });
   }, []);
+  const scrollY = useRef(0);
+  const landedOn = useRef<number | null>(null);
+  const jump = useRef(0);
 
-  // Rows far down (2:255) aren't measured yet: jump to an estimate so they
-  // render, then retry the exact index.
-  const onScrollToIndexFailed = useCallback(
-    (info: { index: number; averageItemLength: number }) => {
-      const p = pending.current;
-      if (!p || p.tries >= 8) {
+  // Rows far down aren't measured until they are near the screen, and their
+  // heights vary a lot. So step towards the row by the rows around us, and
+  // stop once it is laid out and the list rests on it.
+  const scrollToAyah = useCallback(
+    (n: number, animated: boolean) => {
+      jump.current += 1;
+      const id = jump.current;
+      landedOn.current = n;
+      const i = rowIndexFor(rowsRef.current, n);
+      const target = rowsRef.current[i];
+      if (!target) {
         return;
       }
-      p.tries += 1;
-      listRef.current?.scrollToOffset({
-        animated: false,
-        offset: info.averageItemLength * info.index,
-      });
-      later(
-        () =>
-          listRef.current?.scrollToIndex({
+      const near = rowLayouts.current.get(target.key);
+      if (near && animated) {
+        listRef.current?.scrollToOffset({ animated, offset: near.top });
+        return;
+      }
+      let before: string | null = null;
+      const step = (tries: number) => {
+        if (id !== jump.current || tries > MAX_JUMP_STEPS) {
+          return;
+        }
+        const laid = rowLayouts.current.get(target.key);
+        const offset =
+          laid?.top ??
+          estimateTop(
+            rowsRef.current,
+            rowLayouts.current,
+            i,
+            tries > FULL_JUMP_STEPS
+          );
+        const now = `${laid?.top}:${scrollY.current}`;
+        if (laid && now === before) {
+          return;
+        }
+        before = now;
+        if (offset !== null) {
+          listRef.current?.scrollToOffset({
             animated: false,
-            index: p.index,
-            viewPosition: 0,
-          }),
-        60
-      );
+            offset: Math.max(0, offset),
+          });
+        }
+        later(() => step(tries + 1), JUMP_STEP_MS);
+      };
+      step(0);
     },
     [later]
   );
@@ -339,11 +434,13 @@ function SurahReader({ surah }: { surah: string }) {
     [later, surahNumber]
   );
 
+  const jumpedTo = useRef<string | undefined>(undefined);
   // Deep link (?v=n): scroll there once the surah renders; it counts as read.
   useEffect(() => {
-    if (status !== "ready") {
+    if (status !== "ready" || opening || jumpedTo.current === v) {
       return;
     }
+    jumpedTo.current = v;
     const n = parseVerseParam(v, ayahs.length);
     if (n === null) {
       return;
@@ -354,6 +451,7 @@ function SurahReader({ surah }: { surah: string }) {
     flash(n);
   }, [
     status,
+    opening,
     v,
     ayahs.length,
     surahNumber,
@@ -373,12 +471,8 @@ function SurahReader({ surah }: { surah: string }) {
     [scrollToAyah, surahNumber, scheduler, flash]
   );
 
-  // Where each row sits in the list, the list's own height and scroll, and
-  // the dock's height: enough to keep the recitation in the band between.
-  const rowLayouts = useRef(new Map<string, Span>());
-  const recordRow = useCallback((key: string, span: Span) => {
-    rowLayouts.current.set(key, span);
-  }, []);
+  // Where the Arabic sits in each row, the list's height and the dock's:
+  // enough to keep the recitation in the band between.
   const arabicLayouts = useRef(new Map<string, Span>());
   const recordArabic = useCallback(
     (key: string, top: number, bottom: number) => {
@@ -390,12 +484,12 @@ function SurahReader({ surah }: { surah: string }) {
     rowLayouts.current.clear();
     arabicLayouts.current.clear();
   }, [view, scale]);
-  const scrollY = useRef(0);
   const listHeight = useRef(0);
   const [dockHeight, setDockHeight] = useState(DOCK_ROOM);
   const handScrollAt = useRef(0);
   const markHandScroll = useCallback(() => {
     handScrollAt.current = Date.now();
+    jump.current += 1;
   }, []);
   useEffect(() => {
     handScrollAt.current = 0;
@@ -428,7 +522,7 @@ function SurahReader({ surah }: { surah: string }) {
     // word through its Arabic.
     const fits = onScreen.bottom - onScreen.top <= band.bottom - band.top;
     const arabic =
-      row.kind === "verse" && !fits
+      row.kind === "tafsir" || (row.kind === "verse" && !fits)
         ? arabicLayouts.current.get(row.key)
         : undefined;
     if (arabic) {
@@ -436,14 +530,15 @@ function SurahReader({ surah }: { surah: string }) {
         bottom: onScreen.top + arabic.bottom,
         top: onScreen.top + arabic.top,
       };
-    } else if (row.kind === "chunk") {
+    }
+    if (row.kind !== "verse") {
       const before = wordCounts
         .slice(row.first - 1, recitingAyah - 1)
         .reduce((sum, n) => sum + n, 0);
       const total = wordCounts
         .slice(row.first - 1, row.last)
         .reduce((sum, n) => sum + n, 0);
-      verse = partOf(onScreen, before + 1, before + count, total);
+      verse = partOf(verse, before + 1, before + count, total);
     }
     const lit = recitingWords?.length ? Math.max(...recitingWords) : null;
     const word =
@@ -468,17 +563,24 @@ function SurahReader({ surah }: { surah: string }) {
   // Swapping views keeps your place (web re-runs the ?v= jump instead).
   const keepPlace = useRef<number | null>(null);
   const chooseView = useCallback((next: ReadView) => {
-    keepPlace.current = topRef.current;
+    // Keep the last place if the tafsir is still opening.
+    const top = topmostRow(visibleRef.current);
+    const n = landedOn.current;
+    const stillThere = top && n !== null && n >= top.first && n <= top.last;
+    keepPlace.current ??= stillThere ? n : topRef.current;
     setView(next);
     saveReadView(next);
   }, []);
   useEffect(() => {
+    if (opening) {
+      return;
+    }
     const n = keepPlace.current;
     keepPlace.current = null;
     if (n !== null && n > 1) {
       later(() => scrollToAyah(n, false), 0);
     }
-  }, [view, later, scrollToAyah]);
+  }, [view, opening, later, scrollToAyah]);
 
   const goFromContents = useCallback(
     (target: ContentsTarget) => {
@@ -510,40 +612,43 @@ function SurahReader({ surah }: { surah: string }) {
   const activeKey = selected?.verseKey ?? flashKey;
   const activeAyah = activeKey ? Number(activeKey.split(":")[1]) : null;
 
+  const tafsirText = tafsir.bySurah[surahNumber];
+  const tafsirFailed = tafsir.failedFor(surahNumber);
   const renderItem = useCallback<ListRenderItem<Row>>(
-    ({ item }) =>
-      item.kind === "verse" ? (
-        <VerseRow
-          ayah={item.ayah}
-          scale={scale}
-          index={index}
-          flash={flashKey === item.ayah.verseKey}
-          onCommentary={setOpenAyah}
-          reciting={recitingAyah === item.ayah.ayah ? reciting?.words : null}
-          onListen={canListen ? recitation.play : undefined}
+    ({ item }) => {
+      if (item.kind === "verse") {
+        return (
+          <VerseRow
+            ayah={item.ayah}
+            scale={scale}
+            index={index}
+            flash={flashKey === item.ayah.verseKey}
+            onCommentary={setOpenAyah}
+            reciting={recitingAyah === item.ayah.ayah ? reciting?.words : null}
+            onListen={canListen ? recitation.play : undefined}
+            onArabicLayout={recordArabic}
+          />
+        );
+      }
+      const within = (n: number) => n >= item.first && n <= item.last;
+      const paragraph = {
+        activeAyah:
+          activeAyah !== null && within(activeAyah) ? activeAyah : null,
+        chunk: item.chunk,
+        onSelect: setSelected,
+        reciting: reciting && within(reciting.ayah) ? reciting : null,
+        scale,
+      };
+      return item.kind === "tafsir" ? (
+        <TafsirRow
+          {...paragraph}
+          text={tafsirText?.[String(item.first)] ?? null}
           onArabicLayout={recordArabic}
         />
       ) : (
-        <ReadingParagraph
-          chunk={item.chunk}
-          scale={scale}
-          activeAyah={
-            activeAyah !== null &&
-            activeAyah >= item.first &&
-            activeAyah <= item.last
-              ? activeAyah
-              : null
-          }
-          reciting={
-            reciting &&
-            reciting.ayah >= item.first &&
-            reciting.ayah <= item.last
-              ? reciting
-              : null
-          }
-          onSelect={setSelected}
-        />
-      ),
+        <ReadingParagraph {...paragraph} />
+      );
+    },
     [
       scale,
       index,
@@ -554,6 +659,7 @@ function SurahReader({ surah }: { surah: string }) {
       canListen,
       recitation.play,
       recordArabic,
+      tafsirText,
     ]
   );
 
@@ -575,11 +681,20 @@ function SurahReader({ surah }: { surah: string }) {
             />
           </View>
         ) : null}
+        {view === "tafsir" && tafsirFailed ? (
+          <View style={{ alignItems: "flex-start", gap: space.sm }}>
+            <Text variant="muted">The commentary couldn’t be loaded.</Text>
+            <ActionLink
+              title="Try again"
+              onPress={() => requestTafsir(surahNumber)}
+            />
+          </View>
+        ) : null}
         {showsBasmalah(surahNumber) ? (
           <View style={{ paddingTop: 6 }}>
             <DyeRule />
             <ArabicText
-              scale={scale * (view === "reading" ? 1.7 / 1.9 : 1)}
+              scale={scale * (view === "translation" ? 1 : 1.7 / 1.9)}
               style={{ paddingBottom: 4, paddingTop: 10, textAlign: "center" }}
             >
               {BASMALAH}
@@ -588,10 +703,28 @@ function SurahReader({ surah }: { surah: string }) {
         ) : null}
       </View>
     ),
-    [meta, surahNumber, scale, view, chooseView, allSurahs.length]
+    [
+      meta,
+      surahNumber,
+      scale,
+      view,
+      chooseView,
+      allSurahs.length,
+      tafsirFailed,
+      requestTafsir,
+    ]
   );
 
-  const footer = useMemo(
+  const empty =
+    view === "tafsir" ? (
+      <Text variant="muted" accessibilityLiveRegion="polite">
+        {opening
+          ? "Opening the tafsir…"
+          : "The commentary isn’t available right now."}
+      </Text>
+    ) : undefined;
+
+  const nextSurah = useMemo(
     () =>
       surahNumber < 114 ? (
         <View
@@ -610,6 +743,17 @@ function SurahReader({ surah }: { surah: string }) {
         </View>
       ) : null,
     [surahNumber]
+  );
+
+  const footer = (
+    <>
+      {view === "tafsir" && tafsirText ? (
+        <Text variant="muted" style={{ fontSize: 13.5, lineHeight: 20 }}>
+          {TAFSIR_CREDIT}
+        </Text>
+      ) : null}
+      {nextSurah}
+    </>
   );
 
   const title = meta
@@ -656,11 +800,11 @@ function SurahReader({ surah }: { surah: string }) {
             keyExtractor={(r) => r.key}
             renderItem={renderItem}
             ListHeaderComponent={header}
-            ListFooterComponent={footer ?? undefined}
+            ListEmptyComponent={empty}
+            ListFooterComponent={footer}
             onViewableItemsChanged={onViewableItemsChanged}
             viewabilityConfig={VIEWABILITY}
-            onScrollToIndexFailed={onScrollToIndexFailed}
-            initialNumToRender={view === "reading" ? 4 : 5}
+            initialNumToRender={view === "translation" ? 5 : 4}
             maxToRenderPerBatch={6}
             updateCellsBatchingPeriod={40}
             windowSize={9}

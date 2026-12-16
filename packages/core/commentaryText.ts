@@ -37,3 +37,23 @@ export function commentaryParagraphs(
     )
     .filter(Boolean);
 }
+
+const EXCERPT_CHARS = 700;
+
+/** How many whole paragraphs open a long commentary: up to about `limit`
+ *  characters, at least one, never cut mid-paragraph and never rewritten. */
+export function excerptCount(
+  paragraphs: readonly string[],
+  limit: number = EXCERPT_CHARS
+): number {
+  let count = 0;
+  let chars = 0;
+  for (const p of paragraphs) {
+    count += 1;
+    chars += p.length;
+    if (chars > limit) {
+      break;
+    }
+  }
+  return count;
+}

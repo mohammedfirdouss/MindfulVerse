@@ -183,7 +183,24 @@
   padding: 6px 0 2px;
   margin-bottom: 0;
 }
-/* Translation / Reading, in plain sight: one quiet two-option switch. */
+@media (max-width: 400px) {
+  .surah-toolbar {
+    gap: 4px;
+  }
+  .surah-toolbar .view-switch-btn {
+    padding: 0 8px;
+  }
+  .surah-toolbar .reader-tools {
+    gap: 0;
+  }
+}
+@media (max-width: 340px) {
+  .surah-toolbar .view-switch-btn {
+    padding: 0 5px;
+    font-size: 0.85rem;
+  }
+}
+/* Translation / Reading / Tafsir, in plain sight: one quiet switch. */
 .view-switch {
   display: inline-flex;
   padding: 3px;

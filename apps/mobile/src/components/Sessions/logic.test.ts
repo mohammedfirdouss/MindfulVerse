@@ -2,7 +2,6 @@ import type { TadabburSession } from "@mindfulverse/core/types";
 import { describe, expect, it } from "vitest";
 
 import {
-  excerptCount,
   resumeStepFor,
   sessionRows,
   sessionState,
@@ -68,21 +67,6 @@ describe(resumeStepFor, () => {
   it("offers nothing when new or completed", () => {
     expect(resumeStepFor(undefined, 3)).toBeNull();
     expect(resumeStepFor({ completedAt: 1, step: 1 }, 3)).toBeNull();
-  });
-});
-
-describe(excerptCount, () => {
-  it("takes whole paragraphs until past 700 characters", () => {
-    const paragraphs = ["a".repeat(400), "b".repeat(400), "c".repeat(400)];
-    expect(excerptCount(paragraphs)).toBe(2);
-  });
-
-  it("always takes at least one paragraph", () => {
-    expect(excerptCount(["x".repeat(2000), "y"])).toBe(1);
-  });
-
-  it("takes everything when short", () => {
-    expect(excerptCount(["one", "two"])).toBe(2);
   });
 });
 

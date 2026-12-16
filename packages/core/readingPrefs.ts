@@ -1,7 +1,7 @@
 // Reader preferences shared by the surah and juz pages.
 import { track } from "./analytics";
 
-export type ReadView = "translation" | "reading";
+export type ReadView = "translation" | "reading" | "tafsir";
 
 export const SIZES: { key: string; label: string; scale: number }[] = [
   { key: "s", label: "A", scale: 0.86 },
@@ -16,6 +16,9 @@ const VIEW_KEY = "mindfulverse.readView.v1";
 export function getReadView(): ReadView {
   try {
     const v = localStorage.getItem(VIEW_KEY);
+    if (v === "tafsir") {
+      return v;
+    }
     return v === "reading" || v === "arabic" ? "reading" : "translation";
   } catch {
     return "translation";

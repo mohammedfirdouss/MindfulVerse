@@ -1,23 +1,27 @@
-import { commentaryParagraphs } from "@mindfulverse/core/commentaryText";
 // Web's SessionPlayer TafsirDisclosure: Ibn Kathir for the step's verses, read
 // on first open. Long entries show their opening paragraphs verbatim with the
 // rest one tap away, so a session stays guided rather than like homework.
-import { loadSurahTafsir, parseVerseKey } from "@mindfulverse/core/data";
+import {
+  loadSurahAyahs,
+  loadSurahTafsir,
+  parseVerseKey,
+} from "@mindfulverse/core/data";
 import { TAFSIR_CREDIT } from "@mindfulverse/core/tafsirCredit";
+import { tafsirGroup, tafsirHeading } from "@mindfulverse/core/tafsirGroup";
+import type { Ayah } from "@mindfulverse/core/types";
 import { useState } from "react";
 import { View } from "react-native";
 
 import { radius, space, useTheme } from "../../theme";
 import { Diamond, Text } from "../../ui";
 import { ActionLink } from "../Reader/ActionLink";
-import { coveringFromIndex } from "../Tadabbur/logic";
-import { excerptCount, verseLabel } from "./logic";
+import { TafsirExcerpt } from "../Reader/TafsirExcerpt";
+import { TafsirGroup } from "../Reader/TafsirGroup";
 
 interface TafsirEntry {
   verseKey: string;
-  /** The ayah the commentary is stored under: the verse itself, or the first
-   *  verse of the passage that covers it. */
-  source: number;
+  /** The verses the commentary explains together, this one included. */
+  group: Ayah[];
   text: string;
 }
 
@@ -26,30 +30,6 @@ type TafsirStatus =
   | { kind: "loading" }
   | { kind: "error" }
   | { kind: "ready"; entries: TafsirEntry[] };
-
-function TafsirExcerpt({ text }: { text: string }) {
-  const [expanded, setExpanded] = useState(false);
-  const paragraphs = commentaryParagraphs(text);
-  const count = excerptCount(paragraphs);
-  const truncated = count < paragraphs.length;
-  const shown = expanded ? paragraphs : paragraphs.slice(0, count);
-  return (
-    <View style={{ alignItems: "flex-start", gap: space.sm + 4 }}>
-      {shown.map((p, i) => (
-        <Text key={i} selectable>
-          {p}
-        </Text>
-      ))}
-      {truncated && !expanded ? (
-        <ActionLink
-          title="Read the full commentary"
-          onPress={() => setExpanded(true)}
-          style={{ justifyContent: "center", minHeight: 44 }}
-        />
-      ) : null}
-    </View>
-  );
-}
 
 export function TafsirDisclosure({
   verseKeys,
@@ -70,6 +50,8 @@ export function TafsirDisclosure({
       ];
       const maps = await Promise.all(surahs.map((s) => loadSurahTafsir(s)));
       const bySurah = new Map(surahs.map((s, i) => [s, maps[i]]));
+      const whole = await Promise.all(surahs.map((s) => loadSurahAyahs(s)));
+      const ayahsOf = new Map(surahs.map((s, i) => [s, whole[i]]));
       const entries: TafsirEntry[] = [];
       // Two verses of one passage share an entry; show it once.
       const shown = new Set<string>();
@@ -79,12 +61,12 @@ export function TafsirDisclosure({
         const indexed = Object.keys(map)
           .map(Number)
           .sort((a, b) => a - b);
-        const source = coveringFromIndex(indexed, ayah);
-        const text = source === null ? undefined : map[String(source)];
-        const id = `${surah}:${source}`;
-        if (source !== null && text && !shown.has(id)) {
+        const group = tafsirGroup(indexed, ayahsOf.get(surah) ?? [], ayah);
+        const id = group[0]?.verseKey;
+        const text = id && map[String(group[0].ayah)];
+        if (text && !shown.has(id)) {
           shown.add(id);
-          entries.push({ source, text, verseKey: vk });
+          entries.push({ group, text, verseKey: vk });
         }
       }
       setStatus({ entries, kind: "ready" });
@@ -139,35 +121,41 @@ export function TafsirDisclosure({
             </Text>
           ) : null}
           {status.kind === "ready"
-            ? status.entries.map((e) => (
-                <View key={e.verseKey} style={{ gap: space.sm }}>
-                  <View
-                    style={{
-                      alignItems: "center",
-                      flexDirection: "row",
-                      gap: space.sm,
-                    }}
-                  >
+            ? status.entries.map((e) => {
+                const name = surahNames.get(parseVerseKey(e.verseKey).surah);
+                return (
+                  <View key={e.verseKey} style={{ gap: space.sm }}>
                     <View
-                      importantForAccessibility="no-hide-descendants"
-                      accessibilityElementsHidden
+                      style={{
+                        alignItems: "center",
+                        flexDirection: "row",
+                        gap: space.sm,
+                      }}
                     >
-                      <Diamond
-                        label={parseVerseKey(e.verseKey).ayah}
-                        size={28}
-                        tone="outline"
-                      />
+                      <View
+                        importantForAccessibility="no-hide-descendants"
+                        accessibilityElementsHidden
+                      >
+                        <Diamond
+                          label={parseVerseKey(e.verseKey).ayah}
+                          size={28}
+                          tone="outline"
+                        />
+                      </View>
+                      <Text variant="eyebrow">
+                        {name ? `${name}, ` : ""}
+                        {tafsirHeading(e.group)}
+                      </Text>
                     </View>
-                    <Text variant="eyebrow">
-                      Ibn Kathir on {verseLabel(e.verseKey, surahNames)}
-                      {e.source === parseVerseKey(e.verseKey).ayah
-                        ? ""
-                        : ` (with verse ${e.source})`}
-                    </Text>
+                    {e.group.every((a) =>
+                      verseKeys.includes(a.verseKey)
+                    ) ? null : (
+                      <TafsirGroup group={e.group} />
+                    )}
+                    <TafsirExcerpt text={e.text} />
                   </View>
-                  <TafsirExcerpt text={e.text} />
-                </View>
-              ))
+                );
+              })
             : null}
           {status.kind === "ready" && status.entries.length > 0 ? (
             <Text variant="muted" style={{ fontSize: 14, lineHeight: 21 }}>

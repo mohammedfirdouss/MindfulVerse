@@ -474,6 +474,8 @@ describe("shapes earlier versions wrote", () => {
     expect(getReadView()).toBe("reading");
     store.set("mindfulverse.readView.v1", "both");
     expect(getReadView()).toBe("translation");
+    store.set("mindfulverse.readView.v1", "tafsir");
+    expect(getReadView()).toBe("tafsir");
   });
 
   it("stay in the event log after their event was removed from the app", () => {

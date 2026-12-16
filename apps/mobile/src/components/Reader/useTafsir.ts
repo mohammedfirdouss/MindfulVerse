@@ -25,7 +25,12 @@ export function useTafsir() {
     return !!failed[surah] && !bySurah[surah];
   }
 
-  return { failedFor, request, textFor };
+  /** Loaded, or tried and failed. */
+  function settled(surah: number): boolean {
+    return !!bySurah[surah] || !!failed[surah];
+  }
+
+  return { bySurah, failedFor, request, settled, textFor };
 }
 
 export type Tafsir = ReturnType<typeof useTafsir>;

@@ -15,7 +15,7 @@ export type AnalyticsEvent =
   | { type: "checkin_view"; emotion?: string }
   | { type: "journal_save"; context: string }
   | { type: "share_verse"; verseKey: string; where: string }
-  | { type: "read_view"; view: "translation" | "reading" }
+  | { type: "read_view"; view: "translation" | "reading" | "tafsir" }
   | { type: "account_signup"; method: "password" | "google" }
   | { type: "account_signin"; method: "password" | "google" }
   | { type: "account_signout" }

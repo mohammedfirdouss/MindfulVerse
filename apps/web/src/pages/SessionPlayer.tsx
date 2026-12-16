@@ -1,8 +1,8 @@
 import { track } from "@mindfulverse/core/analytics";
-import { commentaryParagraphs } from "@mindfulverse/core/commentaryText";
 import {
   loadSessions,
   loadAyahsByKeys,
+  loadSurahAyahs,
   loadSurahs,
   loadSurahTafsir,
   parseVerseKey,
@@ -20,6 +20,7 @@ import {
 } from "@mindfulverse/core/sessionDraft";
 import { formatSessionBody } from "@mindfulverse/core/tadabburBody";
 import { TAFSIR_CREDIT } from "@mindfulverse/core/tafsirCredit";
+import { tafsirGroup, tafsirHeading } from "@mindfulverse/core/tafsirGroup";
 import type {
   Ayah,
   SessionStep,
@@ -31,7 +32,8 @@ import { Link, useParams } from "react-router-dom";
 
 import BackLink from "../components/BackLink";
 import FeedbackLink from "../components/FeedbackLink";
-import { coveringAyah } from "../lib/tafsirCovering";
+import TafsirExcerpt from "../components/TafsirExcerpt";
+import TafsirGroup from "../components/TafsirGroup";
 import { usePrefersReducedMotion } from "../lib/usePrefersReducedMotion";
 
 // Motion helpers — transform + opacity only, all under 400ms. No index.css edits.
@@ -416,9 +418,8 @@ function StepView({ step, reduce }: { step: SessionStep; reduce: boolean }) {
 
 interface TafsirEntry {
   verseKey: string;
-  /** The ayah the commentary is stored under: the verse itself, or the first
-   *  verse of the passage that covers it. */
-  source: number;
+  /** The verses the commentary explains together, this one included. */
+  group: Ayah[];
   text: string;
 }
 type TafsirStatus =
@@ -426,47 +427,6 @@ type TafsirStatus =
   | { kind: "loading" }
   | { kind: "error" }
   | { kind: "ready"; entries: TafsirEntry[] };
-
-/** Show the opening of a long commentary entry, verbatim, with the rest one
- *  tap away. Truncation at a paragraph boundary — never mid-thought, and
- *  never rewritten. Keeps a session feeling guided rather than like homework. */
-function TafsirExcerpt({ text }: { text: string }) {
-  const [expanded, setExpanded] = useState(false);
-  const paragraphs = commentaryParagraphs(text);
-
-  // Take whole paragraphs until ~700 chars; always at least one.
-  let excerptCount = 0;
-  let chars = 0;
-  for (const p of paragraphs) {
-    excerptCount++;
-    chars += p.length;
-    if (chars > 700) {
-      break;
-    }
-  }
-  const isTruncated = excerptCount < paragraphs.length;
-  const shown = expanded ? paragraphs : paragraphs.slice(0, excerptCount);
-
-  return (
-    <div>
-      {shown.map((p, i) => (
-        <p key={i} style={{ margin: i === 0 ? 0 : "0.8em 0 0" }}>
-          {p}
-        </p>
-      ))}
-      {isTruncated && !expanded && (
-        <button
-          type="button"
-          className="commentary-open"
-          style={{ marginTop: 10 }}
-          onClick={() => setExpanded(true)}
-        >
-          Read the full commentary
-        </button>
-      )}
-    </div>
-  );
-}
 
 function TafsirDisclosure({ verseKeys }: { verseKeys: string[] }) {
   const [open, setOpen] = useState(false);
@@ -487,6 +447,8 @@ function TafsirDisclosure({ verseKeys }: { verseKeys: string[] }) {
       ];
       const maps = await Promise.all(surahs.map((s) => loadSurahTafsir(s)));
       const bySurah = new Map(surahs.map((s, i) => [s, maps[i]]));
+      const whole = await Promise.all(surahs.map((s) => loadSurahAyahs(s)));
+      const ayahsOf = new Map(surahs.map((s, i) => [s, whole[i]]));
       const entries: TafsirEntry[] = [];
       // Two verses of one passage share an entry; show it once.
       const shown = new Set<string>();
@@ -495,12 +457,12 @@ function TafsirDisclosure({ verseKeys }: { verseKeys: string[] }) {
         const map = bySurah.get(surah) ?? {};
         // Integer keys come back in ascending order.
         const indexed = Object.keys(map).map(Number);
-        const source = coveringAyah(indexed, ayah);
-        const text = source === null ? undefined : map[String(source)];
-        const id = `${surah}:${source}`;
-        if (source !== null && text && !shown.has(id)) {
+        const group = tafsirGroup(indexed, ayahsOf.get(surah) ?? [], ayah);
+        const id = group[0]?.verseKey;
+        const text = id && map[String(group[0].ayah)];
+        if (text && !shown.has(id)) {
           shown.add(id);
-          entries.push({ source, text, verseKey: vk });
+          entries.push({ group, text, verseKey: vk });
         }
       }
       setStatus({ entries, kind: "ready" });
@@ -539,12 +501,14 @@ function TafsirDisclosure({ verseKeys }: { verseKeys: string[] }) {
                   <div className="verse-head" style={{ marginBottom: 4 }}>
                     <span className="roundel">{ayah}</span>
                     <span className="eyebrow">
-                      {surahName ? `${surahName} ` : ""}
-                      {e.verseKey}
-                      {e.source === ayah ? "" : ` (with verse ${e.source})`}
+                      {surahName ? `${surahName}, ` : ""}
+                      {tafsirHeading(e.group)}
                     </span>
                     <span className="rule" />
                   </div>
+                  {!e.group.every((a) => verseKeys.includes(a.verseKey)) && (
+                    <TafsirGroup group={e.group} />
+                  )}
                   <TafsirExcerpt text={e.text} />
                 </div>
               );
