@@ -32,7 +32,7 @@ The whole app works signed out and offline, so most changes don't need a backend
 | `apps/web` | The Vite + React PWA |
 | `apps/mobile` | The Expo Android app (Expo Router) |
 | `apps/promo` | Remotion promo videos |
-| `functions/` | Server functions (account deletion, the daily-verse API and reminders) |
+| `functions/` | Server functions (account deletion, reminders, recitation, reflections and the daily-verse API) |
 | `migrations/` | SQL migrations for Neon |
 | `backup/` | The hourly backup, in its own Neon project |
 

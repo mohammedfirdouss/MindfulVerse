@@ -9,10 +9,13 @@ Live at [mindfulverse.app](https://mindfulverse.app)
 ## Features
 
 - **Surah journal.** Begin with a surah: its background, then verse by verse with Ibn Kathir, and a page that keeps everything you wrote on it.
-- **Deeper look.** Under any verse: each Arabic word with its English meaning, "In short" (a short explanation from Al-Mukhtasar), other verses on the same subject, and Ibn Kathir's full commentary.
+- **Deeper look.** Under any verse: each Arabic word with its English meaning, "In short" (a short explanation from Al-Mukhtasar), other verses on the same subject or with similar wording, and Ibn Kathir's full commentary with the verses he explains together. Ask to see what others reflected, from QuranReflect.
 - **A week later.** Write what you will do; seven days on, Home asks how it went.
 - **Circles.** Read a surah with friends, a few verses each week. Share a link, a WhatsApp message or a QR code; anyone can join without an account. The circle sees how many are reading and reflected this week, never who, plus questions for when you meet and the surahs read together. Be in up to three circles.
 - **Tadabbur sessions.** Short guided reflections: a few verses on one theme.
+- **Listen.** Four reciters, with each verse and word lit as it is recited. Needs a connection.
+- **Khatm plan.** Finish the Qur'an in 30 days, a juz a day, or in 7.
+- **Check-in.** Say how you feel and get verses for it.
 - **Daily verse.** A verse for today and a place to write about it, with an optional daily reminder.
 - **Read and search.** All 114 surahs with Arabic, English translation and commentary; search the translation or browse by theme.
 - **Your rhythm.** Days of returning, and how many days this week you kept a reflection. Private, and it follows you across devices when you sign in.
@@ -60,7 +63,7 @@ For the Android app, see [`apps/mobile/README.md`](apps/mobile/README.md).
 
 ## How it is built
 
-The web app uses React, TypeScript and Vite. A service worker lets it work offline. All the Qur'an data ships with the app, and your journal is saved in your browser first. The only server is an optional [Neon](https://neon.com) backend, used for accounts, sync, circles, reminders and the daily verse API.
+The web app uses React, TypeScript and Vite. A service worker lets it work offline. All the Qur'an data ships with the app, and your journal is saved in your browser first. The only server is an optional [Neon](https://neon.com) backend, used for accounts, sync, circles, reminders, recitation timings, reflections from others and the daily verse API.
 
 ```text
 packages/core/        code shared by web and Android: data, journal,
@@ -72,8 +75,8 @@ apps/promo/           the promo videos, made with Remotion from captures
 apps/web/public/data/ the Qur'an, translation, commentary, short
                       explanations, word meanings, themes and sessions
 backup/               the hourly backup, in its own Neon project
-functions/            server functions (account deletion, reminders, daily
-                      verse API)
+functions/            server functions (account deletion, reminders, recitation,
+                      reflections, daily verse API)
 migrations/           database changes
 neon.ts               the Neon services the app uses
 scripts/              build scripts for the app data and logo files, database
@@ -112,7 +115,7 @@ You don't need to sign in. The whole app works signed out, offline, on your devi
 | `NEON_BRANCH_ID`, `NEON_FUNCTION_HOST_SUFFIX` | Together, the address of the server functions |
 | `VITE_VAPID_PUBLIC_KEY` | The public key for the daily verse reminder in the browser |
 | `VAPID_PRIVATE_KEY` | Its private half. Only `neon deploy` needs it; never put it on the website's host |
-| `QF_CLIENT_ID`, `QF_CLIENT_SECRET` | Quran Foundation API keys for the recitation timings. Only `neon deploy` needs them; never put them on the website's host |
+| `QF_CLIENT_ID`, `QF_CLIENT_SECRET` | Quran Foundation API keys for the recitation timings and QuranReflect reflections. Only `neon deploy` needs them; never put them on the website's host |
 | `QF_ENV` | `production` for Quran Foundation's live API; anything else uses their prelive API, which has only surahs 1 and 2 |
 
 For local work, run `neon link`, then `neon env pull` to write the Neon settings to `.env`. That file also gets the database password, so never commit it or add a `VITE_` name for it. On Vercel, add only the settings above under Project, Settings, Environment Variables, for Production only, then redeploy. Previews run signed out, so they never touch real accounts. Vite builds them into the app, so a change needs a new deploy.
@@ -132,7 +135,7 @@ How sync works:
 - The translation writes the divine name as "God". It is shown word for word, as its licence requires.
 - Ibn Kathir wrote his commentary on passages, so some verses share a note with the verse next to them.
 - Long verses show their first 12 words in Deeper look, with a button to show the rest.
-- Recitation audio and more languages are planned for later. MindfulVerse is free, with no paid plan. See `ROADMAP.md`.
+- More languages are planned for later. MindfulVerse is free, with no paid plan. See `ROADMAP.md`.
 
 ## Licence
 
