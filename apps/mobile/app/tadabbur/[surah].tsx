@@ -32,6 +32,7 @@ import {
   loadTadabburDrafts,
   saveTadabburDraft,
 } from "@mindfulverse/core/tadabburDrafts";
+import { tafsirGroup } from "@mindfulverse/core/tafsirGroup";
 import type {
   Ayah,
   SurahInfo,
@@ -77,7 +78,6 @@ import {
   keepIntention,
 } from "../../src/components/Tadabbur/IntentionField";
 import {
-  coveringFromIndex,
   deepLinkPhase,
   parseSurahParam,
   resumeAyahFor,
@@ -547,7 +547,7 @@ function TadabburPage() {
 
   // One verse per step.
   const a = ayahs[phase];
-  const covering = coveringFromIndex(indexed, a.ayah);
+  const group = tafsirGroup(indexed, ayahs, a.ayah);
 
   return page(
     <>
@@ -607,8 +607,7 @@ function TadabburPage() {
 
         <VerseCommentary
           key={a.verseKey}
-          ayah={a}
-          covering={covering}
+          group={group}
           ensureTafsir={ensureTafsir}
           tafsir={tafsir}
           indexUnavailable={indexFailed}

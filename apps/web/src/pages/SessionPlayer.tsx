@@ -3,6 +3,7 @@ import { commentaryParagraphs } from "@mindfulverse/core/commentaryText";
 import {
   loadSessions,
   loadAyahsByKeys,
+  loadSurahAyahs,
   loadSurahs,
   loadSurahTafsir,
   parseVerseKey,
@@ -20,6 +21,7 @@ import {
 } from "@mindfulverse/core/sessionDraft";
 import { formatSessionBody } from "@mindfulverse/core/tadabburBody";
 import { TAFSIR_CREDIT } from "@mindfulverse/core/tafsirCredit";
+import { tafsirGroup, tafsirHeading } from "@mindfulverse/core/tafsirGroup";
 import type {
   Ayah,
   SessionStep,
@@ -31,7 +33,7 @@ import { Link, useParams } from "react-router-dom";
 
 import BackLink from "../components/BackLink";
 import FeedbackLink from "../components/FeedbackLink";
-import { coveringAyah } from "../lib/tafsirCovering";
+import TafsirGroup from "../components/TafsirGroup";
 import { usePrefersReducedMotion } from "../lib/usePrefersReducedMotion";
 
 // Motion helpers — transform + opacity only, all under 400ms. No index.css edits.
@@ -416,9 +418,8 @@ function StepView({ step, reduce }: { step: SessionStep; reduce: boolean }) {
 
 interface TafsirEntry {
   verseKey: string;
-  /** The ayah the commentary is stored under: the verse itself, or the first
-   *  verse of the passage that covers it. */
-  source: number;
+  /** The verses the commentary explains together, this one included. */
+  group: Ayah[];
   text: string;
 }
 type TafsirStatus =
@@ -487,6 +488,8 @@ function TafsirDisclosure({ verseKeys }: { verseKeys: string[] }) {
       ];
       const maps = await Promise.all(surahs.map((s) => loadSurahTafsir(s)));
       const bySurah = new Map(surahs.map((s, i) => [s, maps[i]]));
+      const whole = await Promise.all(surahs.map((s) => loadSurahAyahs(s)));
+      const ayahsOf = new Map(surahs.map((s, i) => [s, whole[i]]));
       const entries: TafsirEntry[] = [];
       // Two verses of one passage share an entry; show it once.
       const shown = new Set<string>();
@@ -495,12 +498,12 @@ function TafsirDisclosure({ verseKeys }: { verseKeys: string[] }) {
         const map = bySurah.get(surah) ?? {};
         // Integer keys come back in ascending order.
         const indexed = Object.keys(map).map(Number);
-        const source = coveringAyah(indexed, ayah);
-        const text = source === null ? undefined : map[String(source)];
-        const id = `${surah}:${source}`;
-        if (source !== null && text && !shown.has(id)) {
+        const group = tafsirGroup(indexed, ayahsOf.get(surah) ?? [], ayah);
+        const id = group[0]?.verseKey;
+        const text = id && map[String(group[0].ayah)];
+        if (text && !shown.has(id)) {
           shown.add(id);
-          entries.push({ source, text, verseKey: vk });
+          entries.push({ group, text, verseKey: vk });
         }
       }
       setStatus({ entries, kind: "ready" });
@@ -539,12 +542,14 @@ function TafsirDisclosure({ verseKeys }: { verseKeys: string[] }) {
                   <div className="verse-head" style={{ marginBottom: 4 }}>
                     <span className="roundel">{ayah}</span>
                     <span className="eyebrow">
-                      {surahName ? `${surahName} ` : ""}
-                      {e.verseKey}
-                      {e.source === ayah ? "" : ` (with verse ${e.source})`}
+                      {surahName ? `${surahName}, ` : ""}
+                      {tafsirHeading(e.group)}
                     </span>
                     <span className="rule" />
                   </div>
+                  {!e.group.every((a) => verseKeys.includes(a.verseKey)) && (
+                    <TafsirGroup group={e.group} />
+                  )}
                   <TafsirExcerpt text={e.text} />
                 </div>
               );

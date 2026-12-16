@@ -13,7 +13,7 @@ import {
 import type { SyncStatus } from "@mindfulverse/core/sync/engine";
 // /account — optional identity. The whole app works signed-out; an account
 // only backs up your journal and progress across devices.
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { ClothMark, Diamond } from "../components/Adire";
 import CodeInput from "../components/CodeInput";
@@ -507,7 +507,10 @@ export default function Account() {
       </section>
 
       <div className="account-form">
-        <h1>{title}</h1>
+        <div className="account-form-head">
+          <h1>{title}</h1>
+          {!codeStep && <ThemeSwitch label="Appearance" />}
+        </div>
         {message}
 
         {!codeStep && mode !== "reset" && (
@@ -680,14 +683,7 @@ export default function Account() {
           )}
         </div>
 
-        {!codeStep && (
-          <>
-            <div className="set-group">
-              <Appearance />
-            </div>
-            <DeviceNote />
-          </>
-        )}
+        {!codeStep && <DeviceNote />}
       </div>
     </div>
   );
@@ -703,31 +699,45 @@ function DeviceNote() {
 }
 
 /** Light or night. Lives here rather than as a floating button on every page. */
-function Appearance() {
+function ThemeSwitch({
+  label,
+  onChoose,
+}: {
+  label: string;
+  onChoose?: (t: Theme) => void;
+}) {
   const [theme, setThemeState] = useState<Theme>(getTheme);
-  const titleId = useId();
   const choose = (t: Theme) => {
     setTheme(t);
     setThemeState(t);
+    onChoose?.(t);
   };
+  return (
+    <fieldset className="segments" aria-label={label}>
+      {(["light", "dark"] as const).map((t) => (
+        <label key={t}>
+          <input
+            type="radio"
+            name="appearance"
+            checked={theme === t}
+            onChange={() => choose(t)}
+          />
+          <span>{t === "light" ? "Light" : "Night"}</span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+/** Signed in, it is one of the settings. */
+function Appearance() {
+  const [theme, setThemeState] = useState<Theme>(getTheme);
   return (
     <SettingRow
       icon={theme === "light" ? <SunIcon /> : <MoonIcon />}
-      title={<span id={titleId}>Appearance</span>}
+      title="Appearance"
     >
-      <fieldset className="segments" aria-labelledby={titleId}>
-        {(["light", "dark"] as const).map((t) => (
-          <label key={t}>
-            <input
-              type="radio"
-              name="appearance"
-              checked={theme === t}
-              onChange={() => choose(t)}
-            />
-            <span>{t === "light" ? "Light" : "Night"}</span>
-          </label>
-        ))}
-      </fieldset>
+      <ThemeSwitch label="Appearance" onChoose={setThemeState} />
     </SettingRow>
   );
 }

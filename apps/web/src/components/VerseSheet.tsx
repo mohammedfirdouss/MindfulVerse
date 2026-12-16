@@ -59,7 +59,7 @@ export default function VerseSheet({
           </button>
           <CommentaryBody
             ayah={ayah}
-            source={covering}
+            index={index}
             onNavigate={onClose}
             onExpand={() => tafsir.request(ayah.surah)}
             text={tafsir.textFor(ayah, covering)}

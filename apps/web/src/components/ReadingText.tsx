@@ -80,7 +80,9 @@ export default function ReadingText({
                       <RecitedArabic arabic={a.arabic} words={reciting.words} />
                     ) : (
                       a.arabic
-                    )}{" "}
+                    )}
+                    {/* A no-break space keeps the number with its verse. */}
+                    {"\u00A0"}
                     <span className="ayah-end">{toArabicDigits(a.ayah)}</span>
                   </span>{" "}
                 </Fragment>

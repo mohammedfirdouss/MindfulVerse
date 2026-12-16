@@ -29,6 +29,7 @@
     "./reminderTime": "./reminderTime.ts",
     "./streakLine": "./streakLine.ts",
     "./tafsirCredit": "./tafsirCredit.ts",
+    "./tafsirGroup": "./tafsirGroup.ts",
     "./sessionStatus": "./sessionStatus.ts",
     "./qr": "./qr.ts",
     "./searchAliases": "./searchAliases.ts",

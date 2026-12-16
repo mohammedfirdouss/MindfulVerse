@@ -32,7 +32,7 @@ For EAS cloud builds, set the same four vars as EAS environment variables (`eas 
 
 ## Bundled data (`sync-data`)
 
-The app ships all of `apps/web/public/data` (349 JSON files, about 16MB) inside the APK and reads it lazily per file. It is not duplicated in git:
+The app ships all of `apps/web/public/data` (579 JSON files, about 19MB) inside the APK and reads it lazily per file. It is not duplicated in git:
 
 ```bash
 npm run sync-data -w @mindfulverse/mobile
@@ -99,7 +99,7 @@ For iOS later: APNs credentials via `eas credentials`, then change `fcmConfigure
 
 ## Not in scope yet
 
-- OAuth (Google/GitHub). The SDK's PKCE needs `crypto.subtle`, which Hermes lacks, plus a redirect flow (`expo-web-browser`). Only email/password is wired.
+- Sign in with Apple, which iOS will need. Email with a password and Google both work on Android.
 
 ## Design language
 

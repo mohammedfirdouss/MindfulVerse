@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Copies the web app's static data (apps/web/public/data, ~16MB, 349 JSON files)
+// Copies the web app's static data (apps/web/public/data, ~19MB, 579 JSON files)
 // into apps/mobile/assets/data so it ships inside the APK as files.
 //
 // Why the odd extension: Metro inlines any require()d .json into the JS bundle

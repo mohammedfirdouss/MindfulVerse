@@ -6,6 +6,8 @@ import {
   reflectionBody,
 } from "@mindfulverse/core/reflectionPrompts";
 import type { ReflectionDraft } from "@mindfulverse/core/reflectionPrompts";
+import { tafsirOpenLabel } from "@mindfulverse/core/tafsirGroup";
+import type { Ayah } from "@mindfulverse/core/types";
 
 /** Ibn Kathir comments on passages: a run of ayahs stores its commentary under
  *  the first ayah of the group. Find the entry covering this ayah.
@@ -87,15 +89,9 @@ export function verseCount(count: number): string {
 /** The commentary toggle's label (web's VerseCommentary). */
 export function commentaryToggleLabel(
   open: boolean,
-  ayah: number,
-  covering: number
+  group: readonly Ayah[]
 ): string {
-  if (open) {
-    return "Hide the commentary";
-  }
-  return covering === ayah
-    ? "Read the commentary"
-    : `Read the commentary (with verse ${covering})`;
+  return open ? "Hide the commentary" : tafsirOpenLabel(group);
 }
 
 /** The four questions (web's SurahTadabbur), asked one at a time. Copy and

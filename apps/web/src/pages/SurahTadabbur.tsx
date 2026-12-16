@@ -44,6 +44,11 @@ import {
   saveTadabburDraft,
 } from "@mindfulverse/core/tadabburDrafts";
 import { TAFSIR_CREDIT } from "@mindfulverse/core/tafsirCredit";
+import {
+  tafsirGroup,
+  tafsirHeading,
+  tafsirOpenLabel,
+} from "@mindfulverse/core/tafsirGroup";
 import type {
   Ayah,
   SurahInfo,
@@ -61,7 +66,7 @@ import IntentionField, { keepIntention } from "../components/IntentionField";
 import IntroSections from "../components/IntroSections";
 import SurahInBrief from "../components/SurahInBrief";
 import SurahReflection from "../components/SurahReflection";
-import { coveringAyah } from "../lib/tafsirCovering";
+import TafsirGroup from "../components/TafsirGroup";
 import { usePrefersReducedMotion } from "../lib/usePrefersReducedMotion";
 
 import "./checkin.css";
@@ -111,14 +116,13 @@ function useMounted(resetKey: unknown): boolean {
 // Collapsible commentary for one verse (lazy tafsir fetch, covering-entry).
 
 function VerseCommentary({
-  ayah,
-  covering,
+  group,
   ensureTafsir,
   tafsir,
   indexUnavailable,
 }: {
-  ayah: Ayah;
-  covering: number | null;
+  /** The verses explained together, this one included. */
+  group: Ayah[];
   ensureTafsir: () => void;
   tafsir: SurahTafsir | null;
   indexUnavailable: boolean;
@@ -133,7 +137,7 @@ function VerseCommentary({
     );
   }
 
-  if (covering === null) {
+  if (group.length === 0) {
     return (
       <p className="muted" style={{ fontSize: ".9rem", margin: 0 }}>
         No commentary for this verse.
@@ -141,8 +145,7 @@ function VerseCommentary({
     );
   }
 
-  const direct = covering === ayah.ayah;
-  const text = tafsir ? (tafsir[String(covering)] ?? "") : null;
+  const text = tafsir ? (tafsir[String(group[0].ayah)] ?? "") : null;
   const paragraphs = commentaryParagraphs(text);
 
   function toggle() {
@@ -161,19 +164,14 @@ function VerseCommentary({
         onClick={toggle}
         aria-expanded={open}
       >
-        {open
-          ? "Hide the commentary"
-          : direct
-            ? "Read the commentary"
-            : `Read the commentary (with verse ${covering})`}
+        {open ? "Hide the commentary" : tafsirOpenLabel(group)}
       </button>
       {open && (
         <div className="card tafsir stack">
           <p className="eyebrow" style={{ margin: 0 }}>
-            {direct
-              ? `Ibn Kathir on ${ayah.verseKey}`
-              : `Ibn Kathir on the passage from verse ${covering}`}
+            {tafsirHeading(group)}
           </p>
+          <TafsirGroup group={group} />
           {text === null ? (
             <p className="muted" style={{ margin: 0 }}>
               Opening the commentary…
@@ -969,7 +967,7 @@ function SurahTadabburPage() {
 
   // One verse per step.
   const a = ayahs[phase];
-  const covering = coveringAyah(indexed, a.ayah);
+  const group = tafsirGroup(indexed, ayahs, a.ayah);
 
   return (
     <div className="stack">
@@ -998,8 +996,7 @@ function SurahTadabburPage() {
           </div>
 
           <VerseCommentary
-            ayah={a}
-            covering={covering}
+            group={group}
             ensureTafsir={ensureTafsir}
             tafsir={tafsir}
             indexUnavailable={indexFailed}

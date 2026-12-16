@@ -21,16 +21,15 @@ Quran.com is where you read. **MindfulVerse is where you sit with one surah, wri
 
 | What | Status |
 | --- | --- |
-| Get testers | 31 of 50 |
+| Get testers | 33 of 50 (16 December) |
 | Read the day-7 numbers | From early December |
-| Android on Play | App built (1 December). Next: Data safety form, then a 14-day closed test |
+| Android on Play | The last build is from 1 December. Next: a new build with everything since, the Data safety form, then a 14-day closed test |
 
 ## Next
 
 | # | What | Why | Effort |
 | --- | --- | --- | --- |
-| 1 | Promote the Khatm plan | Ramadan starts around 8 February. Now 30 or 7 days | Not code |
-| 2 | Reflections from others goes live | Deploy the `reflections` function. Deeper look then shows a few QuranReflect reflections on the verse | Low |
+| 1 | Promote the Khatm plan | Ramadan starts around 8 February. 30 or 7 days | Not code |
 
 ## Later
 
@@ -42,14 +41,13 @@ Quran.com is where you read. **MindfulVerse is where you sit with one surah, wri
 | Scholar-checked feelings | A named scholar checks new feelings and verses |
 | Arabic tafsirs | Sa'di and Ibn Uthaymeen. Data in hand |
 | Memorising practice | Similar verses (mutashabihat). Data in hand |
-| Mushaf page view | Data in hand. Heavy work |
 
 ## QUL data
 
 | Data | Used for |
 | --- | --- |
 | Quran text | Reader, search, juz, hizb |
-| Ibn Kathir | Reader and Deeper look |
+| Ibn Kathir | Deeper look, Tadabbur and sessions, with the verses he explains together |
 | Al-Mukhtasar | Short explanations and the surah in brief |
 | Surah info | Surah introductions |
 | Word by word | Deeper look (with Dr Shehnaz's permission) |
@@ -58,7 +56,8 @@ Quran.com is where you read. **MindfulVerse is where you sit with one surah, wri
 | Juz | Reader and the Khatm plan |
 | Manzil | The 7-day Khatm plan |
 | Similar ayahs | Similar wording in Deeper look |
-| Mutashabihat, Arabic tafsirs, mushaf layouts | Not yet. Later |
+| Mutashabihat, Arabic tafsirs | Not yet. Later |
+| Mushaf layouts | Not used. See Dropped |
 | Recitation | Not used. QUL’s timings are for Tarteel’s audio and their licence is unconfirmed, so the reader takes al-Husary, al-Minshawi, as-Sudais and ash-Shuraym from Quran Foundation’s API instead |
 
 ## Shipped
@@ -74,5 +73,10 @@ Quran.com is where you read. **MindfulVerse is where you sit with one surah, wri
 | 29 November to 1 December | Khatm plan, 720 topics, search by Arabic names, Circles fixes, new feedback email |
 | 6 December | Contents on Android |
 | 10 December | 7-day Khatm plan (a manzil a day), similar wording |
-| 11 December | Recitation with four reciters |
+| 8 to 10 December | Accounts, reminders and backups moved to Neon; new look on web and Android |
+| 11 December | Recitation with four reciters, welcome page |
+| 13 December | Reflections from others (QuranReflect) in Deeper look, Google sign-in on Android, listening with the screen locked, Islamic dates in the Khatm plan |
+| 14 December | Faster start on web; Android catches up on check-in, kept reflections and following the recitation |
+| 16 December | Verses Ibn Kathir explains together, tidier Arabic spacing, Light and Night beside sign-in |
 | Dropped | Subscriptions. MindfulVerse stays free |
+| Dropped | Mushaf page view. Built and tried on 16 December, then left out |
