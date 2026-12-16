@@ -27,6 +27,7 @@
     "./khatm": "./khatm.ts",
     "./progress": "./progress.ts",
     "./reminderTime": "./reminderTime.ts",
+    "./sampleVerse": "./sampleVerse.ts",
     "./streakLine": "./streakLine.ts",
     "./tafsirCredit": "./tafsirCredit.ts",
     "./tafsirGroup": "./tafsirGroup.ts",

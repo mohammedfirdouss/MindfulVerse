@@ -2,6 +2,9 @@
 .dev {
   padding-bottom: 32px;
 }
+.dev > section {
+  margin-top: 20px;
+}
 .dev-lede {
   margin: 10px 0 0;
   font-size: 1.05rem;
@@ -83,6 +86,9 @@
   color: var(--ink);
   font-size: 0.88rem;
   line-height: 1.55;
+}
+.dev-code + .dev-code {
+  margin-top: 12px;
 }
 /* Phones: wrap long lines so the URL and headers stay readable. */
 @media (max-width: 719px) {
