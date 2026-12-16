@@ -300,8 +300,9 @@ export default function Developers() {
         </p>
         <p>
           <code>X-Seed</code> is optional. Send a stable, random id for each
-          reader and they each get their own verse for the day. Leave it out and
-          everyone sees the same one. Don’t send a name or an email.
+          reader and their verse will usually differ from other readers’. Leave
+          it out and everyone gets the same verse for that date. Don’t send a
+          name or an email.
         </p>
         <pre
           className="dev-code"
@@ -333,8 +334,9 @@ export default function Developers() {
           Errors come back as JSON like{" "}
           <code>{'{ "error": "...", "message": "..." }'}</code> with one of
           these codes: 400 for bad input, 401 for a missing, unknown or revoked
-          key, 403 for an origin that is not allowed, 429 for a reached limit,
-          and 500 or 502 when the problem is on our side, so retry later.
+          key, 403 for an origin that is not allowed, 405 for anything but GET,
+          429 for a reached limit, and 500 or 502 when the problem is on our
+          side, so retry later.
         </p>
       </section>
 
