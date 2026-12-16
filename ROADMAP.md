@@ -21,7 +21,7 @@ Quran.com is where you read. **MindfulVerse is where you sit with one surah, wri
 
 | What | Status |
 | --- | --- |
-| Get testers | 31 of 50 |
+| Get testers | 33 of 50 (16 December) |
 | Read the day-7 numbers | From early December |
 | Android on Play | The last build is from 1 December. Next: a new build with everything since, the Data safety form, then a 14-day closed test |
 
