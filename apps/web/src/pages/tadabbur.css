@@ -328,16 +328,36 @@
 
 /* A kept reflection, read-only until Edit. */
 .tad-kept {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  align-items: flex-start;
+  padding-top: 6px;
+  padding-bottom: 14px;
 }
-.tad-kept .intention-quote {
-  align-self: stretch;
+.tad-kept .reflection-head {
+  align-items: center;
 }
+.tad-kept .reflection-head p,
 .tad-kept-status {
   margin: 0;
-  font-size: 0.9rem;
-  color: var(--ink-soft);
+}
+.tad-add-words {
+  align-self: flex-start;
+}
+.tad-kept-status {
+  font-size: 0.85rem;
+}
+/* How far through the surah, above the verse. */
+.tad-progress {
+  height: 3px;
+  background: var(--indigo-wash);
+}
+.tad-progress span {
+  display: block;
+  height: 100%;
+  background: var(--indigo);
+  transform-origin: left;
+}
+.verse.tad-verse {
+  padding: 0;
+}
+.verse.tad-verse + .stack {
+  margin-top: 4px;
 }

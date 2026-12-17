@@ -39,19 +39,153 @@
   align-items: center;
   min-height: 44px;
 }
-/* Journal page: entries are separated by a rule, not boxed. */
-.journal-entry {
-  padding: 16px 0 4px;
-  border-top: 1px solid var(--line);
+/* Words someone wrote, in the same reading font as the translation. */
+.reflection-words {
+  font-family: var(--font-text);
+  font-size: 1.06rem;
+  line-height: 1.7;
 }
-header + .journal-entry {
-  border-top: 0;
+.reflection-words .sj-label {
+  font-family: var(--font-read);
 }
-.journal-group-links {
+.feeling-tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 20px;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.feeling-tags li {
+  padding: 2px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  color: var(--indigo);
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+/* One reflection, in the journal and on the Tadabbur page. */
+.reflection-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--cotton-raised);
+}
+.reflection-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 16px;
+  font-size: 0.85rem;
+}
+.reflection-prompt {
+  margin: 0;
   font-size: 0.9rem;
+}
+.reflection-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0 16px;
+  font-size: 0.85rem;
+}
+.reflection-add {
+  margin-inline-end: auto;
+  font-size: 0.95rem;
+}
+.entry-verse {
+  display: block;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  color: var(--ink);
+}
+.entry-verse.is-lead {
+  padding-top: 0;
+  border-top: 0;
+}
+.entry-verse .arabic,
+.entry-verse .translation {
+  display: block;
+}
+.entry-verse .arabic {
+  font-size: 1.25rem;
+  line-height: 2.1;
+}
+.entry-verse .translation {
+  margin-top: 4px;
+  font-size: 0.95rem;
+}
+.entry-verse.is-lead .arabic {
+  font-size: 1.5rem;
+}
+.journal-head,
+.journal-group-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+.journal-head h1 {
+  margin: 0;
+}
+.journal-group {
+  margin-top: 28px;
+}
+.journal-group-head h2 {
+  font-size: 1.25rem;
+}
+.journal-group-head h2 a {
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 4px;
+}
+.journal-group-head p {
+  margin: 2px 0 0;
+  font-size: 0.85rem;
+}
+.journal-note {
+  font-size: 0.92rem;
+}
+.download-menu {
+  position: relative;
+  flex: none;
+}
+.download-menu [aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: default;
+}
+.download-options {
+  position: absolute;
+  z-index: 5;
+  top: 100%;
+  right: 0;
+  min-width: 140px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--cotton-raised);
+}
+.download-options button {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.download-options button + button {
+  border-top: 1px solid var(--line);
+}
+.download-options button:hover {
+  background: var(--shea);
 }
 /* "To look into": each note under the verse it came from. */
 .sj-research {

@@ -10,7 +10,7 @@ import { Link, useParams } from "react-router-dom";
 
 import { TadabburIcon } from "../components/Adire";
 import BackLink from "../components/BackLink";
-import EntryBody, { PartList } from "../components/EntryBody";
+import EntryBody from "../components/EntryBody";
 import { SettingRow } from "../components/SettingRow";
 import SurahReflection from "../components/SurahReflection";
 import { buildJournalText, formatDate, saveFile } from "../lib/journalExport";
@@ -33,11 +33,7 @@ function Item({ item }: { item: SurahJournalItem }) {
   return (
     <div className="sj-item">
       <p className="soft sj-date">{formatDate(item.entry.createdAt)}</p>
-      {item.parts ? (
-        <PartList parts={item.parts} />
-      ) : (
-        <p className="sj-part">{item.entry.body}</p>
-      )}
+      <EntryBody body={item.entry.body} />
       {item.followUps.map((f) => {
         const { answer, note } = parseFollowUpBody(f.body);
         const text = answer ? `${answer}${note ? `. ${note}` : ""}` : f.body;

@@ -49,6 +49,8 @@ export interface ReflectionDraft {
   takeaway: string;
   action: string;
   research: string;
+  /** The kept entry this draft edits, so keeping it replaces that one. */
+  replaces?: string;
 }
 
 export const EMPTY_REFLECTION: ReflectionDraft = {
@@ -181,6 +183,7 @@ export function migrateDraft(old: unknown): ReflectionDraft {
     reminder: str(o.reminder) || str(o.stirs),
     research: str(o.research),
     takeaway: str(o.takeaway) || str(o.lessons),
+    ...(typeof o.replaces === "string" ? { replaces: o.replaces } : null),
   };
 }
 

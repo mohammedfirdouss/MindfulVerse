@@ -191,3 +191,37 @@ test("Skip to main content doesn't go to an old place", async ({ page }) => {
   await expect(page).toHaveURL(/#main-content$/u);
   expect(await settledScroll(page)).toBeLessThan(200);
 });
+
+test("words can be added to a reflection that was only a feeling", async ({
+  page,
+}) => {
+  await page.goto("/tadabbur/18?v=104");
+  await page.getByRole("button", { exact: true, name: "Hopeful" }).click();
+  await page.getByRole("button", { name: "Keep in journal" }).click();
+  const kept = page.getByRole("region", { name: "Your reflection" });
+  await expect(kept.getByRole("listitem")).toHaveText(["Hopeful"]);
+  await expect(page.getByText("There are no right answers")).toHaveCount(0);
+
+  await page.goto("/journal");
+  const cards = page.getByRole("article");
+  await expect(cards).toHaveCount(1);
+  await cards.getByRole("link", { name: "Add a few words" }).click();
+  await expect(
+    page.getByRole("button", { exact: true, name: "Hopeful" })
+  ).toHaveAttribute("aria-pressed", "true");
+  await page
+    .getByLabel("Say more about how it made you feel")
+    .fill("Effort can feel right and still be lost.");
+  // A reload keeps the draft, and what it replaces.
+  await page.reload();
+  await page.getByRole("button", { name: "Keep in journal" }).click();
+  await expect(kept).toContainText("Effort can feel right");
+
+  await page.goto("/journal");
+  await expect(cards).toHaveCount(1);
+  await expect(cards).toContainText("Effort can feel right");
+  await expect(cards.getByRole("listitem")).toHaveText(["Hopeful"]);
+  await expect(
+    cards.getByRole("link", { name: "Add a few words" })
+  ).toHaveCount(0);
+});

@@ -8,8 +8,13 @@ import { getEntries, deleteEntry } from "@mindfulverse/core/journal";
 import { groupEntries } from "@mindfulverse/core/journalGroups";
 import type { JournalGroup } from "@mindfulverse/core/journalGroups";
 import { latestSurahTadabbur } from "@mindfulverse/core/progress";
+import {
+  feelingOnlyDraft,
+  shownPrompt,
+} from "@mindfulverse/core/reflectionView";
 import { useAccount } from "@mindfulverse/core/sync/auth";
 import {
+  backupNeedsAttention,
   getSyncStatus,
   onSyncStatus,
   statusLabel,
@@ -20,6 +25,8 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { HeartIcon, TadabburIcon } from "../components/Adire";
+import DownloadMenu from "../components/DownloadMenu";
+import type { DownloadKind } from "../components/DownloadMenu";
 import EntryBody from "../components/EntryBody";
 import { SettingRow } from "../components/SettingRow";
 import {
@@ -66,8 +73,8 @@ function EmptyJournal() {
   );
 }
 
-/** The verse a check-in reflection was written about, shown with the entry. */
-function EntryVerse({ verseKey }: { verseKey: string }) {
+/** The verse a reflection was written about; tapping it opens the reader. */
+function EntryVerse({ verseKey, lead }: { verseKey: string; lead: boolean }) {
   const [ayah, setAyah] = useState<Ayah | null>(null);
 
   useEffect(() => {
@@ -87,30 +94,12 @@ function EntryVerse({ verseKey }: { verseKey: string }) {
   return (
     <Link
       to={`/read/${surah}?v=${n}`}
-      style={{
-        borderInlineStart: "3px solid var(--indigo-wash)",
-        color: "var(--ink)",
-        display: "block",
-        paddingInlineStart: 14,
-      }}
+      className={`entry-verse${lead ? " is-lead" : ""}`}
     >
-      <span
-        className="arabic"
-        lang="ar"
-        dir="rtl"
-        style={{ display: "block", fontSize: "1.35rem", lineHeight: 1.9 }}
-      >
+      <span className="arabic" lang="ar" dir="rtl">
         {ayah.arabic}
       </span>
-      <span
-        className="translation"
-        style={{ display: "block", fontSize: ".95rem", marginTop: 4 }}
-      >
-        {ayah.translation}
-      </span>
-      <span className="eyebrow" style={{ display: "block", marginTop: 4 }}>
-        {verseKey}
-      </span>
+      <span className="translation">{ayah.translation}</span>
     </Link>
   );
 }
@@ -135,34 +124,39 @@ function EntryCard({
     entry.context?.kind === "session" && entry.context.ref
       ? entry.context.ref
       : null;
+  const prompt = shownPrompt(entry);
+  // Only feelings so far: the verse leads, with a way to say more.
+  const addWordsTo =
+    verseRef && feelingOnlyDraft(entry) ? parseVerseKey(verseRef) : null;
   return (
-    <div className="journal-entry stack">
-      <div className="muted" style={{ fontSize: ".8rem" }}>
-        {formatDate(entry.createdAt)}
+    <article className="reflection-card">
+      <div className="reflection-head">
+        <span className="muted">{formatDate(entry.createdAt)}</span>
+        {verseRef && <span className="eyebrow">{verseRef}</span>}
       </div>
-      {verseRef && <EntryVerse verseKey={verseRef} />}
       {sessionRef && (
         <Link to={`/sessions/${sessionRef}`} className="eyebrow">
           From the session “{sessionTitles.get(sessionRef) ?? sessionRef}”
         </Link>
       )}
-      <div style={{ color: "var(--ink-soft)", fontStyle: "italic" }}>
-        {entry.prompt}
-      </div>
+      {prompt && <p className="muted reflection-prompt">{prompt}</p>}
+      {verseRef && addWordsTo && <EntryVerse verseKey={verseRef} lead />}
       <EntryBody body={entry.body} />
-      <div
-        style={{
-          alignItems: "baseline",
-          display: "flex",
-          gap: 14,
-          justifyContent: "flex-end",
-        }}
-      >
+      {verseRef && !addWordsTo && (
+        <EntryVerse verseKey={verseRef} lead={false} />
+      )}
+      <div className="reflection-actions">
+        {addWordsTo && !confirming && (
+          <Link
+            to={`/tadabbur/${addWordsTo.surah}?v=${addWordsTo.ayah}&edit=${encodeURIComponent(entry.id)}`}
+            className="sj-link reflection-add"
+          >
+            Add a few words
+          </Link>
+        )}
         {confirming ? (
           <>
-            <span className="soft" style={{ fontSize: ".85rem" }}>
-              Delete this reflection?
-            </span>
+            <span className="soft">Delete this reflection?</span>
             <button
               type="button"
               className="delete-quiet"
@@ -173,7 +167,6 @@ function EntryCard({
             <button
               type="button"
               className="link-btn"
-              style={{ fontSize: ".85rem" }}
               onClick={() => setConfirming(false)}
             >
               Keep
@@ -189,7 +182,7 @@ function EntryCard({
           </button>
         )}
       </div>
-    </div>
+    </article>
   );
 }
 
@@ -247,7 +240,7 @@ export default function Journal() {
     []
   );
 
-  const [exporting, setExporting] = useState<"pdf" | "txt" | null>(null);
+  const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
 
   const groups = groupEntries(entries);
@@ -279,11 +272,11 @@ export default function Journal() {
     };
   }
 
-  async function download(kind: "pdf" | "txt") {
+  async function download(kind: DownloadKind) {
     if (exporting) {
       return;
     }
-    setExporting(kind);
+    setExporting(true);
     setExportError(null);
     try {
       const input = await exportInput();
@@ -309,99 +302,97 @@ export default function Journal() {
           : "Couldn’t save the file. Try again."
       );
     } finally {
-      setExporting(null);
+      setExporting(false);
     }
   }
 
+  const syncLine =
+    user && syncLabel !== "" && entries.length > 0 ? syncLabel : null;
+  const syncProblem = backupNeedsAttention(status);
+
   return (
     <div className="stack">
-      <header>
+      <header className="journal-head">
         <h1>Your reflections</h1>
-        {/* "Backed up" over an empty journal says nothing yet. */}
-        {user && syncLabel !== "" && entries.length > 0 && (
-          <p className="muted" style={{ marginTop: 0 }}>
-            {syncLabel}
-          </p>
+        {entries.length > 0 && (
+          <DownloadMenu
+            busy={exporting}
+            onPick={(kind) => void download(kind)}
+          />
         )}
       </header>
-
-      {entries.length > 0 && (
-        <div className="stack" style={{ marginTop: 4 }}>
-          {/* Signed in, the sync status sits under the heading instead. */}
-          {!loading && !user && entries.length >= 3 && (
-            <p className="soft" style={{ fontSize: ".92rem", margin: 0 }}>
-              Entries live only on this device.{" "}
-              <Link to="/account">Sign in</Link> to back them up.
-            </p>
-          )}
-          <div className="journal-export">
-            <button
-              type="button"
-              className="btn secondary"
-              onClick={() => void download("pdf")}
-              disabled={exporting !== null}
-            >
-              {exporting === "pdf" ? "Preparing your PDF…" : "Download as PDF"}
-            </button>
-            <button
-              type="button"
-              className="link-btn"
-              onClick={() => void download("txt")}
-              disabled={exporting !== null}
-            >
-              or plain text
-            </button>
-          </div>
-          {exportError && <p className="form-error">{exportError}</p>}
-        </div>
+      {exportError && (
+        <p className="form-error" role="alert">
+          {exportError}
+        </p>
+      )}
+      {syncLine && syncProblem && (
+        <p className="soft journal-note" role="status">
+          {syncLine}
+        </p>
+      )}
+      {!loading && !user && entries.length >= 3 && (
+        <p className="soft journal-note">
+          Entries live only on this device. <Link to="/account">Sign in</Link>{" "}
+          to back them up.
+        </p>
       )}
 
       {entries.length === 0 && <EmptyJournal />}
 
-      {groups.map((g) => (
-        <section
-          key={g.key}
-          className="stack"
-          aria-label={groupTitle(g, surahNames, sessionTitles)}
-        >
-          <header
-            style={{
-              borderBottom: "2px solid var(--indigo-wash)",
-              paddingBottom: 8,
-            }}
+      {groups.map((g) => {
+        const title = groupTitle(g, surahNames, sessionTitles);
+        return (
+          <section
+            key={g.key}
+            className="stack journal-group"
+            aria-label={title}
           >
-            <h2 style={{ fontSize: "1.15rem" }}>
-              {groupTitle(g, surahNames, sessionTitles)}
-            </h2>
-            <p
-              className="muted"
-              style={{ fontSize: ".85rem", margin: "2px 0 0" }}
-            >
-              {g.entries.length === 1
-                ? "1 reflection"
-                : `${g.entries.length} reflections`}
-            </p>
-            {g.surah && (
-              <div className="journal-group-links">
-                <Link to={`/tadabbur/${g.surah}`} className="sj-link">
-                  Continue this surah
-                </Link>
-                <Link to={`/tadabbur/${g.surah}/journal`} className="sj-link">
-                  Your page on this surah
-                </Link>
+            <header className="journal-group-head">
+              <div>
+                <h2>
+                  {g.surah ? (
+                    <Link
+                      to={`/tadabbur/${g.surah}/journal`}
+                      aria-label={`Your page on ${title}`}
+                    >
+                      {title}
+                    </Link>
+                  ) : (
+                    title
+                  )}
+                </h2>
+                <p className="muted">
+                  {g.entries.length === 1
+                    ? "1 reflection"
+                    : `${g.entries.length} reflections`}
+                </p>
               </div>
-            )}
-          </header>
-          {g.entries.map((e) => (
-            <EntryCard
-              key={e.id}
-              entry={e}
-              sessionTitles={sessionTitles}
-              onDelete={remove}
-            />
-          ))}
-        </section>
-      ))}
+              {g.surah && (
+                <Link
+                  to={`/tadabbur/${g.surah}`}
+                  className="sj-link"
+                  aria-label={`Continue ${title}`}
+                >
+                  Continue
+                </Link>
+              )}
+            </header>
+            {g.entries.map((e) => (
+              <EntryCard
+                key={e.id}
+                entry={e}
+                sessionTitles={sessionTitles}
+                onDelete={remove}
+              />
+            ))}
+          </section>
+        );
+      })}
+
+      {syncLine && !syncProblem && (
+        <p className="muted journal-note">{syncLine}</p>
+      )}
     </div>
   );
 }
