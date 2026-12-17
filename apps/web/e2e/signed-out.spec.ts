@@ -272,17 +272,27 @@ test("the share kit's images save and its messages copy", async ({
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/share");
   const saves = page.getByRole("link", { name: /^Save /u });
-  await expect(saves).toHaveCount(7);
+  await expect(saves).toHaveCount(22);
   for (const link of await saves.all()) {
     const href = await link.getAttribute("href");
     const file = await page.request.get(href ?? "");
-    expect(file.headers()["content-type"]).toBe("image/png");
+    expect(file.headers()["content-type"]).toMatch(
+      /^(?:image\/png|video\/mp4|application\/pdf)$/u
+    );
   }
   await page.getByRole("button", { name: "Copy message: For a group" }).click();
   await expect(page.getByText("Copied", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
     "https://mindfulverse.app/circles"
   );
+  const messages = await page.locator(".share-message").allTextContents();
+  expect(messages).toHaveLength(5);
+  for (const text of messages) {
+    const link = new URL(/https:\S+$/u.exec(text)?.[0] ?? "");
+    await page.goto(link.pathname);
+    await expect(page.locator("main h1").first()).toBeVisible();
+    await expect(page).not.toHaveTitle(/Not found/u);
+  }
 });
 
 test("Your surah on Home follows real pondering, and Not now puts it aside", async ({
