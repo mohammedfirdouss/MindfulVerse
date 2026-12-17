@@ -4,6 +4,7 @@ import {
   loadSurahs,
 } from "@mindfulverse/core/data";
 import { deleteEntry, getEntries } from "@mindfulverse/core/journal";
+import { buildJournalText, toSections } from "@mindfulverse/core/journalExport";
 import { groupEntries } from "@mindfulverse/core/journalGroups";
 import type { JournalGroup } from "@mindfulverse/core/journalGroups";
 import { latestSurahTadabbur } from "@mindfulverse/core/progress";
@@ -25,10 +26,8 @@ import { SectionList, Share, View } from "react-native";
 
 import { EntryCard } from "../../src/components/Journal/EntryCard";
 import {
-  buildJournalText,
   exportVerseKeys,
   groupTitle,
-  toSections,
 } from "../../src/components/Journal/journalText";
 import { space, useTheme } from "../../src/theme";
 import {
@@ -251,7 +250,6 @@ export default function Journal() {
         () => [] as Ayah[]
       );
       const text = buildJournalText({
-        exportedAt: new Date(),
         sections: toSections(
           groups,
           titleFor,

@@ -14,7 +14,7 @@ export function verseUrl(a: Pick<Ayah, "surah" | "ayah">): string {
 /** Speech can run over several verses, so one verse alone may open a quotation
  *  it doesn't close, or close one it didn't open. Adds only the missing mark;
  *  the licence doesn't allow changing the words. */
-function withWholeQuotes(translation: string): string {
+export function withWholeQuotes(translation: string): string {
   const marks: string[] = translation.match(/[“”]/gu) ?? [];
   // A few verses end with “ where ” was meant.
   if (translation.endsWith("“")) {

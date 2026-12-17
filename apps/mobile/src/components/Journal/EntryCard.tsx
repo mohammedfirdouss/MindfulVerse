@@ -1,4 +1,5 @@
 import { parseVerseKey } from "@mindfulverse/core/data";
+import { formatDate } from "@mindfulverse/core/journalExport";
 import {
   feelingOnlyDraft,
   shownPrompt,
@@ -12,7 +13,7 @@ import { Alert, Pressable, View } from "react-native";
 
 import { space, useTheme } from "../../theme";
 import { ArabicText, LinkPressable, Text } from "../../ui";
-import { entryVerseKey, formatDate } from "./journalText";
+import { entryVerseKey } from "./journalText";
 import { ReflectionCard, ReflectionText } from "./ReflectionText";
 
 // Web's 1.25rem, or 1.5rem when the verse leads, against .arabic's 1.9rem.

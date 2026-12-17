@@ -1,20 +1,19 @@
 import { MARK_RECTS, markBounds } from "@mindfulverse/core/brand";
+import {
+  exportHeading,
+  exportView,
+  formatDay,
+  hasTranslations,
+} from "@mindfulverse/core/journalExport";
+import type { ExportInput, ExportItem } from "@mindfulverse/core/journalExport";
+import { TRANSLATION_CREDIT } from "@mindfulverse/core/translation";
 import fontkit from "@pdf-lib/fontkit";
-// The designed journal PDF: the app's indigo-on-cotton identity, its mark and
+// The designed journal PDF: the app's indigo identity on white paper, its mark and
 // its Outfit and Literata type. Imported lazily by the Journal page, so pdf-lib never
 // weighs on app start.
 import { PDFDocument, rgb } from "pdf-lib";
 import type { PDFFont, PDFPage } from "pdf-lib";
 
-import {
-  exportedLabel,
-  spanLabel,
-  hasTranslations,
-  TRANSLATION_CREDIT,
-} from "./journalExport";
-import type { ExportInput } from "./journalExport";
-
-// The light palette from index.css — print is always on cotton.
 const hex = (h: string) =>
   rgb(
     Number.parseInt(h.slice(1, 3), 16) / 255,
@@ -36,7 +35,8 @@ const C = {
 const PAGE_W = 595.28; // A4
 const PAGE_H = 841.89;
 const MARGIN_X = 56;
-const TOP = PAGE_H - 78; // below the adire band
+const BAND_H = 36; // the adire band, on the first page only
+const TOP = PAGE_H - 60;
 const BOTTOM = 64; // above the footer
 const TEXT_W = PAGE_W - MARGIN_X * 2;
 
@@ -83,21 +83,24 @@ function wrap(
   return lines;
 }
 
-/** The adire band: indigo strip with resist-dyed diamonds and dots. */
+/** The adire band: indigo cloth with resist-dyed diamonds and dots. */
 function drawBand(page: PDFPage) {
-  const h = 14;
-  const y = PAGE_H - h;
-  page.drawRectangle({ color: C.indigo, height: h, width: PAGE_W, x: 0, y });
-  const cy = y + h / 2;
-  for (let x = 10; x < PAGE_W; x += 24) {
-    page.drawSvgPath(
-      `M ${x} ${-cy + 4} L ${x + 4} ${-cy} L ${x} ${-cy - 4} L ${x - 4} ${-cy} Z`,
-      {
-        borderColor: C.cotton,
-        borderWidth: 1,
-      }
-    );
-    page.drawCircle({ color: C.cotton, size: 1.4, x: x + 12, y: cy });
+  const bottom = PAGE_H - BAND_H;
+  page.drawRectangle({
+    color: C.indigo,
+    height: BAND_H,
+    width: PAGE_W,
+    x: 0,
+    y: bottom,
+  });
+  for (const [row, cy] of [bottom + 10, bottom + 26].entries()) {
+    for (let x = row === 0 ? 10 : 22; x < PAGE_W + 12; x += 24) {
+      page.drawSvgPath(
+        `M ${x} ${-cy + 5} L ${x + 5} ${-cy} L ${x} ${-cy - 5} L ${x - 5} ${-cy} Z`,
+        { borderColor: C.cotton, borderWidth: 1 }
+      );
+      page.drawCircle({ color: C.cotton, size: 1.4, x: x - 12, y: cy });
+    }
   }
 }
 
@@ -212,9 +215,9 @@ async function rasterLines(
       throw new Error("2D canvas is not available");
     }
     ctx.scale(RASTER, RASTER);
-    // An opaque cotton ground: glyphs on a transparent canvas get stem-darkened
+    // An opaque ground: glyphs on a transparent canvas get stem-darkened
     // and print noticeably heavier than the vector text around them.
-    ctx.fillStyle = "#f4f5f8";
+    ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, w, opts.leading);
     ctx.font = fontSpec;
     ctx.fillStyle = opts.color;
@@ -236,21 +239,13 @@ async function rasterLines(
 // The rest of the PDF is in English, and its font has no Arabic or Cyrillic.
 const PDF_LOCALE = "en-GB";
 
-function dayLabel(ms: number): string {
-  return new Date(ms).toLocaleDateString(PDF_LOCALE, {
-    day: "numeric",
-    month: "long",
-    weekday: "long",
-    year: "numeric",
-  });
+/** One line of the page: its height, and how to draw it from its baseline. */
+interface Line {
+  height: number;
+  draw: (page: PDFPage, y: number) => void;
 }
 
-function timeLabel(ms: number): string {
-  return new Date(ms).toLocaleTimeString(PDF_LOCALE, {
-    hour: "numeric",
-    minute: "2-digit",
-  });
-}
+const gap = (height: number): Line => ({ draw: () => {}, height });
 
 export async function buildJournalPdf(input: ExportInput): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
@@ -290,40 +285,8 @@ export async function buildJournalPdf(input: ExportInput): Promise<Uint8Array> {
     );
   };
 
-  let page!: PDFPage;
-  let y = 0;
-
-  function newPage() {
-    page = doc.addPage([PAGE_W, PAGE_H]);
-    page.drawRectangle({
-      color: C.cotton,
-      height: PAGE_H,
-      width: PAGE_W,
-      x: 0,
-      y: 0,
-    });
-    drawBand(page);
-    y = TOP;
-  }
-
-  /** Ensure `h` points of room, starting a new page if needed. */
-  function room(h: number) {
-    if (y - h < BOTTOM) {
-      newPage();
-    }
-  }
-
   const INSET = 16;
-  /** The app's verse quote: a pale indigo rule at the inline start. */
-  function rule(leading: number) {
-    page.drawRectangle({
-      color: C.indigoWash,
-      height: leading,
-      width: 2.5,
-      x: MARGIN_X,
-      y: y - 3,
-    });
-  }
+  const ARABIC_LEADING = 34;
 
   type Color = ReturnType<typeof rgb>;
   interface TextOpts {
@@ -331,37 +294,77 @@ export async function buildJournalPdf(input: ExportInput): Promise<Uint8Array> {
     color: Color;
     leading: number;
     face?: PDFFont;
-    quoted?: boolean; // indented, with the quote rule
+    quoted?: boolean; // indented, with the verse's pale rule
   }
 
-  async function text(str: string, opts: TextOpts) {
+  function ruled(line: Line, quoted?: boolean): Line {
+    if (!quoted) {
+      return line;
+    }
+    return {
+      draw: (page, y) => {
+        page.drawRectangle({
+          color: C.indigoWash,
+          height: line.height,
+          width: 2.5,
+          x: MARGIN_X,
+          y: y - 3,
+        });
+        line.draw(page, y);
+      },
+      height: line.height,
+    };
+  }
+
+  async function imageLine(
+    raster: RasterLine,
+    leading: number,
+    x: number
+  ): Promise<Line> {
+    const img = await doc.embedPng(raster.png);
+    return {
+      // Canvas lines are centred on their leading; nudge to sit like text does.
+      draw: (page, y) =>
+        page.drawImage(img, {
+          height: leading,
+          width: raster.width,
+          x,
+          y: y - leading * 0.28,
+        }),
+      height: leading,
+    };
+  }
+
+  async function textLines(str: string, opts: TextOpts): Promise<Line[]> {
     const x = opts.quoted ? MARGIN_X + INSET : MARGIN_X;
     const width = opts.quoted ? TEXT_W - INSET : TEXT_W;
     const face = opts.face ?? font;
 
     if (settable(str, face)) {
-      for (const line of wrap(str, face, opts.size, width)) {
-        room(opts.leading);
-        y -= opts.leading;
-        if (opts.quoted) {
-          rule(opts.leading);
-        }
-        if (line) {
-          page.drawText(line, {
-            color: opts.color,
-            font: face,
-            size: opts.size,
-            x,
-            y,
-          });
-        }
-      }
-      return;
+      return wrap(str, face, opts.size, width).map((line) =>
+        ruled(
+          {
+            draw: (page, y) => {
+              if (line) {
+                page.drawText(line, {
+                  color: opts.color,
+                  font: face,
+                  size: opts.size,
+                  x,
+                  y,
+                });
+              }
+            },
+            height: opts.leading,
+          },
+          opts.quoted
+        )
+      );
     }
     // Mixed script (Arabic, emoji…): let the browser set it.
     const c = opts.color;
     const css = `rgb(${Math.round(c.red * 255)}, ${Math.round(c.green * 255)}, ${Math.round(c.blue * 255)})`;
-    const lines = await rasterLines(str, {
+    const rasters = await rasterLines(str, {
       color: css,
       family: MIXED_STACK,
       leading: opts.leading,
@@ -369,186 +372,268 @@ export async function buildJournalPdf(input: ExportInput): Promise<Uint8Array> {
       size: opts.size,
       width,
     });
-    for (const l of lines) {
-      await image(l, opts.leading, x, false, opts.quoted);
+    const lines = await Promise.all(
+      rasters.map((r) => imageLine(r, opts.leading, x))
+    );
+    return lines.map((line) => ruled(line, opts.quoted));
+  }
+
+  /** Feelings as small tags, wrapping like words. */
+  function tagLines(feelings: string[]): Line[] {
+    const size = 9.5;
+    const height = 18;
+    const rows: { label: string; x: number; width: number }[][] = [];
+    let x = Infinity;
+    for (const label of feelings) {
+      const width = font.widthOfTextAtSize(label, size) + 16;
+      if (x + width > PAGE_W - MARGIN_X) {
+        rows.push([]);
+        x = MARGIN_X;
+      }
+      rows.at(-1)?.push({ label, width, x });
+      x += width + 6;
     }
-  }
-
-  async function image(
-    l: RasterLine,
-    leading: number,
-    x: number,
-    alignRight: boolean,
-    quoted?: boolean
-  ) {
-    room(leading);
-    y -= leading;
-    if (quoted) {
-      rule(leading);
-    }
-    const img = await doc.embedPng(l.png);
-    const left = alignRight ? PAGE_W - MARGIN_X - l.width : x;
-    // Canvas lines are centred on their leading; nudge to sit like text does.
-    page.drawImage(img, {
-      height: leading,
-      width: l.width,
-      x: left,
-      y: y - leading * 0.28,
-    });
-  }
-
-  newPage();
-  drawMark(page, MARGIN_X, y - 34, 34);
-  page.drawText("MindfulVerse", {
-    color: C.indigo,
-    font: bold,
-    size: 15,
-    x: MARGIN_X + 46,
-    y: y - 23,
-  });
-  y -= 84;
-  await text(input.title ?? "Your reflections", {
-    color: C.indigoDeep,
-    face: bold,
-    leading: 36,
-    size: 32,
-  });
-  y -= 8;
-  await text(spanLabel(input), { color: C.inkSoft, leading: 16, size: 11.5 });
-  const exported = exportedLabel(input);
-  if (exported) {
-    await text(exported, { color: C.inkFaint, leading: 14, size: 9.5 });
-  }
-  y -= 30;
-
-  for (const section of input.sections) {
-    room(96); // never strand a heading at the foot of a page
-    y -= 6;
-    await text(section.title, {
-      color: C.indigo,
-      face: bold,
-      leading: 24,
-      size: 19,
-    });
-    y -= 9;
-    page.drawLine({
-      color: C.line,
-      end: { x: PAGE_W - MARGIN_X, y },
-      start: { x: MARGIN_X, y },
-      thickness: 0.75,
-    });
-    y -= 12;
-
-    for (const { entry, verseLabel, translation, arabic } of section.items) {
-      room(90);
-      y -= 10;
-      // Date as a journal page heading; the time stays quiet beside it.
-      const day = dayLabel(entry.createdAt);
-      y -= 14;
-      page.drawText(day, {
-        color: C.indigo,
-        font: bold,
-        size: 10,
-        x: MARGIN_X,
-        y,
-      });
-      page.drawText(`, ${timeLabel(entry.createdAt)}`, {
-        color: C.inkFaint,
-        font,
-        size: 10,
-        x: MARGIN_X + bold.widthOfTextAtSize(day, 10),
-        y,
-      });
-      y -= 8;
-
-      if (verseLabel) {
-        if (arabic) {
-          const lines = await rasterLines(arabic, {
-            color: "#1b2559", // --indigo-deep, as .arabic is in the app
-            family: ARABIC_STACK,
-            leading: 34,
-            rtl: true,
-            size: 19,
-            width: TEXT_W - INSET,
-          });
-          for (const l of lines) {
-            await image(l, 34, 0, true, true);
-          }
-        }
-        if (translation) {
-          await text(`“${translation}”`, {
-            color: C.inkSoft,
-            face: reading,
-            leading: 16.5,
-            quoted: true,
-            size: 11,
+    return rows.map((row) => ({
+      draw: (page, y) => {
+        for (const tag of row) {
+          const w = tag.width;
+          page.drawSvgPath(
+            `M 4 0 H ${w - 4} Q ${w} 0 ${w} 4 V ${height - 4} Q ${w} ${height} ${w - 4} ${height} H 4 Q 0 ${height} 0 ${height - 4} V 4 Q 0 0 4 0 Z`,
+            { color: C.indigoWash, x: tag.x, y: y + height }
+          );
+          page.drawText(tag.label, {
+            color: C.indigo,
+            font,
+            size,
+            x: tag.x + 8,
+            y: y + 5.5,
           });
         }
-        await text(verseLabel, {
+      },
+      height: height + 6,
+    }));
+  }
+
+  /** The reflection and its verse, in the order they are shown. */
+  async function itemParts(
+    item: ExportItem,
+    dated: boolean
+  ): Promise<[Line[], Line[]]> {
+    const { feelings, prompt, verse, verseFirst, words } = exportView(item);
+
+    const own: Line[] = [];
+    if (prompt) {
+      own.push(
+        ...(await textLines(prompt, {
+          color: C.inkFaint,
+          leading: 14,
+          size: 9.5,
+        })),
+        gap(2)
+      );
+    }
+    for (const [i, { label, text }] of words.entries()) {
+      if (i > 0) {
+        own.push(gap(8));
+      }
+      if (label) {
+        own.push(
+          ...(await textLines(label, {
+            color: C.indigo,
+            face: bold,
+            leading: 14,
+            size: 9.5,
+          }))
+        );
+      }
+      // The reflection is the point of the page, so it gets the largest type.
+      own.push(
+        ...(await textLines(text, {
+          color: C.ink,
+          face: reading,
+          leading: 20,
+          size: 13,
+        }))
+      );
+    }
+    if (feelings.length > 0) {
+      own.push(gap(words.length > 0 ? 8 : 2), ...tagLines(feelings));
+    }
+
+    const quoted: Line[] = [];
+    if (verse?.arabic) {
+      const rasters = await rasterLines(verse.arabic, {
+        color: "#1b2559", // --indigo-deep, as .arabic is in the app
+        family: ARABIC_STACK,
+        leading: ARABIC_LEADING,
+        rtl: true,
+        size: 19,
+        width: TEXT_W - INSET,
+      });
+      for (const r of rasters) {
+        const left = PAGE_W - MARGIN_X - r.width;
+        quoted.push(ruled(await imageLine(r, ARABIC_LEADING, left), true));
+      }
+    }
+    if (verse?.translation) {
+      quoted.push(
+        ...(await textLines(verse.translation, {
+          color: C.inkSoft,
+          face: reading,
+          leading: 16.5,
+          quoted: true,
+          size: 11,
+        }))
+      );
+    }
+    if (verse) {
+      quoted.push(
+        ...(await textLines(verse.label, {
           color: C.inkFaint,
           leading: 15,
           quoted: true,
           size: 9,
-        });
-        y -= 8;
-      }
-
-      if (entry.prompt) {
-        room(14 + 2 + 20); // keep the prompt with the first line of the reflection
-        await text(entry.prompt, { color: C.inkFaint, leading: 14, size: 9.5 });
-        y -= 2;
-      }
-      // The reflection is the point of the page — it gets the largest type.
-      await text(entry.body, {
-        color: C.ink,
-        face: reading,
-        leading: 20,
-        size: 13,
-      });
-      y -= 18;
+        }))
+      );
     }
-    y -= 10;
+
+    const date = dated
+      ? [
+          ...(await textLines(formatDay(item.entry.createdAt, PDF_LOCALE), {
+            color: C.inkFaint,
+            leading: 14,
+            size: 9.5,
+          })),
+          gap(4),
+        ]
+      : [];
+    const [first, second] = verseFirst ? [quoted, own] : [own, quoted];
+    const between = first.length > 0 && second.length > 0 ? [gap(10)] : [];
+    return [
+      [...date, ...first],
+      [...between, ...second],
+    ];
   }
 
-  // Closing mark, then the credit.
-  room(60);
-  y -= 16;
-  const cx = PAGE_W / 2;
-  page.drawSvgPath(
-    `M ${cx} ${-(y + 6)} L ${cx + 6} ${-y} L ${cx} ${-(y - 6)} L ${cx - 6} ${-y} Z`,
-    {
-      borderColor: C.indigo,
-      borderWidth: 1,
-    }
-  );
-  page.drawCircle({ color: C.indigo, size: 1.6, x: cx, y });
-  y -= 22;
+  let page = doc.addPage([PAGE_W, PAGE_H]);
+  let y = PAGE_H - BAND_H - 28;
+  const heightOf = (lines: Line[]) =>
+    lines.reduce((sum, line) => sum + line.height, 0);
 
-  if (hasTranslations(input)) {
-    const w = font.widthOfTextAtSize(TRANSLATION_CREDIT, 8.5);
-    room(14);
-    y -= 12;
-    page.drawText(TRANSLATION_CREDIT, {
-      color: C.inkFaint,
-      font,
-      size: 8.5,
-      x: (PAGE_W - w) / 2,
-      y,
-    });
+  function newPage() {
+    page = doc.addPage([PAGE_W, PAGE_H]);
+    y = TOP;
+  }
+
+  /** Draws lines from here down, carrying on to new pages as they fill. */
+  function flow(lines: Line[]) {
+    for (const line of lines) {
+      if (y - line.height < BOTTOM) {
+        newPage();
+      }
+      y -= line.height;
+      line.draw(page, y);
+    }
+  }
+
+  /** Draws a block whole, on a new page if it needs one. Only a block longer
+   *  than a page is split. */
+  function place(lines: Line[]) {
+    const height = heightOf(lines);
+    if (y - height < BOTTOM && height <= TOP - BOTTOM) {
+      newPage();
+    }
+    flow(lines);
+  }
+
+  const heading = exportHeading(input, PDF_LOCALE);
+  drawBand(page);
+  drawMark(page, MARGIN_X, y - 24, 24);
+  page.drawText("MindfulVerse", {
+    color: C.indigo,
+    font: bold,
+    size: 12,
+    x: MARGIN_X + 33,
+    y: y - 16,
+  });
+  y -= 60;
+  place([
+    ...(await textLines(heading.title, {
+      color: C.indigoDeep,
+      face: bold,
+      leading: 34,
+      size: 28,
+    })),
+    gap(4),
+    ...(await textLines(heading.subtitle, {
+      color: C.inkSoft,
+      leading: 16,
+      size: 11.5,
+    })),
+    gap(26),
+  ]);
+
+  // The title never takes a page to itself: the first reflection starts under it.
+  let underTitle = true;
+  for (const section of input.sections) {
+    let lead: Line[] = heading.sectionTitles
+      ? [
+          ...(await textLines(section.title, {
+            color: C.indigo,
+            face: bold,
+            leading: 22,
+            size: 17,
+          })),
+          gap(14),
+        ]
+      : [];
+    for (const [i, item] of section.items.entries()) {
+      const [first, second] = await itemParts(item, heading.itemDates);
+      const whole = [...lead, ...first, ...second];
+      const separator = i > 0 ? 36 : 0;
+      if (y - separator - heightOf(whole) >= BOTTOM) {
+        if (separator) {
+          y -= separator / 2;
+          page.drawLine({
+            color: C.line,
+            end: { x: PAGE_W - MARGIN_X, y },
+            start: { x: MARGIN_X, y },
+            thickness: 0.75,
+          });
+          y -= separator / 2;
+        }
+        place(whole);
+      } else {
+        if (!underTitle) {
+          newPage();
+        }
+        if (y - heightOf(whole) >= BOTTOM) {
+          place(whole);
+        } else {
+          // Longer than the room there is: its verse still stays in one piece.
+          flow([...lead, ...first]);
+          place(second);
+        }
+      }
+      underTitle = false;
+      lead = [];
+    }
+    y -= 34;
   }
 
   // Footers last, once the page count is known.
+  const credit = hasTranslations(input) ? TRANSLATION_CREDIT : "";
   const pages = doc.getPages();
   for (const [i, p] of pages.entries()) {
-    const label = `MindfulVerse, page ${i + 1} of ${pages.length}`;
-    const w = font.widthOfTextAtSize(label, 8.5);
-    p.drawText(label, {
-      color: C.inkFaint,
-      font,
-      size: 8.5,
-      x: (PAGE_W - w) / 2,
-      y: 32,
-    });
+    const count = `Page ${i + 1} of ${pages.length}`;
+    const widthOf = (s: string) => font.widthOfTextAtSize(s, 8.5);
+    for (const [label, x] of [
+      ["mindfulverse.app", MARGIN_X],
+      [credit, (PAGE_W - widthOf(credit)) / 2],
+      [count, PAGE_W - MARGIN_X - widthOf(count)],
+    ] as const) {
+      p.drawText(label, { color: C.inkFaint, font, size: 8.5, x, y: 32 });
+    }
   }
 
   return doc.save();

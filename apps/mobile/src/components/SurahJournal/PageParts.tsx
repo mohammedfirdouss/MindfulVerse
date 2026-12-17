@@ -1,4 +1,5 @@
 import { parseFollowUpBody } from "@mindfulverse/core/followUps";
+import { formatDate } from "@mindfulverse/core/journalExport";
 import { viewReflection } from "@mindfulverse/core/reflectionView";
 import type {
   SurahJournalItem,
@@ -10,7 +11,6 @@ import { View } from "react-native";
 
 import { fonts, space, useTheme } from "../../theme";
 import { LinkPressable, Text } from "../../ui";
-import { formatDate } from "../Journal/journalText";
 import { ReflectionText } from "../Journal/ReflectionText";
 import { followUpLine } from "./sections";
 
