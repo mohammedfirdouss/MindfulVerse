@@ -40,6 +40,7 @@ import { findVerseElement, useHoldVerse } from "../lib/useHoldVerse";
 import { useLastReadTracker } from "../lib/useLastReadTracker";
 import { usePrefersReducedMotion } from "../lib/usePrefersReducedMotion";
 import { RECITATION_URL, useRecitation } from "../lib/useRecitation";
+import { isReturning } from "../lib/useScrollPlace";
 import NotFound from "./NotFound";
 
 import "./reader.css";
@@ -200,6 +201,9 @@ function SurahReader() {
       return;
     }
     jumpedTo.current = raw;
+    if (isReturning()) {
+      return;
+    }
     const v = Number(raw);
     if (!Number.isFinite(v) || v < 1) {
       return;

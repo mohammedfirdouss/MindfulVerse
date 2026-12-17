@@ -87,7 +87,8 @@ export default function Sheet({
         onCloseRef.current();
       }
     };
-    window.history.pushState({ mvSheet: true }, "");
+    // The page's own state stays on the entry, so the router still knows it.
+    window.history.pushState({ ...window.history.state, mvSheet: true }, "");
     window.addEventListener("popstate", onPop);
     return () => {
       window.removeEventListener("popstate", onPop);

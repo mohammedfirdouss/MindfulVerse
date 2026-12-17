@@ -37,6 +37,7 @@ import FeedbackLink from "../components/FeedbackLink";
 import SaveFailed from "../components/SaveFailed";
 import TafsirGroup from "../components/TafsirGroup";
 import { usePrefersReducedMotion } from "../lib/usePrefersReducedMotion";
+import { scrollToTop } from "../lib/useScrollPlace";
 
 // Session loading
 
@@ -143,7 +144,7 @@ function SessionFlow({ session }: { session: TadabburSession }) {
 
   // Each step starts at the top — Next sits below the step's content.
   useEffect(() => {
-    window.scrollTo({ top: 0 });
+    scrollToTop();
   }, [phase]);
 
   // Remember the furthest step reached (recordSessionStep never regresses).

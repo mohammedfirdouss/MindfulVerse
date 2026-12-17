@@ -69,6 +69,7 @@ import SurahInBrief from "../components/SurahInBrief";
 import SurahReflection from "../components/SurahReflection";
 import TafsirGroup from "../components/TafsirGroup";
 import { usePrefersReducedMotion } from "../lib/usePrefersReducedMotion";
+import { scrollToTop } from "../lib/useScrollPlace";
 
 import "./checkin.css";
 import "./tadabbur.css";
@@ -712,7 +713,7 @@ function SurahTadabburPage() {
 
   // Each verse starts at the top — Next sits below the reflection area.
   useEffect(() => {
-    window.scrollTo({ top: 0 });
+    scrollToTop();
   }, [phase]);
 
   const mounted = useMounted(phase);

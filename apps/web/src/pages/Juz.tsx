@@ -27,6 +27,7 @@ import VerseBlock from "../components/VerseBlock";
 import VerseSheet from "../components/VerseSheet";
 import { useHoldVerse } from "../lib/useHoldVerse";
 import { useLastReadTracker } from "../lib/useLastReadTracker";
+import { isReturning } from "../lib/useScrollPlace";
 import NotFound from "./NotFound";
 
 import "./reader.css";
@@ -136,6 +137,9 @@ function JuzReader() {
       return;
     }
     jumpedTo.current = key;
+    if (isReturning()) {
+      return;
+    }
     if (!key || !VERSE_KEY_RE.test(key)) {
       return;
     }

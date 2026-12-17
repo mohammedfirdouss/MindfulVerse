@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { ReactNode } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 
+import { useScrollPlace } from "../lib/useScrollPlace";
 import { BrandMark } from "./Adire";
 import InstallPrompt from "./InstallPrompt";
 
@@ -183,12 +184,8 @@ function readCollapsed(): boolean {
 }
 
 export default function AppShell({ children }: { children: ReactNode }) {
-  // A new page starts at the top. Keyed on the path only, so in-page query
-  // changes (?v= deep links, ?set=, ?q=) keep their scroll position.
   const { pathname } = useLocation();
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [pathname]);
+  useScrollPlace();
 
   const [collapsed, setCollapsed] = useState<boolean>(readCollapsed);
 
