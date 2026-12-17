@@ -1,6 +1,11 @@
 import { loadSurahAyahs, loadSurahs } from "@mindfulverse/core/data";
 import { parseFollowUpBody } from "@mindfulverse/core/followUps";
 import { getEntries } from "@mindfulverse/core/journal";
+import {
+  buildJournalText,
+  formatDate,
+  surahJournalSections,
+} from "@mindfulverse/core/journalExport";
 import { surahJournal, toLookInto } from "@mindfulverse/core/surahJournal";
 import type { SurahJournalItem } from "@mindfulverse/core/surahJournal";
 import { onSyncStatus } from "@mindfulverse/core/sync/engine";
@@ -13,8 +18,7 @@ import BackLink from "../components/BackLink";
 import EntryBody from "../components/EntryBody";
 import { SettingRow } from "../components/SettingRow";
 import SurahReflection from "../components/SurahReflection";
-import { buildJournalText, formatDate, saveFile } from "../lib/journalExport";
-import { surahJournalSections } from "../lib/surahJournalExport";
+import { saveFile } from "../lib/saveFile";
 
 import "./surah-journal.css";
 
@@ -144,7 +148,6 @@ function SurahJournalPage() {
     try {
       const sections = surahJournalSections(page, name, byKey);
       const input = {
-        exportedAt: new Date(),
         sections,
         title: `My tadabbur on ${name}`,
       };

@@ -2,18 +2,7 @@ import { groupEntries } from "@mindfulverse/core/journalGroups";
 import type { JournalEntry } from "@mindfulverse/core/types";
 import { describe, expect, it } from "vitest";
 
-// Parity guard: this module is a copy of web's pure formatter.
-import * as web from "../../../../web/src/lib/journalExport";
-import {
-  buildJournalText,
-  entryVerseKey,
-  exportVerseKeys,
-  formatDate,
-  groupTitle,
-  toSections,
-  TRANSLATION_CREDIT,
-} from "./journalText";
-import type { ExportInput } from "./journalText";
+import { entryVerseKey, exportVerseKeys, groupTitle } from "./journalText";
 
 const day = (d: number, h = 9) => new Date(2026, 9, d, h, 30).getTime();
 
@@ -60,36 +49,6 @@ const surahNames = new Map([
   [2, "Al-Baqarah"],
 ]);
 const sessionTitles = new Map([["s1", "On patience"]]);
-const verses = new Map([
-  [
-    "94:5",
-    {
-      arabic: "فَإِنَّ مَعَ ٱلْعُسْرِ يُسْرًا",
-      translation: "So with hardship comes ease.",
-    },
-  ],
-  [
-    "2:255",
-    {
-      arabic: "ٱللَّهُ لَآ إِلَٰهَ إِلَّا هُوَ",
-      translation: "God — there is no god except He.",
-    },
-  ],
-]);
-
-function input(exportedAt: Date): ExportInput {
-  const groups = groupEntries(entries);
-  return {
-    exportedAt,
-    sections: toSections(
-      groups,
-      (g) => groupTitle(g, surahNames, sessionTitles),
-      surahNames,
-      verses
-    ),
-  };
-}
-
 describe("journalText", () => {
   it("titles groups like web", () => {
     const titles = groupEntries(entries).map((g) =>
@@ -119,60 +78,5 @@ describe("journalText", () => {
       "94:6",
     ]);
     expect(exportVerseKeys(entries)).toStrictEqual(["94:5", "2:255", "94:6"]);
-  });
-
-  it("builds the plain-text export", () => {
-    const text = buildJournalText(input(new Date(2026, 9, 9)));
-    const lines = text.split("\n");
-    expect(lines[0]).toBe("MindfulVerse | Your reflections");
-    expect(lines[1]).toMatch(/^5 reflections, .+ to .+$/u);
-    expect(lines[2]).toMatch(/^Exported /u);
-    expect(text).toContain(
-      [
-        formatDate(day(1)),
-        "94:5",
-        "فَإِنَّ مَعَ ٱلْعُسْرِ يُسْرًا",
-        "“So with hardship comes ease.”",
-        "What stays with you from this verse?",
-        "Ease is near.",
-      ].join("\n")
-    );
-    // Under its own surah heading a verse label is the bare key; a verse with
-    // no loaded text still gets its label.
-    expect(text).toContain(
-      [formatDate(day(5, 11)), "94:6", "Again", "Unknown verse text."].join(
-        "\n"
-      )
-    );
-    // An empty prompt is skipped.
-    expect(text).toContain([formatDate(day(4)), "Free writing."].join("\n"));
-    expect(text.endsWith(`\n\n${TRANSLATION_CREDIT}\n`)).toBeTruthy();
-  });
-
-  it("drops the exported line when it repeats the newest entry's day", () => {
-    const text = buildJournalText(input(new Date(2026, 9, 5, 20)));
-    expect(text).not.toContain("Exported");
-  });
-
-  it("matches web's formatter exactly", () => {
-    for (const at of [new Date(2026, 9, 9), new Date(2026, 9, 5, 20)]) {
-      const groups = groupEntries(entries);
-      const title = (g: (typeof groups)[number]) =>
-        groupTitle(g, surahNames, sessionTitles);
-      const ours = buildJournalText({
-        exportedAt: at,
-        sections: toSections(groups, title, surahNames, verses),
-      });
-      const theirs = web.buildJournalText({
-        exportedAt: at,
-        sections: web.toSections(groups, title, surahNames, verses),
-      });
-      expect(ours).toBe(theirs);
-    }
-    expect(
-      buildJournalText({ exportedAt: new Date(2026, 9, 9), sections: [] })
-    ).toBe(
-      web.buildJournalText({ exportedAt: new Date(2026, 9, 9), sections: [] })
-    );
   });
 });
