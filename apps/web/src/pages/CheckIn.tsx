@@ -1,4 +1,3 @@
-import { track } from "@mindfulverse/core/analytics";
 import {
   loadAyahsByKeys,
   loadEmotions,
@@ -176,10 +175,6 @@ export default function CheckIn() {
     suggestions.length === 0 && settledWords.trim().length >= FEELING_TEXT_MIN;
 
   useEffect(() => {
-    track({ type: "checkin_view" });
-  }, []);
-
-  useEffect(() => {
     if (!dailyKey) {
       return;
     }
@@ -258,7 +253,6 @@ export default function CheckIn() {
     setShowAllVerses(false);
     setEmotionLoading(true);
     setEmotionMounted(false);
-    track({ emotion: entry.id, type: "checkin_view" });
     const req = ++emotionReq.current;
     loadAyahsByKeys(entry.verseKeys)
       .then((ayahs) => {
@@ -318,7 +312,6 @@ export default function CheckIn() {
       return;
     }
     setSaveFailed(false);
-    track({ context: "checkin", type: "journal_save" });
     setJournalBody("");
     writeCheckinDraft("");
     setSaved(true);
@@ -512,16 +505,14 @@ export default function CheckIn() {
                         type="button"
                         className="ci-share-btn"
                         onClick={() => {
-                          void shareVerse(dailyAyah, "checkin").then(
-                            (r: string) => {
-                              // Closing the share sheet is not an outcome worth confirming.
-                              if (r !== "cancelled") {
-                                setShareResult(
-                                  r as "shared" | "copied" | "failed"
-                                );
-                              }
+                          void shareVerse(dailyAyah).then((r: string) => {
+                            // Closing the share sheet is not an outcome worth confirming.
+                            if (r !== "cancelled") {
+                              setShareResult(
+                                r as "shared" | "copied" | "failed"
+                              );
                             }
-                          );
+                          });
                         }}
                       >
                         Share this verse

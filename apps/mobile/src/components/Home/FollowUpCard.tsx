@@ -1,12 +1,11 @@
 // Home follow-up (web: apps/web/src/components/FollowUpCard.tsx): about a week
 // after a tadabbur or session reflection with an "Action:", ask calmly how it went.
-import { track } from "@mindfulverse/core/analytics";
 import { loadSessions } from "@mindfulverse/core/data";
+import { openFollowUp, writeFollowUpDraft } from "@mindfulverse/core/drafts";
 import {
   FOLLOW_UP_ANSWERS,
   FOLLOW_UP_COPY,
   answerFollowUp,
-  dueFollowUp,
   loadFollowUpState,
   saveFollowUpState,
   skipFollowUp,
@@ -49,9 +48,6 @@ function headingFor(
   return followUpHeading(due.ref, surahNames);
 }
 
-const pickDue = (): DueFollowUp | null =>
-  dueFollowUp(getEntries(), new Date(), loadFollowUpState());
-
 export function FollowUpCard({
   surahNames,
   reduce,
@@ -60,17 +56,21 @@ export function FollowUpCard({
   reduce: boolean;
 }) {
   const { colors } = useTheme();
-  const [due, setDue] = useState<DueFollowUp | null>(pickDue);
-  const [phase, setPhase] = useState<Phase>("ask");
-  const phaseRef = useRef<Phase>("ask");
+  const [opened] = useState(() => openFollowUp());
+  const [due, setDue] = useState<DueFollowUp | null>(opened.due);
+  const firstPhase: Phase = opened.draft ? "note" : "ask";
+  const [phase, setPhase] = useState<Phase>(firstPhase);
+  const phaseRef = useRef<Phase>(firstPhase);
   phaseRef.current = phase;
-  const [answer, setAnswer] = useState<FollowUpAnswer | null>(null);
-  const [note, setNote] = useState("");
+  const dueRef = useRef(due);
+  dueRef.current = due;
+  const [answer, setAnswer] = useState<FollowUpAnswer | null>(
+    opened.draft?.answer ?? null
+  );
+  const [note, setNote] = useState(opened.draft?.note ?? "");
   const [saveFailed, setSaveFailed] = useState(false);
   const [focused, setFocused] = useState(false);
-  const shown = useRef(new Set<string>());
   const fade = useRef(new Animated.Value(1)).current;
-  const verseKey = due?.verseKey;
   const sessionId = due?.kind === "session" ? due.ref : null;
   const [sessionTitles, setSessionTitles] = useState<Map<string, string>>(
     () => new Map()
@@ -93,28 +93,25 @@ export function FollowUpCard({
     };
   }, [sessionId]);
 
-  useEffect(() => {
-    if (verseKey && !shown.current.has(verseKey)) {
-      shown.current.add(verseKey);
-      track({ type: "followup_shown", verseKey });
-    }
-  }, [verseKey]);
-
   // Entries can arrive after first render (sync, another device) and the tab
   // stays mounted across days: re-pick on focus or sync, never mid-note or
-  // while the acknowledgement is showing.
+  // while the acknowledgement is showing. A note on an entry no longer here
+  // (another account started fresh) is dropped.
   const recheck = useCallback(() => {
     const current = phaseRef.current;
-    if (current === "note" || current === "kept") {
+    const stillOpen =
+      dueRef.current !== null &&
+      followUpStillOpen(getEntries(), dueRef.current);
+    if (current === "kept" || (current === "note" && stillOpen)) {
       return;
     }
-    const next = pickDue();
+    const { due: next, draft } = openFollowUp();
     setDue((prev) => (prev?.entry.id === next?.entry.id ? prev : next));
-    if (current === "gone" && next) {
-      setAnswer(null);
-      setNote("");
+    if (next && (draft || current !== "ask")) {
+      setAnswer(draft?.answer ?? null);
+      setNote(draft?.note ?? "");
       fade.setValue(1);
-      setPhase("ask");
+      setPhase(draft ? "note" : "ask");
     }
   }, [fade]);
 
@@ -173,8 +170,15 @@ export function FollowUpCard({
     saveFollowUpState(
       skipFollowUp(loadFollowUpState(), due.entry.id, new Date())
     );
-    track({ type: "followup_skipped" });
+    writeFollowUpDraft(due.entry.id, null);
     setPhase("gone");
+  }
+
+  function editNote(text: string) {
+    setNote(text);
+    if (due && answer) {
+      writeFollowUpDraft(due.entry.id, { answer, note: text });
+    }
   }
 
   function finish(text: string) {
@@ -184,6 +188,7 @@ export function FollowUpCard({
     // A second tap before re-render would see its own entry and drop the acknowledgement.
     phaseRef.current = "kept";
     if (!followUpStillOpen(getEntries(), due)) {
+      writeFollowUpDraft(due.entry.id, null);
       setPhase("gone");
       return;
     }
@@ -203,7 +208,7 @@ export function FollowUpCard({
       return;
     }
     saveFollowUpState(next);
-    track({ answer, type: "followup_answered" });
+    writeFollowUpDraft(due.entry.id, null);
     tapSuccess();
     setPhase("kept");
   }
@@ -303,7 +308,7 @@ export function FollowUpCard({
             </Text>
             <TextInput
               value={note}
-              onChangeText={setNote}
+              onChangeText={editNote}
               onFocus={() => setFocused(true)}
               onBlur={() => setFocused(false)}
               multiline

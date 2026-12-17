@@ -1,5 +1,4 @@
 // Reader preferences shared by the surah and juz pages.
-import { track } from "./analytics";
 
 export type ReadView = "translation" | "reading";
 
@@ -28,7 +27,6 @@ export function saveReadView(v: ReadView): void {
   } catch {
     /* storage unavailable — the choice lasts this visit */
   }
-  track({ type: "read_view", view: v });
 }
 
 export function getSizeKey(): string {

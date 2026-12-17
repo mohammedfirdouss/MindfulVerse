@@ -1,6 +1,9 @@
+import { forgetCircles } from "../circles";
 import { isDuplicateKeyError } from "../dbErrors";
-import { clearDrafts } from "../drafts";
+import { clearDrafts, remapFollowUpDrafts } from "../drafts";
+import { forgetCloudChoice } from "../feelingCloud";
 import {
+  clearFollowUpState,
   loadFollowUpState,
   remapFollowUpIds,
   saveFollowUpState,
@@ -211,6 +214,17 @@ export async function syncNow(): Promise<void> {
   }
 }
 
+/** JSON with object keys in order, since jsonb returns them in its own. */
+function sortedJson(value: unknown): string {
+  return JSON.stringify(value, (_key, item: unknown) =>
+    item && typeof item === "object" && !Array.isArray(item)
+      ? Object.fromEntries(
+          Object.entries(item).sort(([a], [b]) => (a < b ? -1 : 1))
+        )
+      : item
+  );
+}
+
 /** One sync pass. Only syncNow() calls this, with inFlight already set. */
 async function runPass(): Promise<void> {
   const startGeneration = dirtyGeneration();
@@ -279,6 +293,7 @@ async function runPass(): Promise<void> {
       replaceAll(localEntries, getTombstones());
       if (adopted.idMap.size > 0) {
         saveFollowUpState(remapFollowUpIds(loadFollowUpState(), adopted.idMap));
+        remapFollowUpDrafts(adopted.idMap);
       }
       clearAdopt();
     }
@@ -365,12 +380,15 @@ async function runPass(): Promise<void> {
       surah_tadabbur: mergedProgress.surahTadabbur,
       visits: mergedProgress.visits,
     };
-    const { error } = remoteProgress
-      ? await db.from("progress").update(row).eq("user_id", userId)
-      : await db.from("progress").insert([{ ...row, user_id: userId }]);
-    if (error) {
-      setStatus("error");
-      return;
+    // Compared with the raw row, so damaged items dropped above are rewritten.
+    if (!remoteProgress || sortedJson(row) !== sortedJson(remoteProgress)) {
+      const { error } = remoteProgress
+        ? await db.from("progress").update(row).eq("user_id", userId)
+        : await db.from("progress").insert([{ ...row, user_id: userId }]);
+      if (error) {
+        setStatus("error");
+        return;
+      }
     }
 
     if (pushFailed) {
@@ -407,8 +425,9 @@ async function runPass(): Promise<void> {
  * - "merge": adopt whatever is on this device into the account now signed in.
  *   Entries get new ids on the next pass (ids are global, so the old ones
  *   stay with the previous account).
- * - "fresh": wipe this device's journal, drafts and progress first, so the new
- *   account starts from its own server state only.
+ * - "fresh": wipe what the previous person left here first (journal, drafts,
+ *   progress, circles, follow-ups, feelings choice), so the new
+ *   account starts from its own server state only. Device settings stay.
  * False when nothing changed because the server was out of reach.
  */
 export async function resolveOwnerMismatch(
@@ -430,6 +449,9 @@ export async function resolveOwnerMismatch(
     clearJournal();
     clearDrafts();
     clearLocalProgress();
+    clearFollowUpState();
+    forgetCircles();
+    forgetCloudChoice();
     clearAdopt();
   } else {
     requestAdopt(userId);
@@ -446,7 +468,18 @@ const debouncedSync = makeDebounced(() => {
   }
 }, 3000);
 
+/** Earlier versions kept a log of what was opened and shared. Nothing reads it. */
+function dropOldEventLog(): void {
+  try {
+    localStorage.removeItem("mindfulverse.events.v1");
+    localStorage.removeItem("mindfulverse.firstSeen.v1");
+  } catch {
+    /* storage blocked */
+  }
+}
+
 export function initSync(): void {
+  dropOldEventLog();
   const t = getTriggers();
   onDirty(debouncedSync);
   t.onOnline(() => {

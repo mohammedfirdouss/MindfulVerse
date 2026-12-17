@@ -142,7 +142,7 @@ export default function Circles() {
   const ownedLoading = userId !== null && mine.status === "loading";
 
   return (
-    <Screen edges="bottom">
+    <Screen edges="bottom" avoidKeyboard>
       <Text variant="soft">{CIRCLES_INTRO}</Text>
       <Text variant="soft">{PRIVACY_LINE}</Text>
 

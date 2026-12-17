@@ -1,4 +1,3 @@
-import { track } from "@mindfulverse/core/analytics";
 import * as Notifications from "expo-notifications";
 // Daily verse reminder (web: ReminderSetting): a switch turns it on at the
 // default time, then the time can be changed or it can be turned off.
@@ -115,7 +114,6 @@ export function ReminderSection() {
         }
         return;
       }
-      track({ enabled: true, type: "reminder_set" });
       setReminderOn(true);
       setSavedTime(reminderTime);
       setNotice(welcomed ? "Sent today’s verse so you can see it." : null);
@@ -137,7 +135,6 @@ export function ReminderSection() {
         setError("Couldn't turn it off. Try again.");
         return;
       }
-      track({ enabled: false, type: "reminder_set" });
       setReminderOn(false);
       setReminderTime(savedTime);
       setNotice(null);

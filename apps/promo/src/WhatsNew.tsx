@@ -1,7 +1,7 @@
 // "What's new in MindfulVerse": a 9:16 update video. One message: read a
 // surah together, each in your own words. Circles lead, then a quick "Also
 // new" tour. Every screen inside a phone or window is a capture of the running
-// app with invented test data (scripts/capture-whatsnew.mjs); the typing, the
+// app with invented test data; the typing, the
 // taps, the surah picker, the chat bubbles, the share card, the three circles
 // and the large week dots are drawn on top.
 import type { CSSProperties, ReactNode } from "react";

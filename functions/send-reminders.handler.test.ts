@@ -12,6 +12,8 @@ vi.mock(import("./host"), () => ({
 }));
 
 const ENDPOINT = "https://fcm.googleapis.com/fcm/send/abc";
+/** What the claim query returns for that row. */
+const CLAIMED = { claim_id: "1", endpoint: ENDPOINT };
 const NOON_UTC = Date.UTC(2026, 11, 8, 12);
 const row = (over: Record<string, unknown> = {}) => ({
   endpoint: ENDPOINT,
@@ -133,7 +135,7 @@ describe("send-reminders", () => {
           user_id: "user-1",
         },
       ])
-      .mockResolvedValue([]);
+      .mockResolvedValue([CLAIMED]);
     const res = await scheduled();
     await expect(res.json()).resolves.toMatchObject({
       failed: 1,
@@ -149,7 +151,7 @@ describe("send-reminders", () => {
     vi.mocked(query)
       .mockResolvedValueOnce([row()])
       .mockRejectedValueOnce(new Error("down"))
-      .mockResolvedValue([]);
+      .mockResolvedValue([CLAIMED]);
     const res = await scheduled();
     await expect(res.json()).resolves.toMatchObject({ failed: 0, sent: 1 });
     expect(vi.mocked(sendNotification).mock.calls[0][1]).toContain("/checkin");

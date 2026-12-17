@@ -1,8 +1,8 @@
 // "Explainer": a 9:16 minute on what MindfulVerse is. The problem, the three
 // steps of one surah journal, the follow-up a week later, the surah's own
 // page, circles, and what the app will not do. Every screen in a phone or a
-// card is a capture of the running app with invented test data
-// (scripts/capture-three.mjs); the typing, taps and rings are drawn on top.
+// card is a capture of the running app with invented test data; the typing,
+// taps and rings are drawn on top.
 // The silent version takes a voiceover, so nothing but the translation
 // credit sits in the bottom 12% of the frame.
 import type { ReactNode } from "react";

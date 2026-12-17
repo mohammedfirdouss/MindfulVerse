@@ -171,7 +171,7 @@ export function VerseSheet({
 }) {
   const router = useRouter();
   const [showCommentary, setShowCommentary] = useState(false);
-  const share = useShareVerse("reader");
+  const share = useShareVerse();
   const covering = coveringFor(index, ayah);
 
   function openCommentary() {

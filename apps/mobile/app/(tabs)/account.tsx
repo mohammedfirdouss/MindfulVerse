@@ -1,4 +1,3 @@
-import { track } from "@mindfulverse/core/analytics";
 import { leaveCircle } from "@mindfulverse/core/circles";
 import { useAccount } from "@mindfulverse/core/sync/auth";
 import { backend } from "@mindfulverse/core/sync/backend";
@@ -13,7 +12,7 @@ import { NETWORK_ERROR } from "@mindfulverse/core/sync/neonErrors";
 // /account — optional identity (web: apps/web/src/pages/Account.tsx). The
 // whole app works signed-out; an account only backs up the journal and
 // progress across devices, and enables the daily verse reminder.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Alert,
   KeyboardAvoidingView,
@@ -36,7 +35,11 @@ import {
   SwitchedAccount,
 } from "../../src/components/Account/SyncSection";
 import { disableLocalReminder } from "../../src/localReminder";
-import { disableReminder, forgetPushToken } from "../../src/push";
+import {
+  disableReminder,
+  dropPushToken,
+  forgetPushToken,
+} from "../../src/push";
 import { signOut as endSession } from "../../src/session";
 import { fonts, space, useTheme } from "../../src/theme";
 import {
@@ -81,20 +84,7 @@ export default function Account() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  // Fire sync_done only when the status actually transitions to a terminal
-  // state, never on every render.
-  const prevStatus = useRef<SyncStatus>(status);
-  useEffect(
-    () =>
-      onSyncStatus((s) => {
-        if (s !== prevStatus.current && (s === "synced" || s === "error")) {
-          track({ ok: s === "synced", type: "sync_done" });
-        }
-        prevStatus.current = s;
-        setStatus(s);
-      }),
-    []
-  );
+  useEffect(() => onSyncStatus(setStatus), []);
 
   // After a successful sign-in / verification: same sequence as web.
   async function onSignedIn() {
@@ -114,13 +104,19 @@ export default function Account() {
     // Drop this device's reminder first (as web does): once signed out, RLS no
     // longer lets us delete it, and this phone would keep receiving reminders.
     // Only this device's row: the account's other phones keep theirs.
+    let rowDeleted = false;
     try {
       const { error: pushError } = await disableReminder();
+      rowDeleted = pushError === null;
       if (pushError) {
         console.warn("disableReminder failed before sign-out:", pushError);
       }
     } catch {
       /* best effort — sign-out must proceed regardless */
+    }
+    if (!rowDeleted) {
+      // Not awaited: offline it can take long to fail, and it is retried.
+      void dropPushToken();
     }
     forgetPushToken();
     // The on-device reminder too: its controls are only shown when signed in.
@@ -131,7 +127,6 @@ export default function Account() {
     } catch {
       /* the local session is cleared even when the server call fails */
     }
-    track({ type: "account_signout" });
     try {
       await refresh();
     } catch {
@@ -252,8 +247,9 @@ export default function Account() {
           <>
             <ClothLead title="Your journal, on every device">
               <ClothText>
-                An account backs up what you write. Everything else works
-                without one.
+                An account backs up what you write. You also need one to start a
+                circle or get a daily reminder. Everything else works without
+                one.
               </ClothText>
             </ClothLead>
             <Text variant="h1">{AUTH_TITLES[mode]}</Text>

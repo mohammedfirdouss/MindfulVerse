@@ -30,7 +30,7 @@ export default function VerseSheet({
   onListen?: (ayah: number) => void;
 }) {
   const [showCommentary, setShowCommentary] = useState(false);
-  const share = useShareFeedback("reader");
+  const share = useShareFeedback();
   const covering = coveringFor(index, ayah);
 
   function openCommentary() {

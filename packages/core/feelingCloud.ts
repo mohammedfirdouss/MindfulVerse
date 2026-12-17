@@ -60,6 +60,17 @@ export function getFeelingCloudId(): string {
   return id;
 }
 
+/** Unticks the box and forgets the cloud's random id, so the next person on
+ *  this device chooses for themselves and is counted apart. */
+export function forgetCloudChoice(): void {
+  setCloudOptIn(false);
+  try {
+    localStorage.removeItem(CLOUD_ID_KEY);
+  } catch {
+    /* storage blocked */
+  }
+}
+
 // Off until the app says otherwise. Like the "opened today" ping, only the
 // live site (not a dev server, preview or test browser) and release builds
 // write to the shared table, so test runs never pollute real clouds.

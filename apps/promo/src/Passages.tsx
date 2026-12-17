@@ -2,8 +2,8 @@
 // Surah Yusuf as an unbroken wall, then its map of 22 titled passages, a tap
 // on "They told their father that Yusuf was eaten by a wolf", the reader
 // landing on that passage's first verse, then the maps of two long surahs,
-// Al-A'raf and Al-Ma'idah. Every screen is a capture of the running app
-// (scripts/capture-passages.mjs); only the taps and rings are drawn on top.
+// Al-A'raf and Al-Ma'idah. Every screen is a capture of the running app;
+// only the taps and rings are drawn on top.
 import type { ReactNode } from "react";
 import { AbsoluteFill } from "remotion";
 

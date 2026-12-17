@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { errorText, homeIsOpen, openHome } from "./errorRecovery";
+import { errorText, homeIsOpen } from "./errorRecovery";
+import { openTab } from "./openTab";
 import { readThemePref } from "./theme";
 
 // theme.ts needs react-native only for the phone's own colour scheme.
@@ -20,11 +21,26 @@ describe("error screen text", () => {
 describe("going home from the error screen", () => {
   it("closes the broken screen, then switches to the Home tab", () => {
     const calls: string[] = [];
-    openHome({
-      dismissTo: (href) => calls.push(`dismissTo ${href}`),
-      navigate: (href) => calls.push(`navigate ${href}`),
-    });
+    openTab(
+      {
+        dismissTo: (href) => calls.push(`dismissTo ${href}`),
+        navigate: (href) => calls.push(`navigate ${href}`),
+      },
+      "/"
+    );
     expect(calls).toStrictEqual(["dismissTo /", "navigate /"]);
+  });
+
+  it("opens the journal tab the same way", () => {
+    const calls: string[] = [];
+    openTab(
+      {
+        dismissTo: (href) => calls.push(`dismissTo ${href}`),
+        navigate: (href) => calls.push(`navigate ${href}`),
+      },
+      "/journal"
+    );
+    expect(calls).toStrictEqual(["dismissTo /journal", "navigate /journal"]);
   });
 
   it("stays put until the person asks for Home", () => {

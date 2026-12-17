@@ -36,7 +36,7 @@ All Qur'an text, translation, and commentary are shown exactly as they are. The 
 | --- | --- | --- |
 | ![Circles](docs/screenshots/circles.png) | ![Your reflections](docs/screenshots/journal.png) | ![Reader](docs/screenshots/reader.png) |
 
-The screenshots use invented test data. To take them again, build and preview the web app, then run `node scripts/capture-readme.mjs`.
+The screenshots use invented test data. To take them again, follow the steps at the top of `scripts/capture-readme.mjs`.
 
 ## Run it
 
@@ -84,7 +84,7 @@ scripts/              build scripts for the app data and logo files, database
                       for the launch numbers
 ```
 
-The shared code never calls browser or phone features directly. Each app sets it up once when it starts, by calling `configureBackend`, `configureData`, `configureSyncTriggers` and `configureAnalytics`.
+The shared code never calls browser or phone features directly. Each app sets it up once when it starts, by calling `configureBackend`, `configureData` and `configureSyncTriggers`.
 
 The source datasets for `npm run build:data` are not in the repo. If some Qur'an data looks wrong, please open an issue.
 
@@ -106,7 +106,7 @@ The recitations are by Mahmoud Khalil al-Husary (murattal), Muhammad Siddiq al-M
 
 ## Accounts and sync
 
-You don't need to sign in. The whole app works signed out, offline, on your device. An account only backs up your journal and progress, so they follow you to another device. [Neon](https://neon.com) provides sign in and the database. Without the Neon settings below, the app runs signed out.
+You don't need to sign in to read, reflect or join a circle, and reading and writing work offline. An account backs up your journal and progress, so they follow you to another device. Starting a circle and the daily reminder need one. [Neon](https://neon.com) provides sign in and the database. Without the Neon settings below, the app runs signed out.
 
 | Setting | Used for |
 | --- | --- |

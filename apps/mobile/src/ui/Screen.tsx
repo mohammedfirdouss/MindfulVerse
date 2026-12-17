@@ -1,5 +1,6 @@
+import { useHeaderHeight } from "expo-router/react-navigation";
 import type { ReactNode } from "react";
-import { ScrollView, View } from "react-native";
+import { KeyboardAvoidingView, ScrollView, View } from "react-native";
 import type { ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -10,17 +11,20 @@ import { TopBand } from "./adire";
  *  (22dp sides) with a 16dp vertical rhythm between children (.stack).
  *  `scroll={false}` for screens that bring their own list (FlatList etc.).
  *  Inside a Stack screen with a header, pass `edges="bottom"`.
- *  With `edges="both"` (a tab screen) the adire band crowns the page. */
+ *  With `edges="both"` (a tab screen) the adire band crowns the page.
+ *  Pass `avoidKeyboard` when the page has a text box low down. */
 export function Screen({
   children,
   scroll = true,
   edges = "both",
   contentStyle,
+  avoidKeyboard = false,
 }: {
   children: ReactNode;
   scroll?: boolean;
   edges?: "both" | "bottom" | "none";
   contentStyle?: ViewStyle;
+  avoidKeyboard?: boolean;
 }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -39,7 +43,7 @@ export function Screen({
       </View>
     );
   }
-  return (
+  const page = (
     <View style={{ backgroundColor: colors.cotton, flex: 1 }}>
       {band}
       <ScrollView
@@ -50,5 +54,22 @@ export function Screen({
         {children}
       </ScrollView>
     </View>
+  );
+  return avoidKeyboard ? <AboveKeyboard>{page}</AboveKeyboard> : page;
+}
+
+/** Edge-to-edge Android does not resize the window for the keyboard, and the
+ *  header sits above this view (as in app/checkin.tsx). */
+function AboveKeyboard({ children }: { children: ReactNode }) {
+  const { colors } = useTheme();
+  const headerHeight = useHeaderHeight();
+  return (
+    <KeyboardAvoidingView
+      style={{ backgroundColor: colors.cotton, flex: 1 }}
+      behavior="padding"
+      keyboardVerticalOffset={headerHeight}
+    >
+      {children}
+    </KeyboardAvoidingView>
   );
 }

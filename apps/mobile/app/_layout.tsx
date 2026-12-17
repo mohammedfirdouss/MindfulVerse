@@ -1,5 +1,4 @@
 import "../src/setup"; // MUST stay first: installs shims + configures core (F4)
-import { trackAppOpen } from "@mindfulverse/core/analytics";
 import { recordVisit } from "@mindfulverse/core/progress";
 import { AccountProvider, useAccount } from "@mindfulverse/core/sync/auth";
 import { initSync } from "@mindfulverse/core/sync/engine";
@@ -19,7 +18,6 @@ import { ScreenError } from "../src/ui/ErrorScreen";
 void SplashScreen.preventAutoHideAsync();
 
 // Same once-per-launch bookkeeping as web's main.tsx.
-trackAppOpen();
 recordVisit();
 AppState.addEventListener("change", (s) => {
   if (s === "active") {

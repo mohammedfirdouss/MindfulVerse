@@ -4,7 +4,6 @@
 import "./platform/shims"; // localStorage (MMKV) + crypto.randomUUID: before any core module
 import "react-native-url-polyfill/auto"; // the database client uses URL + searchParams.append
 import { pingActiveDay } from "@mindfulverse/core/activeDays";
-import { configureAnalytics } from "@mindfulverse/core/analytics";
 import { wireCircleReflections } from "@mindfulverse/core/circles";
 import { configureData } from "@mindfulverse/core/data";
 import { allowFeelingSharing } from "@mindfulverse/core/feelingCloud";
@@ -33,7 +32,4 @@ if (!__DEV__ && (Platform.OS === "ios" || Platform.OS === "android")) {
     }
   });
 }
-configureAnalytics({
-  onTrack: __DEV__ ? (e) => console.debug("[track]", e) : undefined,
-});
 configureSyncTriggers(nativeSyncTriggers);

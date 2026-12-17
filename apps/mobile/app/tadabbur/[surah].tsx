@@ -1,5 +1,5 @@
 // Surah tadabbur: ponder a surah one verse at a time. Port of web's
-// pages/SurahTadabbur.tsx (same flow, copy, progress and analytics).
+// pages/SurahTadabbur.tsx (same flow, copy and progress).
 //
 // This is the reminder push target: data.url = "/tadabbur/{surah}?v={ayah}".
 // On a cold start from a notification the params are there on first render;
@@ -8,7 +8,6 @@
 // screen is open) jumps again.
 //
 // Phases: -1 = about the surah, 0..count-1 = a verse, count = completion.
-import { track } from "@mindfulverse/core/analytics";
 import {
   loadSurahAyahs,
   loadSurahInfo,
@@ -135,7 +134,6 @@ function TadabburPage() {
   const tafsirPromise = useRef<Promise<SurahTafsir> | null>(null);
 
   const [phase, setPhase] = useState(-1);
-  const started = useRef(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [arabicScale, setArabicScale] = useState(() => scaleFor(getSizeKey()));
   const [, setPageTick] = useState(0);
@@ -221,17 +219,6 @@ function TadabburPage() {
   const name = meta?.name ?? `Surah ${n}`;
   const count = ayahs.length;
 
-  const begin = useCallback(
-    (at: number) => {
-      if (!started.current) {
-        track({ sessionId: `surah-${n}`, type: "session_start" });
-        started.current = true;
-      }
-      setPhase(at);
-    },
-    [n]
-  );
-
   const [intentionDraft, setIntentionDraft] = useState(() =>
     readIntentionDraft(n)
   );
@@ -246,7 +233,7 @@ function TadabburPage() {
     writeIntentionDraft(n, "");
     setIntentionDraft("");
     setIntentionFailed(false);
-    begin(at);
+    setPhase(at);
   }
 
   // Deep link (?v=n): start straight at that verse once the surah loads.
@@ -263,9 +250,9 @@ function TadabburPage() {
     handledV.current = key;
     const at = deepLinkPhase(params.v, count);
     if (at !== null) {
-      begin(at);
+      setPhase(at);
     }
-  }, [status, params.v, count, begin]);
+  }, [status, params.v, count]);
 
   // Remember this verse: the furthest ayah never regresses, the time always moves.
   useEffect(() => {
@@ -336,17 +323,14 @@ function TadabburPage() {
       });
   }, [n]);
 
-  const pickVerse = useCallback(
-    (ayah: number) => {
-      setPickerOpen(false);
-      tickSelection();
-      begin(ayah - 1);
-    },
-    [begin]
-  );
+  const pickVerse = useCallback((ayah: number) => {
+    setPickerOpen(false);
+    tickSelection();
+    setPhase(ayah - 1);
+  }, []);
   const closePicker = useCallback(() => setPickerOpen(false), []);
 
-  const share = useShareVerse("tadabbur");
+  const share = useShareVerse();
 
   const openPage = useCallback(() => {
     router.push(surahPageHref(n));

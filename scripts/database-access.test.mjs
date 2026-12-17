@@ -1,29 +1,8 @@
 // Who can read and change what in the database. Runs every migration in an
 // in-memory Postgres, so it needs no account, network or real data.
-import { readdirSync, readFileSync } from "node:fs";
-import path from "node:path";
-
-import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-const MIGRATIONS = path.join(import.meta.dirname, "..", "migrations");
-
-// What Neon sets up before our migrations. Here both app roles also get wide
-// rights on anything new, so only our own rules protect it.
-const HOST = `
-  CREATE ROLE anonymous;
-  CREATE ROLE authenticated;
-  CREATE SCHEMA auth;
-  CREATE SCHEMA neon_auth;
-  CREATE TABLE neon_auth."user" (id UUID PRIMARY KEY);
-  CREATE FUNCTION auth.uid() RETURNS UUID LANGUAGE sql STABLE AS
-    $$ SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
-  GRANT USAGE ON SCHEMA public, auth TO anonymous, authenticated;
-  ALTER DEFAULT PRIVILEGES IN SCHEMA public
-    GRANT ALL ON TABLES TO anonymous, authenticated;
-  ALTER DEFAULT PRIVILEGES IN SCHEMA public
-    GRANT ALL ON FUNCTIONS TO anonymous, authenticated;
-`;
+import { openTestDatabase } from "./test-database.mjs";
 
 const AMINA = "00000000-0000-4000-8000-00000000000a";
 const BILAL = "00000000-0000-4000-8000-00000000000b";
@@ -155,13 +134,7 @@ async function runAs(user, sql) {
 
 describe("database access", () => {
   beforeAll(async () => {
-    db = new PGlite();
-    await db.exec(HOST);
-    const files = readdirSync(MIGRATIONS).filter((f) => f.endsWith(".sql"));
-    for (const file of files.sort()) {
-      // oxlint-disable-next-line no-await-in-loop -- migrations run in order
-      await db.exec(readFileSync(path.join(MIGRATIONS, file), "utf-8"));
-    }
+    db = await openTestDatabase();
     await db.exec(`
     INSERT INTO neon_auth."user" VALUES ('${AMINA}'), ('${BILAL}'), ('${CARIM}');
     INSERT INTO journal_entries (id, body, created_at, user_id)
@@ -430,6 +403,26 @@ describe("database access", () => {
         },
         { ended_at: null, started_at: expect.any(Date), surah: 36 },
       ]);
+    });
+
+    it("show the newest 50 surahs of a long history, oldest first", async () => {
+      let rows;
+      await db.transaction(async (tx) => {
+        await tx.exec(`
+          DELETE FROM circle_surah_history WHERE circle_code = 'aaaaaa';
+          INSERT INTO circle_surah_history (circle_code, surah, started_at, ended_at)
+          SELECT 'aaaaaa', n, '2026-01-01'::timestamptz + n * interval '1 day',
+            CASE WHEN n < 53 THEN '2026-01-02'::timestamptz + n * interval '1 day' END
+          FROM generate_series(53, 1, -1) n;
+          SET LOCAL ROLE anonymous;
+        `);
+        ({ rows } = await tx.query("SELECT * FROM circle_history('aaaaaa')"));
+        await tx.rollback();
+      });
+      expect(rows.map((r) => r.surah)).toStrictEqual(
+        Array.from({ length: 50 }, (_, i) => i + 4)
+      );
+      expect(rows.at(-1).ended_at).toBeNull();
     });
 
     it("count only that circle's phones", async () => {

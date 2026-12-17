@@ -1,4 +1,3 @@
-import { track } from "@mindfulverse/core/analytics";
 // The reflection area: four questions (web's SurahTadabbur), asked one at a
 // time like a conversation. Every change is mirrored to the parent, which
 // persists the draft (localStorage over MMKV), so nothing typed is lost.
@@ -505,7 +504,6 @@ export const ReflectionArea = memo(
           // The new words are saved: keep both rather than save them twice on a retry.
         }
       }
-      track({ context: "tadabbur", type: "journal_save" });
       if (cloudOptIn && draft.feelings.length > 0) {
         // Fire and forget: the entry is already saved, sharing never blocks it.
         void shareFeelings(surah, draft.feelings);

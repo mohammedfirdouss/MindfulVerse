@@ -33,8 +33,6 @@ export interface DueFollowUp {
   entry: JournalEntry;
   kind: FollowUpKind;
   ref: string;
-  /** Same as `ref`; the follow-up cards read this name. */
-  verseKey: string;
   action: string;
 }
 
@@ -42,6 +40,22 @@ const isFollowUpKind = (kind: string | undefined): kind is FollowUpKind =>
   kind === "tadabbur" || kind === "session";
 
 const emptyState = (): FollowUpState => ({ skipped: {}, lastActedDay: null });
+
+/** False once the entry was deleted, answered, or is too old to ask about. */
+export function isFollowUpOpen(
+  entries: JournalEntry[],
+  entryId: string,
+  now: Date
+): boolean {
+  return (
+    entries.some(
+      (e) => e.id === entryId && now.getTime() - e.createdAt <= FOLLOW_UP_MAX_MS
+    ) &&
+    !entries.some(
+      (e) => e.context?.kind === "followup" && e.context.ref === entryId
+    )
+  );
+}
 
 /** The oldest kept tadabbur or session entry whose follow-up is due, or null. */
 export function dueFollowUp(
@@ -83,7 +97,7 @@ export function dueFollowUp(
       continue;
     }
     if (!best || entry.createdAt < best.entry.createdAt) {
-      best = { action, entry, kind, ref, verseKey: ref };
+      best = { action, entry, kind, ref };
     }
   }
   return best;
@@ -135,6 +149,16 @@ export function saveFollowUpState(
     store?.setItem(STATE_KEY, JSON.stringify(state));
   } catch {
     // storage blocked or full: the card may reappear, nothing is lost
+  }
+}
+
+export function clearFollowUpState(
+  store: Pick<Storage, "removeItem"> | null = defaultStore()
+): void {
+  try {
+    store?.removeItem(STATE_KEY);
+  } catch {
+    /* storage blocked */
   }
 }
 

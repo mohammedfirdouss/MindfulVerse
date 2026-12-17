@@ -16,7 +16,7 @@ export default function Privacy() {
     <article className="stack privacy">
       <header>
         <h1>Privacy</h1>
-        <p className="soft">Last updated 13 December 2026</p>
+        <p className="soft">Last updated 17 December 2026</p>
       </header>
 
       <p>
@@ -27,19 +27,21 @@ export default function Privacy() {
 
       <h2>Without an account</h2>
       <p>
-        You can use all of MindfulVerse without signing in. Your journal,
-        progress, settings and the circles you joined are saved only on your
-        device. They do not leave it. If you describe a feeling in your own
-        words in Check-in, those words stay on your device and are not saved.
+        You can read, reflect and join circles without signing in. Starting a
+        circle and getting the daily reminder need an account. Without one, your
+        journal, progress, settings and the list of circles you joined are saved
+        only on your device. If you describe a feeling in your own words in
+        Check-in, those words stay on your device and are not saved.
       </p>
       <p>A few small things are sent, and none of them says who you are:</p>
       <ul>
         <li>
           <strong>A daily “opened today” signal.</strong> A random number made
           on your device, the date, whether it is the web app or the Android
-          app, and whether you were signed in. It is how we count how many
-          people come back. It holds no name, email or writing, and it is not
-          linked to your account.
+          app, and whether you were signed in. If you joined a circle, it also
+          has the code of the circle at the top of your list. It is how we count
+          how many people come back. It holds no name, email or writing, and it
+          is not linked to your account.
         </li>
         <li>
           <strong>Circle counts.</strong> If you join a circle, the same random
@@ -59,7 +61,8 @@ export default function Privacy() {
       </ul>
       <p>
         The website also counts page views with Vercel Web Analytics. It uses no
-        cookies and does not identify you.
+        cookies and does not identify you. It is told which page was opened, but
+        not a circle’s code or the words you search for.
       </p>
 
       <h2>With an account</h2>

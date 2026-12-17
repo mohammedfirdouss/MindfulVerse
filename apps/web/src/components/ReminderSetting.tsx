@@ -1,4 +1,3 @@
-import { track } from "@mindfulverse/core/analytics";
 import { REMINDER_TIMES } from "@mindfulverse/core/reminderTime";
 import { useEffect, useRef, useState } from "react";
 
@@ -103,7 +102,6 @@ export default function ReminderSetting() {
         }
         return;
       }
-      track({ enabled: true, type: "reminder_set" });
       saved.current = time;
       latest.current = time;
       setOn(true);
@@ -113,7 +111,6 @@ export default function ReminderSetting() {
   const turnOff = () =>
     attempt(async () => {
       await disableReminder();
-      track({ enabled: false, type: "reminder_set" });
       setOn(false);
     }, "Couldn’t turn it off. Try again.");
 

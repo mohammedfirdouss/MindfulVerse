@@ -6,7 +6,6 @@
   "type": "module",
   "exports": {
     "./activeDays": "./activeDays.ts",
-    "./analytics": "./analytics.ts",
     "./circlePortion": "./circlePortion.ts",
     "./contents": "./contents.ts",
     "./circleSurah": "./circleSurah.ts",

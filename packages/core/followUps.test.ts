@@ -54,7 +54,7 @@ describe(dueFollowUp, () => {
   it("is due at exactly 7 days, not before", () => {
     const due = dueFollowUp([tadabbur("a", 7 * DAY)], now, empty());
     expect(due?.action).toBe("call mum");
-    expect(due?.verseKey).toBe("94:5");
+    expect(due?.ref).toBe("94:5");
     expect(
       dueFollowUp([tadabbur("a", 7 * DAY - 3_600_000)], now, empty())
     ).toBeNull();
@@ -166,7 +166,6 @@ describe("dueFollowUp for topic sessions", () => {
       action: "call mum",
       kind: "session",
       ref: "patience",
-      verseKey: "patience",
     });
     expect(
       dueFollowUp([session("s", 6 * DAY, withAction)], now, empty())

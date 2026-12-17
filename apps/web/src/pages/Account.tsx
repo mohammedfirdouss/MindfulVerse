@@ -1,4 +1,3 @@
-import { track } from "@mindfulverse/core/analytics";
 import { leaveCircle } from "@mindfulverse/core/circles";
 import { useAccount } from "@mindfulverse/core/sync/auth";
 import { backend } from "@mindfulverse/core/sync/backend";
@@ -13,7 +12,7 @@ import {
 import type { SyncStatus } from "@mindfulverse/core/sync/engine";
 // /account — optional identity. The whole app works signed-out; an account
 // only backs up your journal and progress across devices.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { ClothMark, Diamond } from "../components/Adire";
 import CodeInput from "../components/CodeInput";
@@ -106,20 +105,7 @@ export default function Account() {
     document.title = "Account | MindfulVerse";
   }, []);
 
-  // Fire sync_done only when the status actually transitions to a terminal
-  // state, never on every render/poll.
-  const prevStatus = useRef<SyncStatus>(status);
-  useEffect(
-    () =>
-      onSyncStatus((s) => {
-        if (s !== prevStatus.current && (s === "synced" || s === "error")) {
-          track({ ok: s === "synced", type: "sync_done" });
-        }
-        prevStatus.current = s;
-        setStatus(s);
-      }),
-    []
-  );
+  useEffect(() => onSyncStatus(setStatus), []);
 
   // Only promise a backup once the first sync actually landed.
   function signedInNotice(): string {
@@ -138,8 +124,7 @@ export default function Account() {
     setNotice(null);
   }
 
-  async function finishSignIn(type: "account_signin" | "account_signup") {
-    track({ method: "password", type });
+  async function finishSignIn() {
     setPendingVerification(false);
     setMode("signin");
     setResetCodeSent(false);
@@ -164,10 +149,10 @@ export default function Account() {
     }
   }
 
-  async function settle(
-    { needsCode, problem }: SignInOutcome,
-    type: "account_signin" | "account_signup"
-  ): Promise<string | null> {
+  async function settle({
+    needsCode,
+    problem,
+  }: SignInOutcome): Promise<string | null> {
     if (problem) {
       return problem;
     }
@@ -176,7 +161,7 @@ export default function Account() {
       setPendingVerification(true);
       setNotice(null);
     } else {
-      await finishSignIn(type);
+      await finishSignIn();
     }
     return null;
   }
@@ -185,16 +170,13 @@ export default function Account() {
     e.preventDefault();
     void submitForm(async () => {
       if (mode === "signup") {
-        return await settle(await signUp(email, password), "account_signup");
+        return await settle(await signUp(email, password));
       }
       if (mode === "signin") {
-        return await settle(await signIn(email, password), "account_signin");
+        return await settle(await signIn(email, password));
       }
       if (resetCodeSent) {
-        return await settle(
-          await resetPassword(email, otp, password),
-          "account_signin"
-        );
+        return await settle(await resetPassword(email, otp, password));
       }
       const problem = await sendCode(email, "forget-password");
       if (!problem) {
@@ -209,7 +191,7 @@ export default function Account() {
     void submitForm(async () => {
       const problem = await confirmEmail(email, otp);
       if (!problem) {
-        await finishSignIn("account_signup");
+        await finishSignIn();
       }
       return problem;
     });
@@ -230,7 +212,6 @@ export default function Account() {
   }
 
   async function google() {
-    track({ method: "google", type: "account_signin" });
     await submitForm(signInWithGoogle);
   }
 
@@ -268,7 +249,6 @@ export default function Account() {
     await submitForm(async () => {
       const problem = await endSession();
       if (!problem) {
-        track({ type: "account_signout" });
         await refresh();
         setNotice("Signed out. Your entries stay on this device.");
       }
@@ -315,7 +295,6 @@ export default function Account() {
       setError(null);
       await dropReminder();
       await forgetSession();
-      track({ type: "account_signout" });
       await refresh();
       setNotice("Your account is deleted. Entries on this device stay here.");
     } finally {
@@ -477,7 +456,8 @@ export default function Account() {
             onClose={() => setAsking(null)}
           >
             <p>
-              This clears this device. The other account’s backup stays safe.
+              This clears the journal, progress and drafts on this device, and
+              leaves its circles. What the other account backed up stays safe.
             </p>
           </ConfirmDialog>
         )}
@@ -493,8 +473,8 @@ export default function Account() {
         <div>
           <p className="account-welcome-title">Your journal, on every device</p>
           <p className="cloth-soft">
-            An account backs up what you write. Everything else works without
-            one.
+            An account backs up what you write. You also need one to start a
+            circle or get a daily reminder. Everything else works without one.
           </p>
         </div>
       </section>
@@ -685,8 +665,9 @@ export default function Account() {
 function DeviceNote() {
   return (
     <p className="account-note">
-      We anonymously count days the app is opened. Your writing stays on this
-      device unless you sign in to back it up.
+      We anonymously count days the app is opened. If you joined a circle, its
+      code is sent too. Your writing stays on this device unless you sign in to
+      back it up.
     </p>
   );
 }

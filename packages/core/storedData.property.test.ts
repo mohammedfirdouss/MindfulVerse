@@ -15,7 +15,6 @@ vi.stubGlobal("localStorage", {
 });
 
 import { recordActiveDay } from "./activeDays";
-import { getEvents, track, trackAppOpen } from "./analytics";
 import {
   getClosedCircleNames,
   getJoinedCircles,
@@ -65,7 +64,6 @@ const CIRCLES = "mindfulverse.circles.v2";
 const OLD_CIRCLE = "mindfulverse.circle.v1";
 const TOUCHED = "mindfulverse.circleTouched.v1";
 const REFLECTED = "mindfulverse.circleReflection.v1";
-const EVENTS = "mindfulverse.events.v1";
 const SESSION_DRAFT = "mindfulverse.sessionDraft.v1:s";
 const TADABBUR_DRAFT = "mindfulverse.tadabburDrafts.v1:2";
 
@@ -78,7 +76,6 @@ const KEYS = [
   OLD_CIRCLE,
   TOUCHED,
   REFLECTED,
-  EVENTS,
   SESSION_DRAFT,
   TADABBUR_DRAFT,
   "mindfulverse.activeDay.v1",
@@ -87,7 +84,6 @@ const KEYS = [
   "mindfulverse.circlesClosed.v1",
   "mindfulverse.feelingCloud.v1",
   "mindfulverse.feelingCloudId.v1",
-  "mindfulverse.firstSeen.v1",
   "mindfulverse.followups.v1",
   "mindfulverse.installId.v1",
   "mindfulverse.khatm.v1",
@@ -112,7 +108,6 @@ const circle: Circle = {
 
 const put = (key: string, value: unknown) =>
   store.set(key, JSON.stringify(value));
-const stored = (key: string): unknown => JSON.parse(store.get(key) ?? "null");
 
 beforeEach(() => {
   store.clear();
@@ -135,7 +130,6 @@ async function useEverything(): Promise<void> {
   recordSessionComplete("s");
   recordSurahTadabbur(2, 5);
   recordLastRead(2, 5);
-  trackAppOpen();
   saveFollowUpState(skipFollowUp(loadFollowUpState(), "e", noon));
   saveTadabburDraft(2, "2:1", { ...EMPTY_REFLECTION, takeaway: "t" });
   writeSessionDraft("s", { action: "", body: "b" });
@@ -151,10 +145,8 @@ const nearly = fc.oneof(
   fc.array(
     fc.record({
       code: fc.constantFrom("abcdef", "ghjkmn", 3),
-      e: fc.jsonValue(),
       name: fc.jsonValue(),
       surah: fc.constantFrom(2, "2", null),
-      t: fc.jsonValue(),
       updatedAt: fc.oneof(fc.jsonValue(), fc.constant(1e300)),
     })
   ),
@@ -196,7 +188,6 @@ describe("damaged storage", () => {
             getLocalProgress().surahTadabbur["2"]?.ayah
           ).toBeGreaterThanOrEqual(5);
           expect(getLastRead()).toMatchObject({ ayah: 5, surah: 2 });
-          expect(getEvents().at(-1)?.e.type).toBe("app_open");
           expect(loadTadabburDrafts(2)["2:1"]?.takeaway).toBe("t");
           expect(readSessionDraft("s").body).toBe("b");
           expect(SIZES.map((s) => s.key)).toContain(getSizeKey());
@@ -301,16 +292,6 @@ describe("one bad item", () => {
       surah: 94,
     });
     expect(getCircleSurah()).toStrictEqual({ setAt: 0, surah: 94 });
-  });
-
-  it("leaves the other events", () => {
-    const open = { e: { type: "app_open" }, t: 1 };
-    put(EVENTS, [open, null, { t: 2 }, { e: { type: 3 }, t: 2 }]);
-    track({ type: "followup_skipped" });
-    expect(getEvents().map((s) => s.e.type)).toStrictEqual([
-      "app_open",
-      "followup_skipped",
-    ]);
   });
 
   it("reads a Khatm plan with an impossible start day as none", () => {
@@ -474,15 +455,5 @@ describe("shapes earlier versions wrote", () => {
     expect(getReadView()).toBe("reading");
     store.set("mindfulverse.readView.v1", "both");
     expect(getReadView()).toBe("translation");
-  });
-
-  it("stay in the event log after their event was removed from the app", () => {
-    const old = [
-      { e: { amount: 3, type: "pay_intent" }, t: 1 },
-      { e: { type: "dhikr_done" }, t: 2 },
-    ];
-    put(EVENTS, old);
-    track({ type: "app_open" });
-    expect((stored(EVENTS) as unknown[]).slice(0, 2)).toStrictEqual(old);
   });
 });

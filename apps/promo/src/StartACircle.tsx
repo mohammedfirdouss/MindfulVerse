@@ -1,7 +1,6 @@
 // "Start a circle": a 9:16 how-to in three steps (name it, pick a surah,
 // share the link), then what a friend sees. Every screen in a phone or a card
-// is a capture of the running app with invented test data
-// (scripts/capture-three.mjs); the typing, taps, the surah list and the plain
+// is a capture of the running app with invented test data; the typing, taps, the surah list and the plain
 // chat bubble are drawn on top.
 import { AbsoluteFill } from "remotion";
 

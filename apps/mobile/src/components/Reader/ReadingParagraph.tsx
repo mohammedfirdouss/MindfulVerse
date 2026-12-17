@@ -1,6 +1,6 @@
 import { toArabicDigits } from "@mindfulverse/core/divisions";
 import type { Ayah } from "@mindfulverse/core/types";
-import { memo } from "react";
+import { Fragment, memo } from "react";
 import { Text as RNText } from "react-native";
 
 import { type as typeScale, useTheme } from "../../theme";
@@ -12,7 +12,11 @@ import { RecitedWords } from "./RecitedWords";
  *  `.reading-text`), each ayah closed by its Arabic-Indic number. Tapping a
  *  verse selects it. Nested <Text> spans keep it one shaped paragraph; no
  *  letterSpacing anywhere. `activeAyah` is the selected/flashed verse, if it
- *  falls in this paragraph, so only that row re-renders. */
+ *  falls in this paragraph, so only that row re-renders.
+ *
+ *  TalkBack: React Native makes each run of text in a pressable span a link,
+ *  read by its text (Android ignores a label there). A nested run becomes a
+ *  second link that does nothing, hence role="none" on the number. */
 export const ReadingParagraph = memo(
   ({
     chunk,
@@ -41,28 +45,30 @@ export const ReadingParagraph = memo(
         }}
       >
         {chunk.ayahs.map((a) => (
-          <RNText
-            key={a.verseKey}
-            onPress={() => onSelect(a)}
-            suppressHighlighting
-            style={
-              a.ayah === activeAyah || a.ayah === reciting?.ayah
-                ? { backgroundColor: colors.indigoWash }
-                : undefined
-            }
-          >
-            {a.ayah === reciting?.ayah ? (
-              <RecitedWords arabic={a.arabic} words={reciting.words} />
-            ) : (
-              a.arabic
-            )}
-            {/* no-break space keeps the number on the verse's last line (web: nowrap) */}
-            {" "}
-            <RNText style={{ color: colors.indigo }}>
-              {toArabicDigits(a.ayah)}
+          <Fragment key={a.verseKey}>
+            <RNText
+              onPress={() => onSelect(a)}
+              suppressHighlighting
+              style={
+                a.ayah === activeAyah || a.ayah === reciting?.ayah
+                  ? { backgroundColor: colors.indigoWash }
+                  : undefined
+              }
+            >
+              {a.ayah === reciting?.ayah ? (
+                <RecitedWords arabic={a.arabic} words={reciting.words} />
+              ) : (
+                a.arabic
+              )}
+              {/* no-break space keeps the number on the verse's last line (web: nowrap) */}
+              {" "}
+              <RNText role="none" style={{ color: colors.indigo }}>
+                {toArabicDigits(a.ayah)}
+              </RNText>
             </RNText>
+            {/* Outside the verse: inside, TalkBack would stop on it as a blank link. */}
             {a.ayah === chunk.last ? "" : " "}
-          </RNText>
+          </Fragment>
         ))}
       </ArabicText>
     );

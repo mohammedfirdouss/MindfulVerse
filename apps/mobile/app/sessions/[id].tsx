@@ -1,8 +1,7 @@
 // A topic session, stepped through verbatim. Port of web's
-// pages/SessionPlayer.tsx (same flow, copy, progress and analytics).
+// pages/SessionPlayer.tsx (same flow, copy and progress).
 //
 // Phases: -1 = intro, 0..steps-1 = a step, steps = the journal screen.
-import { track } from "@mindfulverse/core/analytics";
 import { loadSessions } from "@mindfulverse/core/data";
 import {
   getSessionProgress,
@@ -46,12 +45,10 @@ type LoadStatus =
   | { kind: "notfound" }
   | { kind: "ready"; session: TadabburSession };
 
-function leave() {
-  if (router.canGoBack()) {
-    router.back();
-  } else {
-    router.replace("/sessions");
-  }
+/** Back to the list of themes if it is open underneath, else in place of this
+ *  screen, so the list is never on the stack twice. */
+function openTadabbur() {
+  router.dismissTo("/sessions");
 }
 
 /** Keyboard-aware scrolling page shared by every phase. */
@@ -177,7 +174,7 @@ export default function SessionPlayer() {
         </Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.md }}>
           <Button title="Try again" onPress={() => setAttempt((x) => x + 1)} />
-          <Button kind="secondary" title="Tadabbur" onPress={leave} />
+          <Button kind="secondary" title="Tadabbur" onPress={openTadabbur} />
         </View>
       </Card>
     );
@@ -189,7 +186,7 @@ export default function SessionPlayer() {
         <Text variant="h2">This theme isn’t here</Text>
         <Text variant="muted">Choose another one in Tadabbur.</Text>
         <View style={{ alignItems: "flex-start" }}>
-          <Button kind="secondary" title="Tadabbur" onPress={leave} />
+          <Button kind="secondary" title="Tadabbur" onPress={openTadabbur} />
         </View>
       </Card>
     );
@@ -203,7 +200,6 @@ function SessionFlow({ session }: { session: TadabburSession }) {
   const surahNames = useSurahNames();
   const [arabicScale] = useState(() => scaleFor(getSizeKey()));
   const [phase, setPhase] = useState(-1);
-  const started = useRef(false);
   const { onFocusInput, page, toTop } = usePage(session.title);
 
   const saved = useMemo(() => getSessionProgress(session.id), [session.id]);
@@ -221,14 +217,6 @@ function SessionFlow({ session }: { session: TadabburSession }) {
       recordSessionStep(session.id, phase);
     }
   }, [phase, stepCount, session.id]);
-
-  function begin(at = 0) {
-    if (!started.current) {
-      track({ sessionId: session.id, type: "session_start" });
-      started.current = true;
-    }
-    setPhase(at);
-  }
 
   if (phase < 0) {
     return page(
@@ -250,17 +238,17 @@ function SessionFlow({ session }: { session: TadabburSession }) {
           style={{ flexDirection: "row", flexWrap: "wrap", gap: space.md }}
         >
           {resumeStep === null ? (
-            <Button title="Begin" onPress={() => begin()} />
+            <Button title="Begin" onPress={() => setPhase(0)} />
           ) : (
             <>
               <Button
                 title={`Continue from step ${resumeStep + 1}`}
-                onPress={() => begin(resumeStep)}
+                onPress={() => setPhase(resumeStep)}
               />
               <Button
                 kind="secondary"
                 title="Start from the beginning"
-                onPress={() => begin()}
+                onPress={() => setPhase(0)}
               />
             </>
           )}
@@ -275,7 +263,7 @@ function SessionFlow({ session }: { session: TadabburSession }) {
         session={session}
         reduce={reduce}
         onFocusInput={onFocusInput}
-        onDone={leave}
+        onDone={openTadabbur}
       />
     );
   }

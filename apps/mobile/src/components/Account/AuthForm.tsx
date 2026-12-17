@@ -1,6 +1,5 @@
 // Signed-out state of /account, the same steps and words as web's Account.tsx:
 // Google, sign in, create an account, set a new password, and the emailed codes.
-import { track } from "@mindfulverse/core/analytics";
 import { openAuthSessionAsync } from "expo-web-browser";
 import { useEffect, useRef, useState } from "react";
 import type { TextInputInstance } from "react-native";
@@ -147,16 +146,15 @@ export function AuthForm({
     }
   }
 
-  async function finish(type: "account_signin" | "account_signup") {
-    track({ method: "password", type });
+  async function finish() {
     switchMode("signin");
     await onSignedIn();
   }
 
-  async function settle(
-    { needsCode, problem }: SignInOutcome,
-    type: "account_signin" | "account_signup"
-  ): Promise<string | null> {
+  async function settle({
+    needsCode,
+    problem,
+  }: SignInOutcome): Promise<string | null> {
     if (problem) {
       return problem;
     }
@@ -165,7 +163,7 @@ export function AuthForm({
       setPendingVerification(true);
       setNotice("Check your email for a 6-digit code.");
     } else {
-      await finish(type);
+      await finish();
     }
     return null;
   }
@@ -181,16 +179,13 @@ export function AuthForm({
     }
     void send(async () => {
       if (mode === "signup") {
-        return await settle(await signUp(address, password), "account_signup");
+        return await settle(await signUp(address, password));
       }
       if (mode === "signin") {
-        return await settle(await signIn(address, password), "account_signin");
+        return await settle(await signIn(address, password));
       }
       if (resetCodeSent) {
-        return await settle(
-          await resetPassword(address, otp, password),
-          "account_signin"
-        );
+        return await settle(await resetPassword(address, otp, password));
       }
       const problem = await sendCode(address, "forget-password");
       if (!problem) {
@@ -204,7 +199,6 @@ export function AuthForm({
   }
 
   function google() {
-    track({ method: "google", type: "account_signin" });
     void send(async () => {
       const started = await startGoogleSignIn();
       if ("problem" in started) {
@@ -238,7 +232,7 @@ export function AuthForm({
     void send(async () => {
       const problem = await confirmEmail(address, otp);
       if (!problem) {
-        await finish("account_signup");
+        await finish();
       }
       return problem;
     });

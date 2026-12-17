@@ -32,6 +32,7 @@ import {
 import { surahPageLabel } from "../../../src/components/Tadabbur/intention";
 import { parseSurahParam } from "../../../src/components/Tadabbur/logic";
 import { SurahReflection } from "../../../src/components/Tadabbur/SurahReflection";
+import { openTab } from "../../../src/openTab";
 import { space, useTheme } from "../../../src/theme";
 import {
   Button,
@@ -45,14 +46,6 @@ import { FadeRise, useReducedMotion } from "../../../src/ui/FadeRise";
 import { TadabburIcon } from "../../../src/ui/icons";
 
 type Exporting = "pdf" | "txt" | null;
-
-function backToJournal() {
-  if (router.canGoBack()) {
-    router.back();
-  } else {
-    router.replace("/journal");
-  }
-}
 
 export default function SurahJournalScreen() {
   const { surah } = useLocalSearchParams<{ surah: string }>();
@@ -137,7 +130,7 @@ function SurahJournalPage({ surah }: { surah: number | null }) {
             <Button
               kind="secondary"
               title="Back to your reflections"
-              onPress={backToJournal}
+              onPress={() => openTab(router, "/journal")}
             />
           </View>
         </Card>
@@ -183,7 +176,7 @@ function SurahJournalPage({ surah }: { surah: number | null }) {
   }
 
   return (
-    <Screen edges="bottom">
+    <Screen edges="bottom" avoidKeyboard>
       <Stack.Screen options={{ title: name }} />
       <FadeRise reduce={reduce} style={{ gap: space.md }}>
         <View>

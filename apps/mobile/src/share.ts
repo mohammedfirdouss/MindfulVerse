@@ -1,10 +1,8 @@
-import { track } from "@mindfulverse/core/analytics";
 import { loadSurahs } from "@mindfulverse/core/data";
 import { surahNameInTime, verseShareText } from "@mindfulverse/core/shareText";
 import type { Ayah } from "@mindfulverse/core/types";
 // Verse sharing for every screen (Check-in, Reader, Tadabbur): web's
-// lib/share.ts on the native share sheet. Same text, the same `share_verse`
-// event (fired on the tap, before the sheet opens, with the screen's `where`),
+// lib/share.ts on the native share sheet. Same text,
 // and one feedback rule:
 //   - "Shared ✓" only when the OS says so: iOS reports sharedAction after a
 //     share and dismissedAction when the sheet is closed. Android always
@@ -29,11 +27,7 @@ export const SHARED_LABEL = "Shared ✓";
 export const SHARE_FAILED_LABEL = "Couldn’t share";
 
 /** Opens the share sheet for one verse. Never throws. */
-export async function shareVerse(
-  ayah: Ayah,
-  where: string
-): Promise<ShareOutcome> {
-  track({ type: "share_verse", verseKey: ayah.verseKey, where });
+export async function shareVerse(ayah: Ayah): Promise<ShareOutcome> {
   try {
     const name = await surahNameInTime(ayah.surah, loadSurahs());
     const r = await Share.share({ message: verseShareText(ayah, name) });
@@ -46,7 +40,7 @@ export async function shareVerse(
 /** One share action's state: `label` is "Shared ✓" or "Couldn’t share" for a
  *  few seconds after a tap (announced to screen readers), otherwise null, so
  *  buttons render `label ?? "Share"`. */
-export function useShareVerse(where: string) {
+export function useShareVerse() {
   const [label, setLabel] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const mounted = useRef(true);
@@ -58,31 +52,28 @@ export function useShareVerse(where: string) {
     []
   );
 
-  const share = useCallback(
-    async (a: Ayah) => {
-      const outcome = await shareVerse(a, where);
-      if (!mounted.current) {
-        return;
-      }
-      clearTimeout(timer.current);
-      const next =
-        outcome === "shared"
-          ? SHARED_LABEL
-          : outcome === "failed"
-            ? SHARE_FAILED_LABEL
-            : null;
-      setLabel(next);
-      if (!next) {
-        return;
-      }
-      AccessibilityInfo.announceForAccessibility(next);
-      timer.current = setTimeout(
-        () => mounted.current && setLabel(null),
-        outcome === "failed" ? 3000 : 2000
-      );
-    },
-    [where]
-  );
+  const share = useCallback(async (a: Ayah) => {
+    const outcome = await shareVerse(a);
+    if (!mounted.current) {
+      return;
+    }
+    clearTimeout(timer.current);
+    const next =
+      outcome === "shared"
+        ? SHARED_LABEL
+        : outcome === "failed"
+          ? SHARE_FAILED_LABEL
+          : null;
+    setLabel(next);
+    if (!next) {
+      return;
+    }
+    AccessibilityInfo.announceForAccessibility(next);
+    timer.current = setTimeout(
+      () => mounted.current && setLabel(null),
+      outcome === "failed" ? 3000 : 2000
+    );
+  }, []);
 
   return { label, share };
 }

@@ -119,3 +119,75 @@ test("the welcome page leads into the app, and / stays Home", async ({
   await expect(front).toBeHidden();
   await server.close();
 });
+
+/** Wait until the page stops moving, then say how far down it is. */
+async function settledScroll(page: Page): Promise<number> {
+  let last = -1;
+  await expect
+    .poll(async () => {
+      const y = await page.evaluate(() => window.scrollY);
+      const still = y === last;
+      last = y;
+      return still;
+    })
+    .toBe(true);
+  return last;
+}
+
+test("Back and Forward return to the same place", async ({ page }) => {
+  const at = async (y: number) =>
+    expect
+      .poll(async () => Math.abs((await settledScroll(page)) - y))
+      .toBeLessThan(3);
+
+  await page.goto("/read");
+  const link = page.getByRole("link", { name: "Surah 100," });
+  await link.scrollIntoViewIfNeeded();
+  const list = await settledScroll(page);
+  expect(list).toBeGreaterThan(1000);
+
+  await link.click();
+  await expect(page.locator("#v1")).toBeVisible();
+  await at(0);
+  await page.locator("#v9").scrollIntoViewIfNeeded();
+  const verse = await settledScroll(page);
+  expect(verse).toBeGreaterThan(100);
+
+  await page.goBack();
+  await at(list);
+  await page.goForward();
+  await at(verse);
+
+  await page.getByRole("button", { name: "Text size" }).click();
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.goBack();
+  await at(list);
+});
+
+test("a reloaded verse link still opens at its verse", async ({ page }) => {
+  await page.goto("/read/18?v=50");
+  const verse = page.locator("#v50");
+  await expect(verse).toBeInViewport();
+  const top = await settledScroll(page);
+  expect(top).toBeGreaterThan(1000);
+
+  await page.reload();
+  await expect(verse).toBeInViewport();
+  expect(Math.abs((await settledScroll(page)) - top)).toBeLessThan(3);
+});
+
+test("Skip to main content doesn't go to an old place", async ({ page }) => {
+  await page.goto("/read");
+  await page.getByRole("link", { name: "Surah 100," }).scrollIntoViewIfNeeded();
+  expect(await settledScroll(page)).toBeGreaterThan(1000);
+  const menu = page.getByRole("navigation", { name: "Sidebar navigation" });
+  await menu.getByRole("link", { name: "Home" }).click();
+  await menu.getByRole("link", { name: "Read" }).click();
+  await expect.poll(() => settledScroll(page)).toBe(0);
+
+  await page.getByRole("link", { name: "Skip to main content" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/#main-content$/u);
+  expect(await settledScroll(page)).toBeLessThan(200);
+});
