@@ -9,6 +9,7 @@ import type { JournalGroup } from "@mindfulverse/core/journalGroups";
 import { latestSurahTadabbur } from "@mindfulverse/core/progress";
 import { useAccount } from "@mindfulverse/core/sync/auth";
 import {
+  backupNeedsAttention,
   getSyncStatus,
   onSyncStatus,
   statusLabel,
@@ -86,32 +87,67 @@ interface Section {
   data: JournalEntry[];
 }
 
-/** A surah group's two ways on, each a full 44dp tap target. */
-function SurahLinks({ surah }: { surah: number }) {
+/** A group's name and count. A surah's name opens its page, with one link to
+ *  carry on with its tadabbur. */
+function GroupHead({ group, title }: { group: JournalGroup; title: string }) {
   const { colors } = useTheme();
-  const params = { surah: String(surah) };
-  const linkText = { color: colors.indigo, fontSize: 14.5, lineHeight: 22 };
+  const n = group.entries.length;
+  const params = { surah: String(group.surah) };
   const press = ({ pressed }: { pressed: boolean }) => ({
     justifyContent: "center" as const,
     minHeight: 44,
     opacity: pressed ? 0.6 : 1,
   });
+  const name = (
+    <Text
+      variant="h2"
+      style={{
+        fontSize: 20,
+        lineHeight: 28,
+        textDecorationLine: group.surah ? "underline" : "none",
+      }}
+    >
+      {title}
+    </Text>
+  );
   return (
     <View
-      style={{ columnGap: space.md, flexDirection: "row", flexWrap: "wrap" }}
+      style={{
+        alignItems: "flex-start",
+        columnGap: space.md,
+        flexDirection: "row",
+        justifyContent: "space-between",
+        marginBottom: space.sm + 4,
+        marginTop: space.lg,
+      }}
     >
-      <LinkPressable
-        href={{ params, pathname: "/tadabbur/[surah]" }}
-        style={press}
-      >
-        <Text style={linkText}>Continue this surah’s tadabbur</Text>
-      </LinkPressable>
-      <LinkPressable
-        href={{ params, pathname: "/tadabbur/journal/[surah]" }}
-        style={press}
-      >
-        <Text style={linkText}>Your page on this surah</Text>
-      </LinkPressable>
+      <View style={{ flexShrink: 1 }}>
+        {group.surah ? (
+          <LinkPressable
+            href={{ params, pathname: "/tadabbur/journal/[surah]" }}
+            accessibilityLabel={`Your page on ${title}`}
+            style={press}
+          >
+            {name}
+          </LinkPressable>
+        ) : (
+          name
+        )}
+        <Text variant="muted" style={{ fontSize: 14.5, lineHeight: 22 }}>
+          {n === 1 ? "1 reflection" : `${n} reflections`}
+        </Text>
+      </View>
+      {group.surah ? (
+        <LinkPressable
+          href={{ params, pathname: "/tadabbur/[surah]" }}
+          accessibilityLabel={`Continue ${title}`}
+          style={press}
+        >
+          <Text style={{ color: colors.indigo, fontSize: 16, lineHeight: 24 }}>
+            Continue
+          </Text>
+        </LinkPressable>
+      ) : null}
     </View>
   );
 }
@@ -234,60 +270,57 @@ export default function Journal() {
     }
   }
 
-  // Signed in, the line only exists to carry the sync status — skip it
-  // entirely when there is no wording for the current status.
-  const showStatus =
-    !loading &&
-    (entries.length >= 3 || !!user) &&
-    (!user || statusLabel(status) !== "");
+  const syncLine =
+    user && entries.length > 0 && statusLabel(status) !== ""
+      ? statusLabel(status)
+      : null;
+  const syncProblem = backupNeedsAttention(status);
+  const noteStyle = { fontSize: 15.6, lineHeight: 24 };
 
   const header = (
-    <View style={{ gap: space.md, marginBottom: space.md }}>
-      <View>
+    <View style={{ gap: space.sm, marginBottom: space.sm }}>
+      <View
+        style={{
+          alignItems: "center",
+          columnGap: space.md,
+          flexDirection: "row",
+          flexWrap: "wrap",
+          justifyContent: "space-between",
+        }}
+      >
         <Text variant="h1">Your reflections</Text>
-        {user && entries.length > 0 ? (
-          <Text variant="muted">Backed up to your account.</Text>
+        {entries.length > 0 ? (
+          <Button
+            kind="ghost"
+            title={exporting ? "Preparing…" : "Share"}
+            accessibilityLabel="Share your journal as text"
+            accessibilityHint="Opens the share sheet with your journal as plain text"
+            busy={exporting}
+            onPress={() => void shareText()}
+          />
         ) : null}
       </View>
-      {entries.length > 0 ? (
-        <View style={{ gap: space.md }}>
-          {showStatus ? (
-            <Text
-              variant="soft"
-              style={{ fontSize: 15.6, lineHeight: 24 }}
-              accessibilityLiveRegion="polite"
-            >
-              {user ? (
-                statusLabel(status)
-              ) : (
-                <>
-                  Entries live only on this device.{" "}
-                  <Link href="/account" style={{ color: colors.indigo }}>
-                    Sign in
-                  </Link>{" "}
-                  to back them up.
-                </>
-              )}
-            </Text>
-          ) : null}
-          <View style={{ alignItems: "flex-start" }}>
-            <Button
-              kind="secondary"
-              title={exporting ? "Preparing your journal…" : "Share as text"}
-              accessibilityHint="Opens the share sheet with your journal as plain text"
-              busy={exporting}
-              onPress={() => void shareText()}
-            />
-          </View>
-          {exportError ? (
-            <Text
-              style={{ color: colors.kola }}
-              accessibilityLiveRegion="assertive"
-            >
-              {exportError}
-            </Text>
-          ) : null}
-        </View>
+      {exportError ? (
+        <Text
+          style={{ color: colors.kola }}
+          accessibilityLiveRegion="assertive"
+        >
+          {exportError}
+        </Text>
+      ) : null}
+      {syncLine && syncProblem ? (
+        <Text variant="soft" style={noteStyle} accessibilityLiveRegion="polite">
+          {syncLine}
+        </Text>
+      ) : null}
+      {!loading && !user && entries.length >= 3 ? (
+        <Text variant="soft" style={noteStyle}>
+          Entries live only on this device.{" "}
+          <Link href="/account" style={{ color: colors.indigo }}>
+            Sign in
+          </Link>{" "}
+          to back them up.
+        </Text>
       ) : null}
     </View>
   );
@@ -307,32 +340,16 @@ export default function Journal() {
         }}
         ListHeaderComponent={header}
         ListEmptyComponent={<EmptyJournal />}
+        ListFooterComponent={
+          syncLine && !syncProblem ? (
+            <Text variant="muted" style={{ marginTop: space.lg }}>
+              {syncLine}
+            </Text>
+          ) : undefined
+        }
         renderSectionHeader={({ section }) => {
-          const { group: g, title } = section as Section;
-          const n = g.entries.length;
-          return (
-            <View
-              accessibilityRole="header"
-              style={{
-                borderBottomColor: colors.indigoWash,
-                borderBottomWidth: 2,
-                marginBottom: space.md,
-                marginTop: space.lg,
-                paddingBottom: space.sm,
-              }}
-            >
-              <Text variant="h2" style={{ fontSize: 19.5, lineHeight: 26 }}>
-                {title}
-              </Text>
-              <Text
-                variant="muted"
-                style={{ fontSize: 14.5, lineHeight: 22, marginTop: 2 }}
-              >
-                {n === 1 ? "1 reflection" : `${n} reflections`}
-              </Text>
-              {g.surah ? <SurahLinks surah={g.surah} /> : null}
-            </View>
-          );
+          const { group, title } = section as Section;
+          return <GroupHead group={group} title={title} />;
         }}
         ItemSeparatorComponent={RowSeparator}
         renderItem={({ item }) => (

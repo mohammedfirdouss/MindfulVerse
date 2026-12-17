@@ -172,6 +172,12 @@ export function statusLabel(s: SyncStatus): string {
   }
 }
 
+/** Statuses where the journal isn't safely backed up, so the line about it
+ *  belongs at the top of the page. */
+export function backupNeedsAttention(s: SyncStatus): boolean {
+  return s === "offline" || s === "error" || s === "switched-account";
+}
+
 export function makeDebounced(fn: () => void, ms: number): () => void {
   let t: ReturnType<typeof setTimeout> | undefined;
   return () => {

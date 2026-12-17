@@ -1,35 +1,34 @@
-import {
-  PART_ORDER,
-  parseTadabburBody,
-  TADABBUR_LABELS,
-} from "@mindfulverse/core/tadabburBody";
-import type { TadabburParts } from "@mindfulverse/core/tadabburBody";
+import { viewReflection } from "@mindfulverse/core/reflectionView";
+import type { ReflectionView } from "@mindfulverse/core/reflectionView";
 
 import "../pages/surah-journal.css";
 
-/** Every labelled part that has text, in the order bodies are written. Walks
- *  the whole PART_ORDER so no saved part, old or new, is ever left out. */
-export function PartList({ parts }: { parts: TadabburParts }) {
+function FeelingTags({ feelings }: { feelings: string[] }) {
+  return feelings.length > 0 ? (
+    <ul className="feeling-tags" aria-label="How it made you feel">
+      {feelings.map((f) => (
+        <li key={f}>{f}</li>
+      ))}
+    </ul>
+  ) : null;
+}
+
+/** A reflection: feelings as tags, then the words as they were written. */
+export function ReflectionText({ view }: { view: ReflectionView }) {
   return (
     <>
-      {PART_ORDER.map((key) =>
-        parts[key] ? (
-          <p key={key} className="sj-part">
-            <span className="sj-label">{TADABBUR_LABELS[key]}</span>
-            {parts[key]}
-          </p>
-        ) : null
-      )}
+      <FeelingTags feelings={view.feelings} />
+      {view.words.map((w) => (
+        <p key={w.key} className="sj-part reflection-words">
+          {w.label && <span className="sj-label">{w.label}</span>}
+          {w.text}
+        </p>
+      ))}
     </>
   );
 }
 
-/** A journal entry's text: labelled parts (Feeling, Takeaway…) when it was
- *  written that way, otherwise the text as written. Same on every page. */
+/** A journal entry's text. Same on every page. */
 export default function EntryBody({ body }: { body: string }) {
-  const parts = parseTadabburBody(body);
-  if (!parts) {
-    return <p className="sj-part">{body}</p>;
-  }
-  return <PartList parts={parts} />;
+  return <ReflectionText view={viewReflection(body)} />;
 }

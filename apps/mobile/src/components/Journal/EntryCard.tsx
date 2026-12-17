@@ -1,18 +1,33 @@
 import { parseVerseKey } from "@mindfulverse/core/data";
+import {
+  feelingOnlyDraft,
+  shownPrompt,
+  viewReflection,
+} from "@mindfulverse/core/reflectionView";
 import type { Ayah, JournalEntry } from "@mindfulverse/core/types";
-// One reflection (web Journal.tsx EntryCard): date, the verse it was written
-// about, the session it came from, prompt, body, and a quiet delete that
-// confirms with Alert.alert instead of web's inline "Yes, delete / Keep".
+// One reflection (web Journal.tsx EntryCard): the words first, then the verse
+// they were written about, and a quiet delete that confirms with Alert.alert
+// instead of web's inline "Yes, delete / Keep".
 import { Alert, Pressable, View } from "react-native";
 
 import { space, useTheme } from "../../theme";
-import { ArabicText, Card, LinkPressable, Text } from "../../ui";
+import { ArabicText, LinkPressable, Text } from "../../ui";
 import { entryVerseKey, formatDate } from "./journalText";
+import { ReflectionCard, ReflectionText } from "./ReflectionText";
 
-// Web shows the entry's verse at 1.35rem against .arabic's 1.9rem.
-const ENTRY_ARABIC = 1.35 / 1.9;
+// Web's 1.25rem, or 1.5rem when the verse leads, against .arabic's 1.9rem.
+const VERSE_ARABIC = 1.25 / 1.9;
+const LEAD_ARABIC = 1.5 / 1.9;
 
-function EntryVerse({ verseKey, ayah }: { verseKey: string; ayah: Ayah }) {
+function EntryVerse({
+  verseKey,
+  ayah,
+  lead,
+}: {
+  verseKey: string;
+  ayah: Ayah;
+  lead: boolean;
+}) {
   const { colors } = useTheme();
   const { surah, ayah: n } = parseVerseKey(verseKey);
   return (
@@ -23,21 +38,20 @@ function EntryVerse({ verseKey, ayah }: { verseKey: string; ayah: Ayah }) {
       }}
       accessibilityLabel={`Verse ${verseKey}: ${ayah.translation}. Open in the reader.`}
       style={({ pressed }) => ({
-        borderLeftColor: colors.indigoWash,
-        borderLeftWidth: 3,
+        borderTopColor: colors.line,
+        borderTopWidth: lead ? 0 : 1,
         opacity: pressed ? 0.7 : 1,
-        paddingLeft: 14,
+        paddingTop: lead ? 0 : 12,
       })}
     >
-      <ArabicText scale={ENTRY_ARABIC}>{ayah.arabic}</ArabicText>
+      <ArabicText scale={lead ? LEAD_ARABIC : VERSE_ARABIC}>
+        {ayah.arabic}
+      </ArabicText>
       <Text
-        variant="soft"
-        style={{ fontSize: 16.2, lineHeight: 25, marginTop: 4 }}
+        variant="translation"
+        style={{ fontSize: 16, lineHeight: 26, marginTop: 4 }}
       >
         {ayah.translation}
-      </Text>
-      <Text variant="eyebrow" style={{ marginTop: 4 }}>
-        {verseKey}
       </Text>
     </LinkPressable>
   );
@@ -73,14 +87,30 @@ export function EntryCard({
     ]);
   }
 
+  const prompt = shownPrompt(entry);
+  // Only feelings so far: the verse leads, with a way to say more.
+  const addWordsTo =
+    verseRef && feelingOnlyDraft(entry) ? parseVerseKey(verseRef) : null;
+  const verseBlock =
+    verseRef && verse ? (
+      <EntryVerse verseKey={verseRef} ayah={verse} lead={addWordsTo !== null} />
+    ) : null;
+
   return (
-    <Card>
-      <Text variant="muted" style={{ fontSize: 13.6, lineHeight: 20 }}>
-        {formatDate(entry.createdAt)}
-      </Text>
-      {verseRef && verse ? (
-        <EntryVerse verseKey={verseRef} ayah={verse} />
-      ) : null}
+    <ReflectionCard>
+      <View
+        style={{
+          columnGap: space.md,
+          flexDirection: "row",
+          flexWrap: "wrap",
+          justifyContent: "space-between",
+        }}
+      >
+        <Text variant="muted" style={{ fontSize: 13.6, lineHeight: 20 }}>
+          {formatDate(entry.createdAt)}
+        </Text>
+        {verseRef ? <Text variant="eyebrow">{verseRef}</Text> : null}
+      </View>
       {sessionRef ? (
         <LinkPressable
           href={{ params: { id: sessionRef }, pathname: "/sessions/[id]" }}
@@ -91,21 +121,53 @@ export function EntryCard({
           </Text>
         </LinkPressable>
       ) : null}
-      {entry.prompt ? (
-        <Text style={{ color: colors.inkSoft, fontStyle: "italic" }}>
-          {entry.prompt}
+      {prompt ? (
+        <Text variant="muted" style={{ fontSize: 14.5, lineHeight: 21 }}>
+          {prompt}
         </Text>
       ) : null}
-      <Text selectable>{entry.body}</Text>
-      <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
+      {addWordsTo ? verseBlock : null}
+      <ReflectionText view={viewReflection(entry.body)} />
+      {addWordsTo ? null : verseBlock}
+      <View
+        style={{
+          alignItems: "center",
+          flexDirection: "row",
+          justifyContent: "space-between",
+        }}
+      >
+        {addWordsTo ? (
+          <LinkPressable
+            href={{
+              params: {
+                edit: entry.id,
+                surah: String(addWordsTo.surah),
+                v: String(addWordsTo.ayah),
+              },
+              pathname: "/tadabbur/[surah]",
+            }}
+            style={({ pressed }) => ({
+              justifyContent: "center",
+              minHeight: 44,
+              opacity: pressed ? 0.6 : 1,
+            })}
+          >
+            <Text style={{ color: colors.indigo, fontSize: 16 }}>
+              Add a few words
+            </Text>
+          </LinkPressable>
+        ) : (
+          <View />
+        )}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Delete this reflection"
           onPress={confirmDelete}
           hitSlop={space.sm}
           style={({ pressed }) => ({
+            justifyContent: "center",
+            minHeight: 44,
             opacity: pressed ? 0.6 : 1,
-            paddingVertical: space.xs,
           })}
         >
           <Text style={{ color: colors.kola, fontSize: 14.5, lineHeight: 22 }}>
@@ -113,6 +175,6 @@ export function EntryCard({
           </Text>
         </Pressable>
       </View>
-    </Card>
+    </ReflectionCard>
   );
 }

@@ -27,6 +27,7 @@ import {
 import { getSizeKey, scaleFor } from "@mindfulverse/core/readingPrefs";
 import { EMPTY_REFLECTION } from "@mindfulverse/core/reflectionPrompts";
 import type { ReflectionDraft } from "@mindfulverse/core/reflectionPrompts";
+import { draftToAddWords } from "@mindfulverse/core/reflectionView";
 import {
   loadTadabburDrafts,
   saveTadabburDraft,
@@ -113,7 +114,11 @@ function leave() {
 }
 
 function TadabburPage() {
-  const params = useLocalSearchParams<{ surah: string; v?: string }>();
+  const params = useLocalSearchParams<{
+    surah: string;
+    v?: string;
+    edit?: string;
+  }>();
   const surahNumber = parseSurahParam(params.surah);
   const validSurah = surahNumber !== null;
   const n = surahNumber ?? 0;
@@ -146,11 +151,17 @@ function TadabburPage() {
   if (drafts.current === null) {
     drafts.current = validSurah ? loadTadabburDrafts(n) : {};
   }
-  // The kept entry each verse is editing, so keeping again replaces it.
-  const replacing = useRef<Record<string, string | null>>({});
-  const onReplacing = useCallback((verseKey: string, id: string | null) => {
-    replacing.current[verseKey] = id;
-  }, []);
+  // "Add a few words" in the journal: open that reflection to add to, unless
+  // there is already a draft on the verse.
+  const editOpened = useRef(false);
+  if (!editOpened.current) {
+    editOpened.current = true;
+    const verseKey = `${n}:${String(params.v ?? "")}`;
+    const draft = draftToAddWords(getEntries(), params.edit, verseKey);
+    if (draft && !drafts.current[verseKey]) {
+      drafts.current[verseKey] = draft;
+    }
+  }
   const onDraft = useCallback(
     (verseKey: string, d: ReflectionDraft) => {
       if (drafts.current) {
@@ -552,9 +563,21 @@ function TadabburPage() {
           justifyContent: "space-between",
         }}
       >
-        <Text variant="eyebrow" accessibilityLiveRegion="polite">
-          Verse {phase + 1} of {count}
-        </Text>
+        <View
+          accessible
+          accessibilityRole="text"
+          accessibilityLabel={`Verse ${phase + 1} of ${count}`}
+          accessibilityLiveRegion="polite"
+          style={{ backgroundColor: colors.indigoWash, flex: 1, height: 3 }}
+        >
+          <View
+            style={{
+              backgroundColor: colors.indigo,
+              height: 3,
+              width: `${((phase + 1) / count) * 100}%`,
+            }}
+          />
+        </View>
         <Button
           kind="ghost"
           title="Go to a verse"
@@ -620,8 +643,6 @@ function TadabburPage() {
           name={name}
           initial={drafts.current?.[a.verseKey] ?? EMPTY_REFLECTION}
           onDraft={onDraft}
-          replacing={replacing.current[a.verseKey] ?? null}
-          onReplacing={onReplacing}
           onFocusInput={onFocusInput}
         />
       </FadeRise>

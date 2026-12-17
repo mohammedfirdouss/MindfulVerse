@@ -22,6 +22,8 @@ import { useEffect, useId, useState } from "react";
 
 import SaveFailed from "./SaveFailed";
 
+import "../pages/tadabbur.css";
+
 const P = SURAH_REFLECTION_PROMPTS;
 
 /** A reflection on the whole surah: which passage spoke most, why, and
