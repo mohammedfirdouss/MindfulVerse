@@ -477,7 +477,8 @@ export default function Account() {
             onClose={() => setAsking(null)}
           >
             <p>
-              This clears this device. The other account’s backup stays safe.
+              This clears the journal, progress and drafts on this device, and
+              leaves its circles. What the other account backed up stays safe.
             </p>
           </ConfirmDialog>
         )}

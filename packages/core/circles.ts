@@ -695,10 +695,13 @@ async function refreshOne(
 ): Promise<Circle | null> {
   const result = await fetcher(cached.code);
   if (result.ok) {
-    if (isCircleJoined(cached.code) && !sameCircle(cached, result.value)) {
-      writeJoined(result.value);
+    // Left while this was loading: counting it again would undo the leave.
+    if (isCircleJoined(cached.code)) {
+      if (!sameCircle(cached, result.value)) {
+        writeJoined(result.value);
+      }
+      void touchCircleMembership(cached.code);
     }
-    void touchCircleMembership(cached.code);
     return result.value;
   }
   if (result.error.kind === "not-found") {
@@ -824,6 +827,23 @@ async function sendLeave(code: string): Promise<void> {
     await call("circle_leave", { p_code: code, p_install_id: getInstallId() });
   } catch {
     // If this never arrives, the member drops out of the count after 30 days.
+  }
+}
+
+/** Leaves every circle and forgets what this device kept about them, for
+ *  "Start fresh" when another account signs in. */
+export function forgetCircles(): void {
+  for (const { code } of readList()) {
+    leaveCircle(code);
+  }
+  clearClosedCircleNames();
+  clearCircleSurah();
+  try {
+    for (const key of [JOINED_KEY, OLD_JOINED_KEY, LAST_REFLECTION_KEY]) {
+      localStorage.removeItem(key);
+    }
+  } catch {
+    /* storage blocked */
   }
 }
 

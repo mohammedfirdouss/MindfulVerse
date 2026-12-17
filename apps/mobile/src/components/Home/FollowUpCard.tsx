@@ -64,6 +64,8 @@ export function FollowUpCard({
   const [phase, setPhase] = useState<Phase>("ask");
   const phaseRef = useRef<Phase>("ask");
   phaseRef.current = phase;
+  const dueRef = useRef(due);
+  dueRef.current = due;
   const [answer, setAnswer] = useState<FollowUpAnswer | null>(null);
   const [note, setNote] = useState("");
   const [saveFailed, setSaveFailed] = useState(false);
@@ -102,15 +104,19 @@ export function FollowUpCard({
 
   // Entries can arrive after first render (sync, another device) and the tab
   // stays mounted across days: re-pick on focus or sync, never mid-note or
-  // while the acknowledgement is showing.
+  // while the acknowledgement is showing. A note on an entry no longer here
+  // (another account started fresh) is dropped.
   const recheck = useCallback(() => {
     const current = phaseRef.current;
-    if (current === "note" || current === "kept") {
+    const stillOpen =
+      dueRef.current !== null &&
+      followUpStillOpen(getEntries(), dueRef.current);
+    if (current === "kept" || (current === "note" && stillOpen)) {
       return;
     }
     const next = pickDue();
     setDue((prev) => (prev?.entry.id === next?.entry.id ? prev : next));
-    if (current === "gone" && next) {
+    if (current !== "ask" && next) {
       setAnswer(null);
       setNote("");
       fade.setValue(1);

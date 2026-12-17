@@ -70,6 +70,15 @@ export function getEvents(): StoredEvent[] {
   }
 }
 
+/** Empties the log, which says what one person opened and shared. */
+export function clearEvents(): void {
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    /* storage blocked */
+  }
+}
+
 /** Records first-seen once, then fires app_open every load. */
 export function trackAppOpen(): void {
   try {

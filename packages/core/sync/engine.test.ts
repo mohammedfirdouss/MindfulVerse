@@ -1,6 +1,6 @@
 // Account-owner guard. Runs in the "node" env with the same localStorage stub
 // pattern as syncFlags.test.ts, plus a thenable stub for the backend.
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const store = new Map<string, string>();
 vi.stubGlobal("localStorage", {
@@ -127,12 +127,18 @@ vi.mock(import("./backend"), () => ({
 }));
 
 import {
+  onJoinedCircleChange,
+  refreshJoinedCircles,
+  setCircleMemberCall,
+} from "../circles";
+import {
   dueFollowUp,
   loadFollowUpState,
   saveFollowUpState,
   skipFollowUp,
 } from "../followUps";
 import { addEntry, deleteEntry, getEntries, getTombstones } from "../journal";
+import { startKhatm } from "../khatm";
 import { recordVisit, recordLastRead, getLocalProgress } from "../progress";
 import { isDirty, onDirty } from "../syncFlags";
 import { formatTadabburBody } from "../tadabburBody";
@@ -718,7 +724,154 @@ describe("a damaged progress row in the account", () => {
     store.set("mindfulverse.lastRead.v1", "{}");
     await syncNow();
     expect(getSyncStatus()).toBe("synced");
-    expect(writtenProgress).toStrictEqual(good);
+    // The row is already right, so it is left as it was.
+    expect(progressWrites).toBe(0);
+    expect(getLocalProgress()).toStrictEqual({
+      khatm: null,
+      lastRead: good.last_read,
+      sessionProgress: good.session_progress,
+      surahTadabbur: good.surah_tadabbur,
+      visits: good.visits,
+    });
+  });
+});
+
+describe("the progress write", () => {
+  // As jsonb hands it back: keys in another order than the app writes them.
+  const saved = () => ({
+    khatm: null,
+    last_read: { at: 5, ayah: 3, surah: 2 },
+    session_progress: { b: { step: 2, completedAt: 9 }, a: { step: 1 } },
+    surah_tadabbur: { "9": { updatedAt: 4, ayah: 7 } },
+    visits: ["2026-12-01", "2026-12-02"],
+  });
+
+  it("is skipped when nothing changed, whatever the key order", async () => {
+    remoteProgress = saved();
+    await syncNow();
+    await syncNow();
+    expect(getSyncStatus()).toBe("synced");
+    expect(progressWrites).toBe(0);
+  });
+
+  it("happens once for a change made here", async () => {
+    remoteProgress = saved();
+    recordLastRead(3, 4);
+    await syncNow();
+    expect(progressWrites).toBe(1);
+    expect(writtenProgress).toMatchObject({ last_read: { ayah: 4, surah: 3 } });
+    remoteProgress = writtenProgress as Record<string, unknown>;
+    await syncNow();
+    expect(progressWrites).toBe(1);
+  });
+
+  it("is skipped for a khatm plan that is already saved", async () => {
+    startKhatm("2026-12-01");
+    await syncNow();
+    remoteProgress = structuredClone({
+      ...saved(),
+      khatm: getLocalProgress().khatm,
+    }) as Record<string, unknown>;
+    await syncNow();
+    progressWrites = 0;
+    await syncNow();
+    expect(progressWrites).toBe(0);
+  });
+
+  it("happens when the row held junk that was parsed away", async () => {
+    remoteProgress = { ...saved(), visits: [...saved().visits, null] };
+    await syncNow();
+    expect(progressWrites).toBe(1);
+    expect(writtenProgress).toStrictEqual(saved());
+  });
+
+  it("happens when the row is missing, even with nothing to save", async () => {
+    await syncNow();
+    expect(progressWrites).toBe(1);
+  });
+});
+
+describe("what the previous person left behind", () => {
+  const PERSONAL = [
+    "mindfulverse.circles.v2",
+    "mindfulverse.circle.v1",
+    "mindfulverse.circleSurah.v1",
+    "mindfulverse.circlesClosed.v1",
+    "mindfulverse.circleReflection.v1",
+    "mindfulverse.followups.v1",
+    "mindfulverse.feelingCloud.v1",
+    "mindfulverse.feelingCloudId.v1",
+    "mindfulverse.events.v1",
+  ];
+  const SETTINGS = [
+    "mindfulverse.theme.v1",
+    "mindfulverse.readScale.v1",
+    "mindfulverse.reciter.v1",
+    "mindfulverse.installId.v1",
+  ];
+  const circle = (code: string) => ({
+    code,
+    name: "Made-up friends",
+    surah: 2,
+    updatedAt: 1,
+    verse: null,
+    verseEnd: null,
+  });
+  const kept = (keys: string[]) => keys.filter((k) => store.has(k));
+  let memberCalls: string[] = [];
+  let restore = () => {};
+
+  beforeEach(() => {
+    memberCalls = [];
+    restore = setCircleMemberCall(async (fn, args) => {
+      memberCalls.push(`${fn} ${args.p_code}`);
+      return null;
+    });
+    for (const key of [...PERSONAL, ...SETTINGS]) {
+      store.set(key, "x");
+    }
+    store.set(
+      "mindfulverse.circles.v2",
+      JSON.stringify([circle("abc234"), circle("def567")])
+    );
+    store.set(
+      "mindfulverse.circleTouched.v1",
+      JSON.stringify({ abc234: "2026-12-01", def567: "2026-12-01" })
+    );
+    store.set(OWNER_KEY, "user-a");
+  });
+  afterEach(() => restore());
+
+  it('"fresh" clears it, leaves the circles and tells open screens', async () => {
+    const seen: (string | null)[] = [];
+    const off = onJoinedCircleChange((c) => seen.push(c?.code ?? null));
+    await resolveOwnerMismatch("fresh");
+    off();
+    expect(kept(PERSONAL)).toStrictEqual([]);
+    expect(store.get("mindfulverse.circleTouched.v1")).toBe("{}");
+    expect(kept(SETTINGS)).toStrictEqual(SETTINGS);
+    expect(memberCalls).toStrictEqual([
+      "circle_leave abc234",
+      "circle_leave def567",
+    ]);
+    expect(seen.at(-1)).toBeNull();
+  });
+
+  it("does not count the device again when a refresh ends after leaving", async () => {
+    const refreshed = refreshJoinedCircles(async (code) => {
+      await resolveOwnerMismatch("fresh");
+      return { ok: true, value: circle(code) };
+    });
+    await expect(refreshed).resolves.toStrictEqual([]);
+    expect(
+      memberCalls.filter((c) => c.startsWith("circle_touch"))
+    ).toStrictEqual([]);
+  });
+
+  it('"merge" keeps all of it', async () => {
+    await resolveOwnerMismatch("merge");
+    expect(kept(PERSONAL)).toStrictEqual(PERSONAL);
+    expect(memberCalls).toStrictEqual([]);
   });
 });
 

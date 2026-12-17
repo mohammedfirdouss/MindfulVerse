@@ -21,7 +21,7 @@ function confirmFresh(): Promise<boolean> {
   return new Promise((resolve) =>
     Alert.alert(
       "Start fresh?",
-      "This clears this device. The other account’s backup stays safe.",
+      "This clears the journal, progress and drafts on this device, and leaves its circles. What the other account backed up stays safe.",
       [
         { onPress: () => resolve(false), style: "cancel", text: "Cancel" },
         {
@@ -203,7 +203,7 @@ export function SwitchedAccount({
               kind="secondary"
               disabled={busy}
               onPress={() => void resolveSwitch("fresh")}
-              accessibilityHint="Asks for confirmation, then removes this device's entries and progress"
+              accessibilityHint="Asks for confirmation, then clears this device and leaves its circles"
             />
           </View>
         </Notice>

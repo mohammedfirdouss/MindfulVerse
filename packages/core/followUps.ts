@@ -138,6 +138,16 @@ export function saveFollowUpState(
   }
 }
 
+export function clearFollowUpState(
+  store: Pick<Storage, "removeItem"> | null = defaultStore()
+): void {
+  try {
+    store?.removeItem(STATE_KEY);
+  } catch {
+    /* storage blocked */
+  }
+}
+
 /** Carries skipped follow-ups over to entries that were given new ids. */
 export function remapFollowUpIds(
   state: FollowUpState,
