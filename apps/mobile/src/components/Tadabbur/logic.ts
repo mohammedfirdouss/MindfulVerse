@@ -45,15 +45,10 @@ export function deepLinkPhase(
 
 /** The saved resume point, if it falls inside this surah. */
 export function resumeAyahFor(
-  saved: { ayah: number } | undefined,
+  saved: number | null,
   count: number
 ): number | null {
-  return saved !== null &&
-    saved !== undefined &&
-    saved.ayah >= 1 &&
-    saved.ayah <= count
-    ? saved.ayah
-    : null;
+  return saved !== null && saved >= 1 && saved <= count ? saved : null;
 }
 
 export function parseSurahParam(

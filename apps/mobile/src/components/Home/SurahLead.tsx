@@ -42,6 +42,7 @@ export function SurahLead({
   surahNames,
   joinedCount,
   reduce,
+  onNotNow,
 }: {
   lead: Lead;
   surahs: Map<number, SurahMeta>;
@@ -49,6 +50,8 @@ export function SurahLead({
   /** How many circles this device is in, for "Your circle(s)". */
   joinedCount: number;
   reduce: boolean;
+  /** Puts the surah in progress aside. */
+  onNotNow: (surah: number) => void;
 }) {
   return (
     <FadeRise reduce={reduce} style={{ marginTop: 6 }}>
@@ -59,6 +62,7 @@ export function SurahLead({
             surahs={surahs}
             surahNames={surahNames}
             joinedCount={joinedCount}
+            onNotNow={onNotNow}
           />
         </View>
       </AdireCloth>
@@ -71,11 +75,13 @@ function LeadBody({
   surahs,
   surahNames,
   joinedCount,
+  onNotNow,
 }: {
   lead: Lead;
   surahs: Map<number, SurahMeta>;
   surahNames: Map<number, string>;
   joinedCount: number;
+  onNotNow: (surah: number) => void;
 }) {
   const cloth = useOnCloth();
   if (lead.kind === "continue") {
@@ -107,13 +113,29 @@ function LeadBody({
             onPress={() => router.push(surahHref(lead.surah, lead.ayah))}
           />
         </View>
-        <QuietLink
-          title={surahPageLabel(surahName(lead.surah, surahs))}
-          href={{
-            params: { surah: String(lead.surah) },
-            pathname: "/tadabbur/journal/[surah]",
+        <View
+          style={{
+            alignSelf: "stretch",
+            columnGap: 18,
+            flexDirection: "row",
+            flexWrap: "wrap",
+            justifyContent: "space-between",
           }}
-        />
+        >
+          <QuietLink
+            title={surahPageLabel(surahName(lead.surah, surahs))}
+            href={{
+              params: { surah: String(lead.surah) },
+              pathname: "/tadabbur/journal/[surah]",
+            }}
+          />
+          <QuietPress
+            title="Not now"
+            role="button"
+            hint="Takes this surah off Home until you ponder it again"
+            onPress={() => onNotNow(lead.surah)}
+          />
+        </View>
       </>
     );
   }
@@ -211,11 +233,28 @@ function LeadLine({ children }: { children: string }) {
 }
 
 function QuietLink({ title, href }: { title: string; href: Href }) {
+  return (
+    <QuietPress title={title} role="link" onPress={() => router.push(href)} />
+  );
+}
+
+function QuietPress({
+  title,
+  role,
+  hint,
+  onPress,
+}: {
+  title: string;
+  role: "link" | "button";
+  hint?: string;
+  onPress: () => void;
+}) {
   const cloth = useOnCloth();
   return (
     <Pressable
-      accessibilityRole="link"
-      onPress={() => router.push(href)}
+      accessibilityRole={role}
+      accessibilityHint={hint}
+      onPress={onPress}
       style={{ justifyContent: "center", minHeight: 44 }}
     >
       {({ pressed }) => (

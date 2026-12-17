@@ -162,13 +162,8 @@ describe(whereYouAre, () => {
     expect(whereYouAre(4, { ayahCount: 8 })).toBe("Verse 4 of 8");
   });
 
-  it("says so when every verse is pondered", () => {
-    expect(whereYouAre(8, { ayahCount: 8 })).toBe(
-      "You’ve pondered all 8 verses."
-    );
-    expect(whereYouAre(9, { ayahCount: 8 })).toBe(
-      "You’ve pondered all 8 verses."
-    );
+  it("names the last verse plainly", () => {
+    expect(whereYouAre(8, { ayahCount: 8 })).toBe("Verse 8 of 8");
   });
 
   it("still reads well before the surah list has loaded", () => {

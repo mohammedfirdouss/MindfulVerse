@@ -43,9 +43,6 @@ export function whereYouAre(
   if (!meta) {
     return `You’ve pondered up to verse ${ayah}.`;
   }
-  if (ayah >= meta.ayahCount) {
-    return `You’ve pondered all ${meta.ayahCount} verses.`;
-  }
   return `Verse ${ayah} of ${meta.ayahCount}`;
 }
 

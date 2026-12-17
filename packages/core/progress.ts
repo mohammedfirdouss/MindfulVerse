@@ -1,6 +1,7 @@
 import { parseSurahNumber } from "./circleSurah";
 import { localDay, timeAfter } from "./installId";
 import { KHATM_KEY, readKhatm, replaceKhatm, validDay } from "./khatm";
+import { ayahCount } from "./surahNames";
 import { markProgressDirty } from "./syncFlags";
 // Progress: visit streak + tadabbur session completion/resume. Lives in
 // localStorage, mirroring journal.ts; sync/engine.ts backs it up when signed in.
@@ -191,38 +192,111 @@ export function parseSurahTadabbur(raw: unknown): SurahTadabburMap {
 const readSurahTadabbur = (): SurahTadabburMap =>
   parseSurahTadabbur(readJson(SURAH_TADABBUR_KEY));
 
+/** Where this device is in each surah. The account keeps only the furthest
+ *  ayah, so the verse last opened, finishing and "Not now" stay here. */
+const SURAH_PLACES_KEY = "mindfulverse.surahPlaces.v1";
+
+interface SurahPlace {
+  ayah: number;
+  /** The account's `updatedAt` when this was saved. Once another device moves
+   *  the surah on, that is newer and this place no longer counts. */
+  updatedAt: number;
+  finished: boolean;
+  hidden: boolean;
+}
+
+const readSurahPlaces = (): Record<string, SurahPlace> =>
+  parseMap(
+    readJson(SURAH_PLACES_KEY),
+    ({ ayah, updatedAt, finished, hidden }, surah) =>
+      parseSurahNumber(surah) !== null && isAyah(ayah) && isTime(updatedAt)
+        ? {
+            ayah,
+            finished: finished === true,
+            hidden: hidden === true,
+            updatedAt,
+          }
+        : null
+  );
+
+/** The place in every surah pondered, most recent first. */
+function surahPlaces(): (SurahPlace & { surah: number })[] {
+  const local = readSurahPlaces();
+  return Object.entries(readSurahTadabbur())
+    .map(([key, saved]) => {
+      const surah = Number(key);
+      const place = local[key];
+      return place && place.updatedAt >= saved.updatedAt
+        ? { ...place, surah }
+        : {
+            ...saved,
+            finished: saved.ayah >= (ayahCount(surah) ?? MAX_AYAH),
+            hidden: false,
+            surah,
+          };
+    })
+    .sort((a, b) => b.updatedAt - a.updatedAt);
+}
+
 /**
- * Record a visit to an ayah of a surah. The ayah keeps the furthest reached
- * (never regresses); updatedAt always moves, so the surah becomes the latest.
+ * Record pondering an ayah of a surah: moving to it, or writing on it. The
+ * account keeps the furthest ayah (never regresses), this device the last one.
  */
-export function recordSurahTadabbur(surah: number, ayah: number): void {
+export function recordSurahTadabbur(
+  surah: number,
+  ayah: number,
+  finished = false
+): void {
   const map = readSurahTadabbur();
   const prev = map[String(surah)];
+  const updatedAt = timeAfter(prev?.updatedAt);
   map[String(surah)] = {
     ayah: prev ? Math.max(prev.ayah, ayah) : ayah,
-    updatedAt: timeAfter(prev?.updatedAt),
+    updatedAt,
   };
   if (safeSet(SURAH_TADABBUR_KEY, map)) {
     markProgressDirty();
+    safeSet(SURAH_PLACES_KEY, {
+      ...readSurahPlaces(),
+      [surah]: { ayah, finished, hidden: false, updatedAt },
+    });
   }
 }
 
-export function getSurahTadabbur(
-  surah: number
-): SurahTadabburProgress | undefined {
-  return readSurahTadabbur()[String(surah)];
+/** The ayah to carry on from in a surah, unless it is finished. */
+export function surahResumeAyah(surah: number): number | null {
+  const place = surahPlaces().find((p) => p.surah === surah);
+  return place && !place.finished ? place.ayah : null;
 }
 
-/** The surah most recently pondered, for a "continue" affordance. */
+/** The unfinished surah most recently pondered, for a "continue" link. */
 export function latestSurahTadabbur(): { surah: number; ayah: number } | null {
-  const map = readSurahTadabbur();
-  let best: { surah: number; ayah: number; at: number } | null = null;
-  for (const [s, p] of Object.entries(map)) {
-    if (!best || p.updatedAt > best.at) {
-      best = { at: p.updatedAt, ayah: p.ayah, surah: Number(s) };
-    }
+  const place = surahPlaces().find((p) => !p.finished);
+  return place ? { ayah: place.ayah, surah: place.surah } : null;
+}
+
+const YOUR_SURAH_DAYS = 30;
+
+/** The surah for Home's "Your surah" card: none after 30 days away, or once
+ *  it was put aside with "Not now". */
+export function yourSurah(): { surah: number; ayah: number } | null {
+  const place = surahPlaces().find((p) => !p.finished);
+  const oldest = Date.now() - YOUR_SURAH_DAYS * 24 * 60 * 60 * 1000;
+  return place && !place.hidden && place.updatedAt >= oldest
+    ? { ayah: place.ayah, surah: place.surah }
+    : null;
+}
+
+/** "Not now": keep a surah off Home until it is pondered again. */
+export function putSurahAside(surah: number): void {
+  const found = surahPlaces().find((p) => p.surah === surah);
+  if (found) {
+    const { ayah, finished, updatedAt } = found;
+    safeSet(SURAH_PLACES_KEY, {
+      ...readSurahPlaces(),
+      [surah]: { ayah, finished, hidden: true, updatedAt },
+    });
   }
-  return best ? { ayah: best.ayah, surah: best.surah } : null;
 }
 
 const LAST_READ_KEY = "mindfulverse.lastRead.v1";
@@ -302,6 +376,7 @@ export function clearLocalProgress(): void {
     VISITS_KEY,
     SESSIONS_KEY,
     SURAH_TADABBUR_KEY,
+    SURAH_PLACES_KEY,
     LAST_READ_KEY,
     KHATM_KEY,
   ]) {

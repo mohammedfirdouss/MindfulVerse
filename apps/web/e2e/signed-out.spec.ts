@@ -230,3 +230,39 @@ test("the introduction can't be reached while the app loads", async ({
   await page.keyboard.press("Tab");
   await expect(page.locator("#intro a:focus")).toHaveCount(0);
 });
+
+test("Your surah on Home follows real pondering, and Not now puts it aside", async ({
+  page,
+}) => {
+  const card = page.getByRole("region", { name: "Your surah" });
+  const ready = page.getByRole("heading", {
+    name: /^Begin with a surah|^Continue/u,
+  });
+
+  await page.goto("/tadabbur/18?v=104");
+  await expect(page.getByText("Al-Kahf, 18:104")).toBeVisible();
+  await page.goto("/");
+  await expect(ready).toBeVisible();
+  await expect(card).toHaveCount(0);
+
+  await page.goto("/tadabbur/18?v=104");
+  await page.getByRole("button", { name: "Previous verse" }).click();
+  await expect(page.getByText("Al-Kahf, 18:103")).toBeVisible();
+  await page.goto("/");
+  await expect(card).toContainText("Verse 103 of 110");
+  await page.getByRole("button", { name: /^Not now/u }).click();
+  await expect(card).toHaveCount(0);
+  await page.reload();
+  await expect(ready).toBeVisible();
+  await expect(card).toHaveCount(0);
+
+  await page.goto("/tadabbur/103?v=2");
+  await page.getByRole("button", { name: "Next verse" }).click();
+  await page.goto("/");
+  await expect(card).toContainText("Verse 3 of 3");
+  await card.getByRole("link", { exact: true, name: "Continue" }).click();
+  await page.getByRole("button", { name: "Finish" }).click();
+  await page.goto("/");
+  await expect(ready).toBeVisible();
+  await expect(card).toHaveCount(0);
+});

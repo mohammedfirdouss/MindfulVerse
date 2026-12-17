@@ -68,6 +68,24 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+button.home-lead-quiet {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  cursor: pointer;
+}
+.home-lead-links {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 18px;
+}
+.home-lead-slot:focus {
+  outline: none;
+}
 .home-lead-suggestions + .home-lead-quiet {
   margin-top: 6px;
 }
@@ -268,9 +286,8 @@ a.home-entry:active {
     grid-row: 1 / 4;
     align-self: center;
   }
-  .home-lead-continue .home-lead-quiet {
+  .home-lead-continue .home-lead-links {
     grid-column: 1 / -1;
-    justify-self: start;
   }
   .card.home-verse {
     margin: 12px 0;
