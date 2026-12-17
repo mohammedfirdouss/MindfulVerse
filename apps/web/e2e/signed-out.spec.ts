@@ -164,3 +164,30 @@ test("Back and Forward return to the same place", async ({ page }) => {
   await page.goBack();
   await at(list);
 });
+
+test("a reloaded verse link still opens at its verse", async ({ page }) => {
+  await page.goto("/read/18?v=50");
+  const verse = page.locator("#v50");
+  await expect(verse).toBeInViewport();
+  const top = await settledScroll(page);
+  expect(top).toBeGreaterThan(1000);
+
+  await page.reload();
+  await expect(verse).toBeInViewport();
+  expect(Math.abs((await settledScroll(page)) - top)).toBeLessThan(3);
+});
+
+test("Skip to main content doesn't go to an old place", async ({ page }) => {
+  await page.goto("/read");
+  await page.getByRole("link", { name: "Surah 100," }).scrollIntoViewIfNeeded();
+  expect(await settledScroll(page)).toBeGreaterThan(1000);
+  const menu = page.getByRole("navigation", { name: "Sidebar navigation" });
+  await menu.getByRole("link", { name: "Home" }).click();
+  await menu.getByRole("link", { name: "Read" }).click();
+  await expect.poll(() => settledScroll(page)).toBe(0);
+
+  await page.getByRole("link", { name: "Skip to main content" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/#main-content$/u);
+  expect(await settledScroll(page)).toBeLessThan(200);
+});

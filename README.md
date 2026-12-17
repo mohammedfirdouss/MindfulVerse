@@ -106,7 +106,7 @@ The recitations are by Mahmoud Khalil al-Husary (murattal), Muhammad Siddiq al-M
 
 ## Accounts and sync
 
-You don't need to sign in. The whole app works signed out, offline, on your device. An account only backs up your journal and progress, so they follow you to another device. [Neon](https://neon.com) provides sign in and the database. Without the Neon settings below, the app runs signed out.
+You don't need to sign in to read, reflect or join a circle, and reading and writing work offline. An account backs up your journal and progress, so they follow you to another device. Starting a circle and the daily reminder need one. [Neon](https://neon.com) provides sign in and the database. Without the Neon settings below, the app runs signed out.
 
 | Setting | Used for |
 | --- | --- |

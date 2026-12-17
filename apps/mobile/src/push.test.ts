@@ -14,6 +14,8 @@ const { calls, phone } = vi.hoisted(() => ({
     /** Holds a running token delete until it is called. */
     release: null as (() => void) | null,
     slowDelete: false,
+    /** This phone's reminder belongs to another account. */
+    taken: false,
   },
 }));
 
@@ -66,7 +68,9 @@ vi.mock(import("@mindfulverse/core/sync/backend"), () => ({
     database: async () => ({
       from: () => ({
         delete: () => ({ eq: async () => ({ error: null }) }),
-        insert: async () => ({ error: null }),
+        insert: async () => ({
+          error: phone.taken ? { code: "23505", message: "duplicate" } : null,
+        }),
       }),
     }),
     invoke: async () => ({ error: null }),
@@ -81,6 +85,7 @@ beforeEach(() => {
   phone.online = true;
   phone.slowDelete = false;
   phone.release = null;
+  phone.taken = false;
 });
 
 describe(dropPushToken, () => {
@@ -139,6 +144,13 @@ describe("turning the reminder on after a dropped token", () => {
 
     phone.online = true;
     await finishPushTokenDrop();
+    expect(calls.at(-1)).toBe("unregistered");
+  });
+
+  it("drops the token again when the reminder is another account's", async () => {
+    phone.taken = true;
+    const { error } = await enableReminder("07:00");
+    expect(error).toContain("another account");
     expect(calls.at(-1)).toBe("unregistered");
   });
 });

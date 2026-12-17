@@ -224,6 +224,10 @@ export async function enableReminder(time: string): Promise<EnableResult> {
     ]);
   if (error) {
     const pkConflict = isDuplicateKeyError(error);
+    if (pkConflict) {
+      // Fetching the token linked this phone to that account's reminder again.
+      await dropPushToken();
+    }
     return {
       error: pkConflict
         ? "This phone still has a reminder from another account. Sign in to that account and turn it off, then try again."

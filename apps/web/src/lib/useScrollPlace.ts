@@ -7,8 +7,8 @@ const STORE_KEY = "mindfulverse.scrollPlaces.v1";
 const USER_MOVES = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
 
 /** The router names every entry that was opened by an address "default". */
-const entryId = (key: string, pathname: string, search: string): string =>
-  key === "default" ? pathname + search : key;
+const entryId = (key: string, address: string): string =>
+  key === "default" ? address : key;
 
 /** The places from before a reload, which the browser no longer restores. */
 function readPlaces(): Map<string, number> {
@@ -24,7 +24,8 @@ function readPlaces(): Map<string, number> {
   ) as PerformanceNavigationTiming[];
   if (load?.type === "navigate") {
     // An address opened afresh starts at the top, even if seen before.
-    kept.delete(window.location.pathname + window.location.search);
+    const { hash, pathname, search } = window.location;
+    kept.delete(pathname + search + hash);
   }
   return kept;
 }
@@ -43,7 +44,8 @@ let stopRestoring: (() => void) | null = null;
 let returning = false;
 
 /** True on a page reached by Back or Forward that goes to its old place, so a
- *  ?v= link must not jump to its verse again. */
+ *  ?v= link must not jump to its verse again. False once that place can't be
+ *  reached. */
 export const isReturning = (): boolean => returning;
 
 /** Keep going to `top` as the page grows, until it is reached, the person
@@ -52,7 +54,7 @@ function restore(top: number): void {
   const go = () => {
     window.scrollTo(0, top);
     if (Math.abs(window.scrollY - top) <= 1) {
-      stopRestoring?.();
+      stop();
     }
   };
   const observer = new ResizeObserver(go);
@@ -60,14 +62,18 @@ function restore(top: number): void {
     observer.disconnect();
     window.clearTimeout(timer);
     for (const type of USER_MOVES) {
-      window.removeEventListener(type, stop);
+      window.removeEventListener(type, giveUp);
     }
     stopRestoring = null;
   };
-  const timer = window.setTimeout(stop, RESTORE_LIMIT_MS);
+  const giveUp = () => {
+    returning = false;
+    stop();
+  };
+  const timer = window.setTimeout(giveUp, RESTORE_LIMIT_MS);
   stopRestoring = stop;
   for (const type of USER_MOVES) {
-    window.addEventListener(type, stop, { passive: true });
+    window.addEventListener(type, giveUp, { passive: true });
   }
   const content = document.querySelector("#main-content");
   if (content) {
@@ -86,8 +92,8 @@ export function scrollToTop(): void {
  *  was left. The router's own ScrollRestoration needs a data router, and the
  *  browser's gives up before the content has loaded. */
 export function useScrollPlace(): void {
-  const { key, pathname, search } = useLocation();
-  const id = entryId(key, pathname, search);
+  const { hash, key, pathname, search } = useLocation();
+  const id = entryId(key, pathname + search + hash);
   const action = useNavigationType();
   const current = useRef<{ id: string; pathname: string } | null>(null);
 
@@ -116,15 +122,21 @@ export function useScrollPlace(): void {
     }
     current.current = { id, pathname };
     stopRestoring?.();
-    const place = action === "POP" ? places.get(id) : undefined;
+    const samePage = previous?.pathname === pathname;
+    // A # link, such as "Skip to main content", also counts as POP.
+    const hashLink = samePage && key === "default" && hash !== "";
+    // A verse link opened or reloaded goes to its verse.
+    const verseLink = !previous && new URLSearchParams(search).has("v");
+    const place =
+      action === "POP" && !hashLink && !verseLink ? places.get(id) : undefined;
     returning = place !== undefined && place > 0;
     if (place !== undefined) {
       restore(place);
-    } else if (previous?.pathname === pathname) {
+    } else if (samePage) {
       // In-page query changes (?v=, ?set=, ?q=) stay where they are.
       places.set(id, window.scrollY);
     } else {
       window.scrollTo(0, 0);
     }
-  }, [id, pathname, action]);
+  }, [id, key, pathname, search, hash, action]);
 }
