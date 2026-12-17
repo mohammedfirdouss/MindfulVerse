@@ -13,7 +13,8 @@ import {
   currentStreak,
   daysAway,
   getLastRead,
-  latestSurahTadabbur,
+  putSurahAside,
+  yourSurah,
 } from "@mindfulverse/core/progress";
 import { getSizeKey, scaleFor } from "@mindfulverse/core/readingPrefs";
 import { onSyncStatus } from "@mindfulverse/core/sync/engine";
@@ -87,7 +88,7 @@ interface Local {
 function readLocal(): Local {
   return {
     circleSurah: getCircleSurah()?.surah ?? null,
-    deeper: latestSurahTadabbur(),
+    deeper: yourSurah(),
     doneToday: checkedInToday(),
     hour: new Date().getHours(),
     lastRead: getLastRead(),
@@ -232,6 +233,10 @@ export default function Home() {
         surahNames={surahNames}
         joinedCount={joinedCount}
         reduce={reduce}
+        onNotNow={(surah) => {
+          putSurahAside(surah);
+          setLocal(readLocal());
+        }}
       />
       {circleCount ? (
         <Text variant="soft" style={{ fontSize: 15.5, lineHeight: 22 }}>

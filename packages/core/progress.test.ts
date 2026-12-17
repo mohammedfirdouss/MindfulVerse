@@ -1,5 +1,5 @@
 // Progress writes: skipped when nothing changed, silent when storage fails.
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
 
 const store = new Map<string, string>();
 let blocked = false;
@@ -29,13 +29,15 @@ import {
   getLastRead,
   getLocalProgress,
   getSessionProgress,
-  getSurahTadabbur,
   latestSurahTadabbur,
   recordLastRead,
   recordSessionComplete,
   recordSessionStep,
   recordSurahTadabbur,
+  putSurahAside,
   recordVisit,
+  surahResumeAyah,
+  yourSurah,
   replaceLocalProgress,
 } from "./progress";
 import { clearDirty, isDirty } from "./syncFlags";
@@ -83,10 +85,12 @@ describe(latestSurahTadabbur, () => {
     vi.setSystemTime(1_800_000_000_000);
     recordSurahTadabbur(2, 11);
     vi.useRealTimers();
-    expect(getSurahTadabbur(2)?.updatedAt).toBeGreaterThan(9_000_000_000_000);
+    expect(getLocalProgress().surahTadabbur["2"]?.updatedAt).toBeGreaterThan(
+      9_000_000_000_000
+    );
   });
 
-  it("follows the surah pondered most recently, even an earlier ayah", () => {
+  it("follows the surah pondered most recently, at the last verse opened", () => {
     vi.useFakeTimers();
     vi.setSystemTime(1000);
     recordSurahTadabbur(2, 10);
@@ -95,7 +99,7 @@ describe(latestSurahTadabbur, () => {
     vi.setSystemTime(3000);
     recordSurahTadabbur(2, 4);
     vi.useRealTimers();
-    expect(latestSurahTadabbur()).toStrictEqual({ ayah: 10, surah: 2 });
+    expect(latestSurahTadabbur()).toStrictEqual({ ayah: 4, surah: 2 });
   });
 
   it("keeps the furthest ayah while refreshing the time", () => {
@@ -105,7 +109,76 @@ describe(latestSurahTadabbur, () => {
     vi.setSystemTime(2000);
     recordSurahTadabbur(2, 4);
     vi.useRealTimers();
-    expect(getSurahTadabbur(2)).toStrictEqual({ ayah: 10, updatedAt: 2000 });
+    expect(getLocalProgress().surahTadabbur["2"]).toStrictEqual({
+      ayah: 10,
+      updatedAt: 2000,
+    });
+  });
+});
+
+describe(yourSurah, () => {
+  const DAY = 86_400_000;
+  const START = 1_800_000_000_000;
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(START);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("goes once the surah is finished, back to the one before", () => {
+    recordSurahTadabbur(18, 40);
+    vi.setSystemTime(START + 1000);
+    recordSurahTadabbur(103, 3);
+    expect(yourSurah()).toStrictEqual({ ayah: 3, surah: 103 });
+    recordSurahTadabbur(103, 3, true);
+    expect(yourSurah()).toStrictEqual({ ayah: 40, surah: 18 });
+    expect(surahResumeAyah(103)).toBeNull();
+    recordSurahTadabbur(103, 2);
+    expect(yourSurah()).toStrictEqual({ ayah: 2, surah: 103 });
+  });
+
+  it("goes after 30 days away, but the surah can still be resumed", () => {
+    recordSurahTadabbur(18, 40);
+    vi.setSystemTime(START + 30 * DAY);
+    expect(yourSurah()).not.toBeNull();
+    vi.setSystemTime(START + 30 * DAY + 1);
+    expect(yourSurah()).toBeNull();
+    expect(latestSurahTadabbur()).toStrictEqual({ ayah: 40, surah: 18 });
+    expect(surahResumeAyah(18)).toBe(40);
+  });
+
+  it("stays away after Not now until the surah is pondered again", () => {
+    recordSurahTadabbur(2, 5);
+    vi.setSystemTime(START + 1000);
+    recordSurahTadabbur(18, 40);
+    putSurahAside(18);
+    expect(yourSurah()).toBeNull();
+    expect(latestSurahTadabbur()).toStrictEqual({ ayah: 40, surah: 18 });
+    recordSurahTadabbur(18, 41);
+    expect(yourSurah()).toStrictEqual({ ayah: 41, surah: 18 });
+  });
+
+  it("follows another device once it moves the surah on", () => {
+    recordSurahTadabbur(18, 40);
+    putSurahAside(18);
+    const progress = getLocalProgress();
+    replaceLocalProgress(progress);
+    expect(yourSurah()).toBeNull();
+    replaceLocalProgress({
+      ...progress,
+      surahTadabbur: { "18": { ayah: 60, updatedAt: START + 5 } },
+    });
+    expect(yourSurah()).toStrictEqual({ ayah: 60, surah: 18 });
+  });
+
+  it("treats a surah the account has to the last verse as finished", () => {
+    replaceLocalProgress({
+      ...getLocalProgress(),
+      surahTadabbur: { "18": { ayah: 110, updatedAt: START } },
+    });
+    expect(yourSurah()).toBeNull();
   });
 });
 

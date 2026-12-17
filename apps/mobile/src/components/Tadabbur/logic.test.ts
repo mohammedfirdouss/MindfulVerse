@@ -48,10 +48,10 @@ describe(parseSurahParam, () => {
 
 describe(resumeAyahFor, () => {
   it("offers a saved point inside the surah", () => {
-    expect(resumeAyahFor({ ayah: 3 }, 7)).toBe(3);
-    expect(resumeAyahFor({ ayah: 8 }, 7)).toBeNull();
-    expect(resumeAyahFor({ ayah: 0 }, 7)).toBeNull();
-    expect(resumeAyahFor(undefined, 7)).toBeNull();
+    expect(resumeAyahFor(3, 7)).toBe(3);
+    expect(resumeAyahFor(8, 7)).toBeNull();
+    expect(resumeAyahFor(0, 7)).toBeNull();
+    expect(resumeAyahFor(null, 7)).toBeNull();
   });
 });
 
