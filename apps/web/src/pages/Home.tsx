@@ -15,7 +15,8 @@ import {
   currentStreak,
   daysAway,
   getLastRead,
-  latestSurahTadabbur,
+  putSurahAside,
+  yourSurah,
 } from "@mindfulverse/core/progress";
 import { streakLine } from "@mindfulverse/core/streakLine";
 import { onSyncStatus } from "@mindfulverse/core/sync/engine";
@@ -26,7 +27,7 @@ import {
   WORD_MEANINGS_BOOK_URL,
   WORD_MEANINGS_CREDIT,
 } from "@mindfulverse/core/wordByWord";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import {
@@ -128,20 +129,20 @@ function whereYouAre(ayah: number, meta: SurahMeta | undefined): string {
   if (!meta) {
     return `You’ve pondered up to verse ${ayah}.`;
   }
-  if (ayah >= meta.ayahCount) {
-    return `You’ve pondered all ${meta.ayahCount} verses.`;
-  }
   return `Verse ${ayah} of ${meta.ayahCount}`;
 }
 
 function SurahLead({
   surahs,
   joined,
+  onNotNow,
 }: {
   surahs: Map<number, SurahMeta>;
   joined: Circle | null;
+  /** Puts the surah in progress aside. */
+  onNotNow: (surah: number) => void;
 }): JSX.Element {
-  const current = latestSurahTadabbur();
+  const current = yourSurah();
   const circle = getCircleSurah();
   const lead = chooseLead({
     circleSurah: circle !== null,
@@ -168,12 +169,22 @@ function SurahLead({
           >
             Continue
           </Link>
-          <Link
-            to={`/tadabbur/${current.surah}/journal`}
-            className="home-lead-quiet"
-          >
-            Your page on {name}
-          </Link>
+          <div className="home-lead-links">
+            <Link
+              to={`/tadabbur/${current.surah}/journal`}
+              className="home-lead-quiet"
+            >
+              Your page on {name}
+            </Link>
+            <button
+              type="button"
+              className="home-lead-quiet"
+              aria-label={`Not now, take ${name} off Home`}
+              onClick={() => onNotNow(current.surah)}
+            >
+              Not now
+            </button>
+          </div>
         </div>
       </section>
     );
@@ -261,17 +272,25 @@ export default function Home() {
   const hero = loadedHero?.key === verseKey ? loadedHero.ayah : null;
   const [surahs, setSurahs] = useState<Map<number, SurahMeta>>(new Map());
   const [mounted, setMounted] = useState(false);
-  // Re-render when a sync lands, so the streak counts days from every device.
-  const [, setSynced] = useState(0);
+  // Re-render when a sync lands, so the streak counts days from every device,
+  // and after "Not now".
+  const [, setReread] = useState(0);
   useEffect(
     () =>
       onSyncStatus((s) => {
         if (s === "synced") {
-          setSynced((n) => n + 1);
+          setReread((n) => n + 1);
         }
       }),
     []
   );
+  const leadRef = useRef<HTMLDivElement>(null);
+  function notNow(surah: number): void {
+    putSurahAside(surah);
+    setReread((n) => n + 1);
+    // The button goes with its card: hold focus on what takes its place.
+    leadRef.current?.focus({ preventScroll: true });
+  }
   const [joined, setJoined] = useState<Circle | null>(getJoinedCircle);
   const reduced = usePrefersReducedMotion();
   const surahNames = useMemo(
@@ -388,7 +407,9 @@ export default function Home() {
         </p>
       )}
 
-      <SurahLead surahs={surahs} joined={joined} />
+      <div ref={leadRef} tabIndex={-1} className="home-lead-slot">
+        <SurahLead surahs={surahs} joined={joined} onNotNow={notNow} />
+      </div>
 
       {joined && (
         <CircleCount

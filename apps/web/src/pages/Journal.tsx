@@ -5,6 +5,13 @@ import {
   parseVerseKey,
 } from "@mindfulverse/core/data";
 import { getEntries, deleteEntry } from "@mindfulverse/core/journal";
+import {
+  buildJournalText,
+  formatDate,
+  toSections,
+  VERSE_KEY_RE,
+} from "@mindfulverse/core/journalExport";
+import type { ExportInput } from "@mindfulverse/core/journalExport";
 import { groupEntries } from "@mindfulverse/core/journalGroups";
 import type { JournalGroup } from "@mindfulverse/core/journalGroups";
 import { latestSurahTadabbur } from "@mindfulverse/core/progress";
@@ -29,17 +36,9 @@ import DownloadMenu from "../components/DownloadMenu";
 import type { DownloadKind } from "../components/DownloadMenu";
 import EntryBody from "../components/EntryBody";
 import { SettingRow } from "../components/SettingRow";
-import {
-  buildJournalText,
-  formatDate,
-  saveFile,
-  toSections,
-} from "../lib/journalExport";
-import type { ExportInput } from "../lib/journalExport";
+import { saveFile } from "../lib/saveFile";
 
 import "./surah-journal.css";
-
-const VERSE_KEY_RE = /^\d{1,3}:\d{1,3}$/u;
 
 /** Nothing written yet: what the journal is for, and two ways to begin. */
 function EmptyJournal() {
@@ -262,7 +261,6 @@ export default function Journal() {
     const ayahs = await loadAyahsByKeys(keys).catch(() => [] as Ayah[]);
     const verses = new Map(ayahs.map((a) => [a.verseKey, a]));
     return {
-      exportedAt: new Date(),
       sections: toSections(
         groups,
         (g) => groupTitle(g, surahNames, sessionTitles),

@@ -45,7 +45,10 @@ import {
   recordSessionStep,
   recordSurahTadabbur,
   recordVisit,
+  putSurahAside,
   replaceLocalProgress,
+  surahResumeAyah,
+  yourSurah,
 } from "./progress";
 import { getReadView, getSizeKey, SIZES } from "./readingPrefs";
 import { FEELINGS, EMPTY_REFLECTION } from "./reflectionPrompts";
@@ -118,6 +121,9 @@ async function useEverything(): Promise<void> {
   currentStreak();
   daysAway();
   latestSurahTadabbur();
+  yourSurah();
+  surahResumeAyah(2);
+  putSurahAside(2);
   getReadView();
   getCloudOptIn();
   getFeelingCloudId();

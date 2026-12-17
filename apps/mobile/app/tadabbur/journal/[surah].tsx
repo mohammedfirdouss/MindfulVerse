@@ -1,5 +1,9 @@
 import { loadSurahAyahs, loadSurahs } from "@mindfulverse/core/data";
 import { getEntries } from "@mindfulverse/core/journal";
+import {
+  buildJournalText,
+  surahJournalSections,
+} from "@mindfulverse/core/journalExport";
 import { surahJournal, toLookInto } from "@mindfulverse/core/surahJournal";
 import { onSyncStatus } from "@mindfulverse/core/sync/engine";
 import type { Ayah } from "@mindfulverse/core/types";
@@ -24,11 +28,7 @@ import {
 } from "../../../src/components/SurahJournal/PageParts";
 import { buildSurahJournalHtml } from "../../../src/components/SurahJournal/pdfHtml";
 import { shareJournalPdf } from "../../../src/components/SurahJournal/savePdf";
-import {
-  exportBaseName,
-  surahJournalSections,
-  titledJournalText,
-} from "../../../src/components/SurahJournal/sections";
+import { exportBaseName } from "../../../src/components/SurahJournal/sections";
 import { surahPageLabel } from "../../../src/components/Tadabbur/intention";
 import { parseSurahParam } from "../../../src/components/Tadabbur/logic";
 import { SurahReflection } from "../../../src/components/Tadabbur/SurahReflection";
@@ -150,7 +150,6 @@ function SurahJournalPage({ surah }: { surah: number | null }) {
     setExportError(null);
     try {
       const input = {
-        exportedAt: new Date(),
         sections: surahJournalSections(page, name, byKey),
         title,
       };
@@ -161,7 +160,7 @@ function SurahJournalPage({ surah }: { surah: number | null }) {
             title
           )
         : Share.share({
-            message: titledJournalText(input, title),
+            message: buildJournalText(input),
             title: `MindfulVerse | ${title}`,
           }));
     } catch {

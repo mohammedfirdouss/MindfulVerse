@@ -21,8 +21,8 @@ import {
 } from "@mindfulverse/core/drafts";
 import { getEntries } from "@mindfulverse/core/journal";
 import {
-  getSurahTadabbur,
   recordSurahTadabbur,
+  surahResumeAyah,
 } from "@mindfulverse/core/progress";
 import { getSizeKey, scaleFor } from "@mindfulverse/core/readingPrefs";
 import { EMPTY_REFLECTION } from "@mindfulverse/core/reflectionPrompts";
@@ -175,7 +175,7 @@ function TadabburPage() {
   // Re-read on every phase change so returning to the about screen offers the
   // latest resume point, not the one from when the screen opened.
   const saved = useMemo(
-    () => (validSurah ? getSurahTadabbur(n) : undefined),
+    () => (validSurah ? surahResumeAyah(n) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [validSurah, n, phase]
   );
@@ -265,17 +265,21 @@ function TadabburPage() {
     }
   }, [status, params.v, count]);
 
-  // Remember this verse: the furthest ayah never regresses, the time always moves.
+  // Remember the verse moved to. Opening one verse for a look isn't counted;
+  // writing on it is (see ReflectionArea).
+  const lastPhase = useRef(-1);
   useEffect(() => {
-    if (status !== "ready" || phase < 0 || count === 0) {
+    const from = lastPhase.current;
+    lastPhase.current = phase;
+    if (from < 0 || phase < 0 || from === phase) {
       return;
     }
     const a = ayahs[Math.min(phase, count - 1)];
-    if (a.surah !== n) {
+    if (a?.surah !== n) {
       return;
     }
-    recordSurahTadabbur(n, a.ayah);
-  }, [phase, status, ayahs, count, n]);
+    recordSurahTadabbur(n, a.ayah, phase >= count);
+  }, [phase, ayahs, count, n]);
 
   // Each verse starts at the top: Next sits below the reflection area.
   const scrollRef = useRef<ScrollViewInstance>(null);

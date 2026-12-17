@@ -18,8 +18,8 @@ import {
 } from "@mindfulverse/core/feelingCloud";
 import { addEntry, deleteEntry, getEntries } from "@mindfulverse/core/journal";
 import {
-  getSurahTadabbur,
   recordSurahTadabbur,
+  surahResumeAyah,
 } from "@mindfulverse/core/progress";
 import {
   EMPTY_REFLECTION,
@@ -412,6 +412,7 @@ function ReflectionArea({
         // The new words are saved: keep both rather than save them twice on a retry.
       }
     }
+    recordSurahTadabbur(surah, ayah.ayah);
     setSaveFailed(false);
     if (cloudOptIn && draft.feelings.length > 0) {
       // Fire and forget: the entry is already saved, sharing never blocks it.
@@ -649,7 +650,7 @@ function SurahTadabburPage() {
   // Re-read on every phase change so returning to the about screen offers the
   // latest resume point, not the one from when the page opened.
   const saved = useMemo(
-    () => (validSurah ? getSurahTadabbur(surahNumber) : undefined),
+    () => (validSurah ? surahResumeAyah(surahNumber) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [validSurah, surahNumber, phase]
   );
@@ -722,17 +723,21 @@ function SurahTadabburPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, params, ayahs.length]);
 
-  // Remember this verse: the furthest ayah never regresses, the time always moves.
+  // Remember the verse moved to. Opening one verse for a look isn't counted;
+  // writing on it is (see keep).
+  const lastPhase = useRef(-1);
   useEffect(() => {
-    if (status !== "ready" || phase < 0 || ayahs.length === 0) {
+    const from = lastPhase.current;
+    lastPhase.current = phase;
+    if (from < 0 || phase < 0 || from === phase) {
       return;
     }
     const a = ayahs[Math.min(phase, ayahs.length - 1)];
-    if (a.surah !== surahNumber) {
+    if (a?.surah !== surahNumber) {
       return;
     }
-    recordSurahTadabbur(surahNumber, a.ayah);
-  }, [phase, status, ayahs, surahNumber]);
+    recordSurahTadabbur(surahNumber, a.ayah, phase >= ayahs.length);
+  }, [phase, ayahs, surahNumber]);
 
   // Each verse starts at the top — Next sits below the reflection area.
   useEffect(() => {
@@ -817,13 +822,7 @@ function SurahTadabburPage() {
 
   // About screen: background first, then the way in.
   if (phase < 0) {
-    const resumeAyah =
-      saved !== null &&
-      saved !== undefined &&
-      saved.ayah >= 1 &&
-      saved.ayah <= count
-        ? saved.ayah
-        : null;
+    const resumeAyah = saved !== null && saved <= count ? saved : null;
     const hasPage = !surahJournal(getEntries(), surahNumber).isEmpty;
     return (
       <div className="stack">

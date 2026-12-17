@@ -7,6 +7,7 @@
 // Keystrokes: the inputs are controlled by state that lives HERE, so a parent
 // re-render can never reset what is being typed. The parent passes `initial`
 // once, and the component is keyed by verse.
+import { parseVerseKey } from "@mindfulverse/core/data";
 import {
   CLOUD_COPY,
   getCloudOptIn,
@@ -14,6 +15,7 @@ import {
   shareFeelings,
 } from "@mindfulverse/core/feelingCloud";
 import { addEntry, deleteEntry } from "@mindfulverse/core/journal";
+import { recordSurahTadabbur } from "@mindfulverse/core/progress";
 import {
   EMPTY_REFLECTION,
   FEELINGS,
@@ -498,6 +500,7 @@ export const ReflectionArea = memo(
           // The new words are saved: keep both rather than save them twice on a retry.
         }
       }
+      recordSurahTadabbur(surah, parseVerseKey(verseKey).ayah);
       if (cloudOptIn && draft.feelings.length > 0) {
         // Fire and forget: the entry is already saved, sharing never blocks it.
         void shareFeelings(surah, draft.feelings);
