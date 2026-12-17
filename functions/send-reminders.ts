@@ -653,6 +653,83 @@ async function loadTadabbur(
   }
 }
 
+/** Stamps the due rows before sending, in one query. Another run that read the
+ *  same rows gets none of them. Returns the claimed endpoints and the id that
+ *  releaseUnsent needs. */
+async function claimDue(
+  due: DueSend[],
+  lastSent: Map<string, string | null>
+): Promise<{ claimId: string; endpoints: Set<string> }> {
+  // If the run dies before sending, that day's reminder is lost: a missed one
+  // is better than two.
+  const rows = await query<{ claim_id: string; endpoint: string }>(
+    `UPDATE push_subscriptions s SET last_sent_date = due.today
+     FROM unnest($1::text[], $2::text[], $3::text[])
+       AS due (endpoint, today, last_sent)
+     WHERE s.endpoint = due.endpoint
+       AND s.last_sent_date IS NOT DISTINCT FROM due.last_sent
+     RETURNING s.endpoint, s.xmin::text AS claim_id`,
+    [
+      due.map((d) => d.endpoint),
+      due.map((d) => d.today),
+      due.map((d) => lastSent.get(d.endpoint) ?? null),
+    ]
+  );
+  return {
+    claimId: rows[0]?.claim_id ?? "",
+    endpoints: new Set(rows.map((r) => r.endpoint)),
+  };
+}
+
+/** Puts back the old stamp of rows that were not sent, so a later run retries.
+ *  xmin changes with every write, so a row touched since the claim is left. */
+async function releaseUnsent(
+  unsent: DueSend[],
+  lastSent: Map<string, string | null>,
+  claimId: string
+): Promise<void> {
+  await query(
+    `UPDATE push_subscriptions s SET last_sent_date = unsent.last_sent
+     FROM unnest($1::text[], $2::text[]) AS unsent (endpoint, last_sent)
+     WHERE s.endpoint = unsent.endpoint AND s.xmin::text = $3`,
+    [
+      unsent.map((d) => d.endpoint),
+      unsent.map((d) => lastSent.get(d.endpoint) ?? null),
+      claimId,
+    ]
+  );
+}
+
+/** Claims, sends, then releases whatever did not go out. */
+async function claimAndDeliver(
+  due: DueSend[],
+  lastSent: Map<string, string | null>
+): Promise<SendCounts> {
+  const { claimId, endpoints } = await claimDue(due, lastSent);
+  const claimed = due.filter((d) => endpoints.has(d.endpoint));
+  const settled = new Set<string>();
+  const counts = await deliverReminders(claimed, {
+    ...sendDeps,
+    markSent: async (endpoint) => {
+      settled.add(endpoint);
+    },
+    prune: async (endpoint) => {
+      settled.add(endpoint);
+      await sendDeps.prune(endpoint);
+    },
+  });
+  const unsent = claimed.filter((d) => !settled.has(d.endpoint));
+  if (unsent.length > 0) {
+    try {
+      await releaseUnsent(unsent, lastSent, claimId);
+    } catch {
+      counts.writeFailed += unsent.length;
+      console.error("send-reminders: could not release unsent reminders");
+    }
+  }
+  return counts;
+}
+
 async function sendDue(): Promise<Response> {
   const now = Date.now();
   const subs = await query<SubRow>(
@@ -707,7 +784,11 @@ async function sendDue(): Promise<Response> {
       console.error("send-reminders: payload build failed", error);
     }
   }
-  const counts = await deliverReminders(due, sendDeps);
+  const lastSent = new Map(subs.map((s) => [s.endpoint, s.last_sent_date]));
+  const counts =
+    due.length > 0
+      ? await claimAndDeliver(due, lastSent)
+      : await deliverReminders([], sendDeps);
   const result = { ...counts, failed: counts.failed + prepFailed, skipped };
   console.log("send-reminders:", JSON.stringify(result));
   return jsonResponse(result, 200);
