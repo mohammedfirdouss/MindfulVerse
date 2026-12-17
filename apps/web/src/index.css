@@ -906,19 +906,6 @@ select.field-input:disabled {
   }
 }
 
-/* Journal export: the PDF as the main action, plain text as a quiet aside. */
-.journal-export {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px 16px;
-  margin-bottom: 18px;
-}
-.journal-export button:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
 /* A deep-linked verse glows briefly so the eye finds where it landed. */
 .verse.flash {
   background: var(--indigo-wash);

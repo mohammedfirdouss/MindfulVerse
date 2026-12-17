@@ -39,6 +39,7 @@
     "./recitationFollow": "./recitationFollow.ts",
     "./reflections": "./reflections.ts",
     "./reflectionPrompts": "./reflectionPrompts.ts",
+    "./reflectionView": "./reflectionView.ts",
     "./relatedVerses": "./relatedVerses.ts",
     "./similar": "./similar.ts",
     "./rhythm": "./rhythm.ts",

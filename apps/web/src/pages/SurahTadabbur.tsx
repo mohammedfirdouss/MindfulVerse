@@ -37,6 +37,10 @@ import {
   toggleNoFeeling,
 } from "@mindfulverse/core/reflectionPrompts";
 import type { ReflectionDraft } from "@mindfulverse/core/reflectionPrompts";
+import {
+  draftToAddWords,
+  viewReflection,
+} from "@mindfulverse/core/reflectionView";
 import { surahJournal } from "@mindfulverse/core/surahJournal";
 import {
   loadTadabburDrafts,
@@ -59,6 +63,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 
 import { Diamond, DyeRule, TitlePlate } from "../components/Adire";
 import BackLink from "../components/BackLink";
+import { ReflectionText } from "../components/EntryBody";
 import { FadeRise, useMounted } from "../components/FadeRise";
 import FeelingCloud from "../components/FeelingCloud";
 import IntentionField, { keepIntention } from "../components/IntentionField";
@@ -315,18 +320,12 @@ function ReflectionArea({
   name,
   draft,
   onDraft,
-  replacing,
-  onReplacing,
 }: {
   ayah: Ayah;
   surah: number;
   name: string;
   draft: ReflectionDraft;
   onDraft: (d: ReflectionDraft) => void;
-  /** The kept entry being edited, so keeping again replaces it. Held by
-   *  the page, so it outlasts moving to another verse and back. */
-  replacing: string | null;
-  onReplacing: (id: string | null) => void;
 }) {
   // What was just kept, shown read-only until the reader edits or moves on.
   const [kept, setKept] = useState<{
@@ -339,6 +338,7 @@ function ReflectionArea({
   const [freeMode, setFreeMode] = useState(() => opensAsFreeWrite(draft));
   const questionRef = useRef<HTMLDivElement>(null);
   const moved = useRef(false);
+  const toWords = useRef(false);
   const editRef = useRef<HTMLButtonElement>(null);
 
   // The Keep button is gone once kept: hold focus on Edit in its place.
@@ -359,9 +359,11 @@ function ReflectionArea({
       return;
     }
     moved.current = false;
-    questionRef.current
-      ?.querySelector<HTMLElement>("button.ci-chip:not(:disabled), textarea")
-      ?.focus();
+    const first = toWords.current
+      ? "textarea"
+      : "button.ci-chip:not(:disabled), textarea";
+    toWords.current = false;
+    questionRef.current?.querySelector<HTMLElement>(first)?.focus();
   }, [step, kept]);
 
   function go(to: number) {
@@ -403,17 +405,14 @@ function ReflectionArea({
       setSaveFailed(true);
       return;
     }
-    if (replacing) {
+    if (draft.replaces) {
       try {
-        deleteEntry(replacing);
+        deleteEntry(draft.replaces);
       } catch {
         // The new words are saved: keep both rather than save them twice on a retry.
       }
     }
     setSaveFailed(false);
-    if (replacing) {
-      onReplacing(null);
-    }
     if (cloudOptIn && draft.feelings.length > 0) {
       // Fire and forget: the entry is already saved, sharing never blocks it.
       void shareFeelings(surah, draft.feelings);
@@ -428,8 +427,7 @@ function ReflectionArea({
     if (!kept) {
       return;
     }
-    onReplacing(kept.id);
-    onDraft(kept.draft);
+    onDraft({ ...kept.draft, replaces: kept.id });
     setStep(firstAnsweredStep(kept.draft));
     setFreeMode(opensAsFreeWrite(kept.draft));
     setKept(null);
@@ -443,6 +441,45 @@ function ReflectionArea({
 
   const inputId = `tad-q-${ayah.verseKey}`;
 
+  if (kept) {
+    const view = viewReflection(reflectionBody(kept.draft));
+    return (
+      <section
+        className="reflection-card tad-kept"
+        aria-label="Your reflection"
+      >
+        <div className="reflection-head">
+          <p className="eyebrow">Your reflection</p>
+          <button
+            ref={editRef}
+            type="button"
+            className="link-btn"
+            aria-label="Edit your reflection"
+            onClick={editKept}
+          >
+            Edit
+          </button>
+        </div>
+        <ReflectionText view={view} />
+        {view.words.length === 0 && (
+          <button
+            type="button"
+            className="link-btn tad-add-words"
+            onClick={() => {
+              toWords.current = true;
+              editKept();
+            }}
+          >
+            Add a few words
+          </button>
+        )}
+        <p className="muted tad-kept-status" role="status">
+          Kept in your journal ✓
+        </p>
+      </section>
+    );
+  }
+
   return (
     <div className="stack tad-reflect">
       <DyeRule />
@@ -452,130 +489,109 @@ function ReflectionArea({
       <p className="muted" style={{ fontSize: ".9rem", margin: 0 }}>
         Sit with {name} {ayah.verseKey}. {PROMPT_INTRO}
       </p>
-      {kept ? (
-        <div className="tad-kept">
-          <p className="tad-kept-status" role="status">
-            Kept in your journal ✓
-          </p>
-          <blockquote className="intention-quote">
-            {reflectionBody(kept.draft)}
-          </blockquote>
-          <button
-            ref={editRef}
-            type="button"
-            className="commentary-open intention-change"
-            onClick={editKept}
-          >
-            Edit
-          </button>
-        </div>
-      ) : (
-        <div className="tad-question" ref={questionRef}>
-          {freeMode ? (
-            <>
-              <label htmlFor={`${inputId}-free`} className="tad-prompt">
-                {PROMPTS.freeWrite}
-              </label>
-              <textarea
-                id={`${inputId}-free`}
-                rows={6}
-                value={draft.freeWrite}
-                onChange={(e) => edit({ freeWrite: e.target.value })}
-                className="tad-input"
-              />
-              <div className="tad-question-nav">
+      <div className="tad-question" ref={questionRef}>
+        {freeMode ? (
+          <>
+            <label htmlFor={`${inputId}-free`} className="tad-prompt">
+              {PROMPTS.freeWrite}
+            </label>
+            <textarea
+              id={`${inputId}-free`}
+              rows={6}
+              value={draft.freeWrite}
+              onChange={(e) => edit({ freeWrite: e.target.value })}
+              className="tad-input"
+            />
+            <div className="tad-question-nav">
+              <button
+                type="button"
+                className="commentary-open"
+                onClick={() => switchMode(false)}
+              >
+                {PROMPTS.freeWriteBack}
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <div
+              className="tad-steps"
+              role="img"
+              aria-label={`Question ${step + 1} of ${STEP_COUNT}`}
+            >
+              {Array.from({ length: STEP_COUNT }, (_, i) => (
+                <span
+                  key={i}
+                  className={`tad-step${i === step ? " is-current" : ""}`}
+                />
+              ))}
+            </div>
+            <QuestionFields
+              step={step}
+              inputId={inputId}
+              draft={draft}
+              edit={edit}
+              replace={replace}
+              cloudOptIn={cloudOptIn}
+              onCloudOptIn={changeCloudOptIn}
+            />
+            <div className="tad-question-nav">
+              {step > 0 && (
                 <button
                   type="button"
                   className="commentary-open"
-                  onClick={() => switchMode(false)}
+                  onClick={() => go(step - 1)}
                 >
-                  {PROMPTS.freeWriteBack}
+                  Previous question
                 </button>
-              </div>
-            </>
-          ) : (
-            <>
-              <div
-                className="tad-steps"
-                role="img"
-                aria-label={`Question ${step + 1} of ${STEP_COUNT}`}
-              >
-                {Array.from({ length: STEP_COUNT }, (_, i) => (
-                  <span
-                    key={i}
-                    className={`tad-step${i === step ? " is-current" : ""}`}
-                  />
-                ))}
-              </div>
-              <QuestionFields
-                step={step}
-                inputId={inputId}
-                draft={draft}
-                edit={edit}
-                replace={replace}
-                cloudOptIn={cloudOptIn}
-                onCloudOptIn={changeCloudOptIn}
-              />
-              <div className="tad-question-nav">
-                {step > 0 && (
+              )}
+              <span style={{ flex: 1 }} />
+              {!last &&
+                (answered ? (
                   <button
                     type="button"
                     className="commentary-open"
-                    onClick={() => go(step - 1)}
+                    onClick={() => go(step + 1)}
                   >
-                    Previous question
+                    Next question
                   </button>
-                )}
-                <span style={{ flex: 1 }} />
-                {!last &&
-                  (answered ? (
-                    <button
-                      type="button"
-                      className="commentary-open"
-                      onClick={() => go(step + 1)}
-                    >
-                      Next question
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      className="commentary-open tad-skip"
-                      aria-label="Skip this question"
-                      onClick={() => go(step + 1)}
-                    >
-                      Skip
-                    </button>
-                  ))}
-              </div>
-              <div>
-                <button
-                  type="button"
-                  className="commentary-open tad-free-open"
-                  onClick={() => switchMode(true)}
-                >
-                  {PROMPTS.freeWriteOpen}
-                </button>
-              </div>
-            </>
-          )}
-        </div>
-      )}
-      {!kept && (
-        <div className="tad-keep">
-          <button
-            type="button"
-            className="btn secondary"
-            onClick={keep}
-            disabled={!canKeep}
-          >
-            Keep in journal
-          </button>
-          <span className="muted tad-keep-note" role="status">
-            {canKeep ? "Draft saved on this device" : ""}
-          </span>
-        </div>
-      )}
-      {saveFailed && !kept && <SaveFailed />}
+                ) : (
+                  <button
+                    type="button"
+                    className="commentary-open tad-skip"
+                    aria-label="Skip this question"
+                    onClick={() => go(step + 1)}
+                  >
+                    Skip
+                  </button>
+                ))}
+            </div>
+            <div>
+              <button
+                type="button"
+                className="commentary-open tad-free-open"
+                onClick={() => switchMode(true)}
+              >
+                {PROMPTS.freeWriteOpen}
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+      <div className="tad-keep">
+        <button
+          type="button"
+          className="btn secondary"
+          onClick={keep}
+          disabled={!canKeep}
+        >
+          Keep in journal
+        </button>
+        <span className="muted tad-keep-note" role="status">
+          {canKeep ? "Draft saved on this device" : ""}
+        </span>
+      </div>
+      {saveFailed && <SaveFailed />}
     </div>
   );
 }
@@ -617,7 +633,18 @@ function SurahTadabburPage() {
   const [drafts, setDrafts] = useState<Record<string, ReflectionDraft>>(() =>
     validSurah ? loadTadabburDrafts(surahNumber) : {}
   );
-  const [replacing, setReplacing] = useState<Record<string, string | null>>({});
+  // "Add a few words" in the journal: open that reflection to add to, unless
+  // there is already a draft on the verse.
+  const editId = params.get("edit");
+  const [editOpened, setEditOpened] = useState(false);
+  if (!editOpened) {
+    setEditOpened(true);
+    const verseKey = `${surahNumber}:${params.get("v") ?? ""}`;
+    const draft = draftToAddWords(getEntries(), editId, verseKey);
+    if (draft && !drafts[verseKey]) {
+      setDrafts({ ...drafts, [verseKey]: draft });
+    }
+  }
   const reduce = usePrefersReducedMotion();
   // Re-read on every phase change so returning to the about screen offers the
   // latest resume point, not the one from when the page opened.
@@ -932,13 +959,16 @@ function SurahTadabburPage() {
     <div className="stack">
       <BackLink to="/sessions">Tadabbur</BackLink>
 
-      <p className="eyebrow" aria-live="polite">
+      <p className="sr-only" aria-live="polite">
         Verse {phase + 1} of {count}
       </p>
+      <div className="tad-progress" aria-hidden="true">
+        <span style={{ transform: `scaleX(${(phase + 1) / count})` }} />
+      </div>
 
       <FadeRise key={phase} show={mounted} reduce={reduce}>
         <div className="stack">
-          <div className="verse" style={{ paddingTop: 0 }}>
+          <div className="verse tad-verse">
             <div className="verse-head">
               <Diamond n={a.ayah} />
               <span className="eyebrow">
@@ -967,10 +997,6 @@ function SurahTadabburPage() {
             surah={surahNumber}
             name={name}
             draft={drafts[a.verseKey] ?? EMPTY_REFLECTION}
-            replacing={replacing[a.verseKey] ?? null}
-            onReplacing={(id) =>
-              setReplacing((prev) => ({ ...prev, [a.verseKey]: id }))
-            }
             onDraft={(d) => {
               saveTadabburDraft(surahNumber, a.verseKey, d);
               setDrafts((prev) => ({ ...prev, [a.verseKey]: d }));
