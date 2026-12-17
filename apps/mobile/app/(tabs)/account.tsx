@@ -36,7 +36,11 @@ import {
   SwitchedAccount,
 } from "../../src/components/Account/SyncSection";
 import { disableLocalReminder } from "../../src/localReminder";
-import { disableReminder, forgetPushToken } from "../../src/push";
+import {
+  disableReminder,
+  dropPushToken,
+  forgetPushToken,
+} from "../../src/push";
 import { signOut as endSession } from "../../src/session";
 import { fonts, space, useTheme } from "../../src/theme";
 import {
@@ -114,13 +118,19 @@ export default function Account() {
     // Drop this device's reminder first (as web does): once signed out, RLS no
     // longer lets us delete it, and this phone would keep receiving reminders.
     // Only this device's row: the account's other phones keep theirs.
+    let rowDeleted = false;
     try {
       const { error: pushError } = await disableReminder();
+      rowDeleted = pushError === null;
       if (pushError) {
         console.warn("disableReminder failed before sign-out:", pushError);
       }
     } catch {
       /* best effort — sign-out must proceed regardless */
+    }
+    if (!rowDeleted) {
+      // Not awaited: offline it can take long to fail, and it is retried.
+      void dropPushToken();
     }
     forgetPushToken();
     // The on-device reminder too: its controls are only shown when signed in.

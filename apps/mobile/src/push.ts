@@ -84,6 +84,58 @@ async function ensureChannel(): Promise<void> {
   });
 }
 
+const DROP_KEY = "mindfulverse.pushTokenDrop.v1";
+let dropping: Promise<void> | null = null;
+
+function dropOwed(): boolean {
+  try {
+    return localStorage.getItem(DROP_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
+function setDropOwed(owed: boolean): void {
+  try {
+    if (owed) {
+      localStorage.setItem(DROP_KEY, "1");
+    } else {
+      localStorage.removeItem(DROP_KEY);
+    }
+  } catch {
+    /* storage blocked: the drop is simply not retried */
+  }
+}
+
+async function runDrop(): Promise<void> {
+  try {
+    // First, or Expo would link this phone's next token to the old reminder.
+    await Notifications.setAutoServerRegistrationEnabledAsync(false);
+    await Notifications.unregisterForNotificationsAsync();
+    setDropOwed(false);
+  } catch {
+    /* Google is out of reach: finishPushTokenDrop tries again */
+  } finally {
+    dropping = null;
+  }
+}
+
+/** Makes this phone's push token stop working, for a sign-out that couldn't
+ *  delete the reminder on the server. Never rejects. */
+export function dropPushToken(): Promise<void> {
+  setDropOwed(true);
+  dropping ??= runDrop();
+  return dropping;
+}
+
+/** Deleting a token needs the network too, so an offline sign-out finishes
+ *  here: at launch and when the connection returns. */
+export async function finishPushTokenDrop(): Promise<void> {
+  if (dropOwed()) {
+    await dropPushToken();
+  }
+}
+
 type TokenResult =
   | { token: string; error: null }
   | { token: null; error: string };
@@ -102,6 +154,11 @@ async function obtainToken(): Promise<TokenResult> {
   if (status !== "granted") {
     return { error: NOT_ALLOWED, token: null };
   }
+  // A drop still running would delete the token fetched here, and one still
+  // owed must not run after it.
+  await dropping;
+  const owed = dropOwed();
+  setDropOwed(false);
   try {
     const { data } = await Notifications.getExpoPushTokenAsync({
       projectId: id,
@@ -116,6 +173,7 @@ async function obtainToken(): Promise<TokenResult> {
     // Typically missing/invalid FCM config in this build. The raw message
     // ("Default FirebaseApp is not initialized…") means nothing to a reader.
     console.warn("[push] getExpoPushTokenAsync failed:", error);
+    setDropOwed(owed);
     return { error: TOKEN_FAILED_MESSAGE, token: null };
   }
 }

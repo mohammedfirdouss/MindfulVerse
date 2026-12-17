@@ -14,6 +14,8 @@ import type { Href } from "expo-router";
 import { useEffect } from "react";
 import { Platform } from "react-native";
 
+import { nativeSyncTriggers } from "./platform/syncTriggers";
+import { finishPushTokenDrop } from "./push";
 import { pushProvenWorking } from "./reminder";
 import { isServerDailyVerse } from "./reminderModel";
 
@@ -84,6 +86,10 @@ export function useNotificationRouting(): void {
     if (Platform.OS === "web") {
       return;
     } // the browser design preview has no notifications
+    void finishPushTokenDrop();
+    const offOnline = nativeSyncTriggers.onOnline(
+      () => void finishPushTokenDrop()
+    );
     open(Notifications.getLastNotificationResponse());
     const sub = Notifications.addNotificationResponseReceivedListener(open);
     const received = Notifications.addNotificationReceivedListener(notePush);
@@ -96,6 +102,7 @@ export function useNotificationRouting(): void {
       })
       .catch(() => {});
     return () => {
+      offOnline();
       sub.remove();
       received.remove();
     };
