@@ -120,32 +120,6 @@ function ensureDir(dir) {
   fs.mkdirSync(dir, { recursive: true });
 }
 
-/**
- * The Ibn Kathir source opens entries (and marks covered verses mid-entry)
- * with `<p class="en translation">…(N)</p>` blocks quoting the verse in the
- * source's own English rendering. The app's translation is Itani, so swap
- * each of those blocks for the verbatim Itani text of that verse — the verse
- * number lives in the paragraph's trailing `(N)`. Blocks whose verse can't be
- * resolved are left as-is rather than dropped.
- */
-function swapEmbeddedTranslations(html, surah, trByKey) {
-  if (html === null || html === undefined) {
-    return html;
-  }
-  return String(html).replaceAll(
-    /<p class="en translation"[^>]*>([\s\S]*?)<\/p>/giu,
-    (match, inner) => {
-      const nums = [...inner.matchAll(/\((\d{1,3})\)/gu)];
-      const last = nums.length ? Number(nums.at(-1)[1]) : Number.NaN;
-      const itani = trByKey.get(`${surah}:${last}`);
-      if (!itani) {
-        return match;
-      }
-      return `<p>${itani.trim()} (${surah}:${last})</p>`;
-    }
-  );
-}
-
 function build(dir) {
   ensureDir(path.join(dir, "quran"));
   ensureDir(path.join(dir, "tafsir"));
@@ -237,8 +211,7 @@ function build(dir) {
     if (!Number.isFinite(s) || !Number.isFinite(a)) {
       continue;
     }
-    const raw = swapEmbeddedTranslations(tafsir[vk]?.text, s, trByKey);
-    const cleaned = stripHtml(raw);
+    const cleaned = stripHtml(tafsir[vk]?.text);
     if (!cleaned) {
       continue;
     } // omit empty

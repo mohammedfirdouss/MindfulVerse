@@ -3,8 +3,8 @@
 
 // The entry opens with the verses it covers, each ending in its number, run
 // together: `…deeds? (103)"Those whose…`. A number followed directly by text
-// ends a verse.
-const VERSE_END = /(\(\d{1,3}\))(?=[^\s.,;:)\]])/gu;
+// ends a verse. Entry 12:54 has a no-break space between the two.
+const VERSE_END = /(\(\d{1,3}\))(?=(?:\u00A0\s*)?[^\s.,;:)\]])/gu;
 
 // A sentence that runs into the next: `…him said.However, he…`. An apostrophe
 // after the full stop is left alone, since it may open a name ('Ali).
