@@ -242,3 +242,15 @@ export function watchTodayVerseKey(
     unsubscribe();
   };
 }
+
+const SHORT_VERSE = 60;
+const MEDIUM_VERSE = 150;
+
+/** How much larger Home shows today's verse: short verses are set large, and
+ *  long ones keep the normal size so the card stays a sensible height. */
+export function todayVerseScale(arabic: string): number {
+  if (arabic.length <= SHORT_VERSE) {
+    return 1.5;
+  }
+  return arabic.length <= MEDIUM_VERSE ? 1.25 : 1;
+}

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   DAILY_VERSES,
   localDayIndex,
+  todayVerseScale,
   verseKeyFor,
   verseOffset,
   watchTodayVerseKey,
@@ -150,5 +151,14 @@ describe(watchTodayVerseKey, () => {
     await Promise.resolve();
     await Promise.resolve();
     expect(keys).toHaveLength(0);
+  });
+});
+
+describe(todayVerseScale, () => {
+  it("sets short verses large and never shrinks long ones", () => {
+    expect(todayVerseScale("ا".repeat(60))).toBe(1.5);
+    expect(todayVerseScale("ا".repeat(61))).toBe(1.25);
+    expect(todayVerseScale("ا".repeat(150))).toBe(1.25);
+    expect(todayVerseScale("ا".repeat(151))).toBe(1);
   });
 });
