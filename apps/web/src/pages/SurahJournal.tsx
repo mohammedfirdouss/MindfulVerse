@@ -18,6 +18,7 @@ import BackLink from "../components/BackLink";
 import EntryBody from "../components/EntryBody";
 import { SettingRow } from "../components/SettingRow";
 import SurahReflection from "../components/SurahReflection";
+import { makeJournalPdf } from "../lib/makePdf";
 import { saveFile } from "../lib/saveFile";
 
 import "./surah-journal.css";
@@ -153,8 +154,7 @@ function SurahJournalPage() {
       };
       const base = `mindfulverse-${slugOf(name)}`;
       if (kind === "pdf") {
-        const { buildJournalPdf } = await import("../lib/journalPdf");
-        const bytes = await buildJournalPdf(input);
+        const bytes = await makeJournalPdf(input);
         await saveFile(bytes as BlobPart, `${base}.pdf`, "application/pdf");
       } else {
         await saveFile(buildJournalText(input), `${base}.txt`, "text/plain");

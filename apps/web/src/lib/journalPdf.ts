@@ -9,7 +9,7 @@ import type { ExportInput, ExportItem } from "@mindfulverse/core/journalExport";
 import { TRANSLATION_CREDIT } from "@mindfulverse/core/translation";
 import fontkit from "@pdf-lib/fontkit";
 // The designed journal PDF: the app's indigo identity on white paper, its mark and
-// its Outfit and Literata type. Imported lazily by the Journal page, so pdf-lib never
+// its Outfit and Literata type. Imported lazily by makePdf.ts, so pdf-lib never
 // weighs on app start.
 import { PDFDocument, rgb } from "pdf-lib";
 import type { PDFFont, PDFPage } from "pdf-lib";
@@ -247,32 +247,26 @@ interface Line {
 
 const gap = (height: number): Line => ({ draw: () => {}, height });
 
-export async function buildJournalPdf(input: ExportInput): Promise<Uint8Array> {
+export interface PdfFonts {
+  regular: ArrayBuffer;
+  semibold: ArrayBuffer;
+  text: ArrayBuffer;
+}
+
+export async function buildJournalPdf(
+  input: ExportInput,
+  fonts: PdfFonts
+): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
   doc.setTitle(`MindfulVerse | ${input.title ?? "Your reflections"}`);
   doc.setCreator("MindfulVerse");
   doc.setProducer("MindfulVerse");
 
-  // The app's own faces as static TrueType (PDF viewers need TrueType, not
-  // WOFF2): Outfit for labels and headings, Literata for reading text.
-  const [regularBytes, semiboldBytes, textBytes] = await Promise.all(
-    [
-      "/fonts/pdf/outfit-regular.ttf",
-      "/fonts/pdf/outfit-semibold.ttf",
-      "/fonts/pdf/literata-regular.ttf",
-    ].map((u) =>
-      fetch(u).then((r) => {
-        if (!r.ok) {
-          throw new Error(`font ${u}`);
-        }
-        return r.arrayBuffer();
-      })
-    )
-  );
-  const font = await doc.embedFont(regularBytes, { subset: true });
-  const bold = await doc.embedFont(semiboldBytes, { subset: true });
-  const reading = await doc.embedFont(textBytes, { subset: true });
+  // Outfit for labels and headings, Literata for reading text.
+  const font = await doc.embedFont(fonts.regular, { subset: true });
+  const bold = await doc.embedFont(fonts.semibold, { subset: true });
+  const reading = await doc.embedFont(fonts.text, { subset: true });
 
   const drawable = new Map<PDFFont, Set<number>>();
   const settable = (s: string, face: PDFFont) => {

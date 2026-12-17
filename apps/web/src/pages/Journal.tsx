@@ -36,6 +36,7 @@ import DownloadMenu from "../components/DownloadMenu";
 import type { DownloadKind } from "../components/DownloadMenu";
 import EntryBody from "../components/EntryBody";
 import { SettingRow } from "../components/SettingRow";
+import { makeJournalPdf } from "../lib/makePdf";
 import { saveFile } from "../lib/saveFile";
 
 import "./surah-journal.css";
@@ -279,8 +280,7 @@ export default function Journal() {
     try {
       const input = await exportInput();
       if (kind === "pdf") {
-        const { buildJournalPdf } = await import("../lib/journalPdf");
-        const bytes = await buildJournalPdf(input);
+        const bytes = await makeJournalPdf(input);
         await saveFile(
           bytes as BlobPart,
           "mindfulverse-journal.pdf",

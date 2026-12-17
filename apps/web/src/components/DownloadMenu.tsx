@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
+import { preparePdf } from "../lib/makePdf";
+
 export type DownloadKind = "pdf" | "txt";
 
 /** One quiet "Download" button that offers a PDF or plain text. */
@@ -55,6 +57,9 @@ export default function DownloadMenu({
         aria-disabled={busy}
         onClick={() => {
           if (!busy) {
+            if (!open) {
+              preparePdf();
+            }
             setOpen(!open);
           }
         }}
