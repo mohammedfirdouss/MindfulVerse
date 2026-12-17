@@ -82,6 +82,46 @@
         }
       })();
     </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://mindfulverse.app/#organization",
+            "name": "MindfulVerse",
+            "url": "https://mindfulverse.app/",
+            "logo": "https://mindfulverse.app/mark-v2-512.png",
+            "email": "mindfulverse.app@gmail.com"
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://mindfulverse.app/#website",
+            "name": "MindfulVerse",
+            "url": "https://mindfulverse.app/",
+            "inLanguage": "en",
+            "publisher": { "@id": "https://mindfulverse.app/#organization" }
+          },
+          {
+            "@type": "WebApplication",
+            "@id": "https://mindfulverse.app/#app",
+            "name": "MindfulVerse",
+            "url": "https://mindfulverse.app/",
+            "description": "Ponder a surah verse by verse with Ibn Kathir, write what it says to you and one thing you will do. Free, no ads, works offline.",
+            "applicationCategory": "LifestyleApplication",
+            "operatingSystem": "Any",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD"
+            },
+            "publisher": { "@id": "https://mindfulverse.app/#organization" }
+          }
+        ]
+      }
+    </script>
     <title>MindfulVerse: Quranic Contemplation</title>
     <meta
       name="description"
@@ -157,10 +197,28 @@
           animation: none;
         }
       }
+      #intro {
+        max-width: 40rem;
+        margin: 0 auto;
+        padding: 32px 20px;
+      }
+      .has-js #intro {
+        display: none;
+      }
     </style>
+    <noscript>
+      <style>
+        #splash {
+          display: none;
+        }
+      </style>
+    </noscript>
   </head>
   <body>
     <script>
+      // Scripts run here, so keep the introduction below out of reach of the
+      // keyboard and screen readers while the app loads.
+      document.documentElement.classList.add("has-js");
       // Apply the saved theme before anything paints (no light-flash at night).
       try {
         if (localStorage.getItem("mindfulverse.theme.v1") === "dark") {
@@ -182,7 +240,50 @@
       </div>
       <div class="word">MindfulVerse</div>
     </div>
-    <div id="root"></div>
+    <div id="root">
+      <!-- For crawlers and browsers that don't run scripts. React replaces it. -->
+      <main id="intro">
+        <h1>MindfulVerse: sit with one surah, live what it says</h1>
+        <p>
+          MindfulVerse is a free app for reflecting on the Qur’an. Ponder a
+          surah verse by verse with the commentary of Ibn Kathir. Write what it
+          says to you and one thing you will do. A week later, MindfulVerse asks
+          if you did it.
+        </p>
+        <h2>What you can do</h2>
+        <ul>
+          <li>
+            <a href="/read">Read the Qur’an</a> in Arabic with an English
+            translation and commentary.
+          </li>
+          <li>
+            <a href="/topics">Find verses by topic</a>, such as patience or
+            gratitude.
+          </li>
+          <li>
+            <a href="/circles">Read together in a circle</a>. Pick a surah and
+            share the link, and each of you reflects in your own words.
+          </li>
+          <li>
+            <a href="/khatm">Follow a Khatm plan</a> to finish the Qur’an in 30
+            days or 7.
+          </li>
+          <li>Keep a private journal of your reflections.</li>
+        </ul>
+        <p>There are no ads, and it works offline.</p>
+        <p>
+          Developers can use the <a href="/developers">daily verse API</a>, free
+          for non-commercial use.
+        </p>
+        <p>
+          Questions or feedback:
+          <a href="mailto:mindfulverse.app@gmail.com"
+            >mindfulverse.app@gmail.com</a
+          >
+        </p>
+        <p><a href="/privacy">Privacy</a> <a href="/terms">Terms</a></p>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
