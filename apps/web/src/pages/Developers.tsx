@@ -9,54 +9,17 @@ import {
   TRANSLATION_LICENSE,
   TRANSLATION_SOURCE_URL,
 } from "@mindfulverse/core/translation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 
+import CopyButton from "../components/CopyButton";
 import { startVerification, verifyDomain } from "../lib/apiKeys";
 import type { StartResult } from "../lib/apiKeys";
 
 import "./developers.css";
 import { functionUrl } from "../platform/functionUrl";
 
-const COPIED_MS = 2000;
 const SITE_URL_HINT = "https://example.com";
-
-interface CopyButtonProps {
-  label: string;
-  text: string;
-}
-
-const CopyButton = ({ label, text }: CopyButtonProps) => {
-  const [copied, setCopied] = useState(false);
-  const timer = useRef<number | undefined>(undefined);
-
-  useEffect(() => () => window.clearTimeout(timer.current), []);
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-      window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => setCopied(false), COPIED_MS);
-    } catch {
-      setCopied(false);
-    }
-  };
-
-  return (
-    <>
-      <button
-        type="button"
-        className="btn secondary dev-copy"
-        aria-label={label}
-        onClick={copy}
-      >
-        {copied ? "Copied" : "Copy"}
-      </button>
-      <output className="sr-only">{copied ? "Copied to clipboard" : ""}</output>
-    </>
-  );
-};
 
 interface CopyRowProps {
   label: string;
@@ -69,7 +32,7 @@ const CopyRow = ({ label, text, title }: CopyRowProps) => (
     <p className="dev-copy-title">{title}</p>
     <div className="dev-copy-line">
       <code className="dev-code-inline">{text}</code>
-      <CopyButton label={label} text={text} />
+      <CopyButton className="secondary dev-copy" label={label} text={text} />
     </div>
   </div>
 );
@@ -169,7 +132,11 @@ export default function Developers() {
             <p className="dev-copy-title">Your key for {started?.domain}</p>
             <div className="dev-copy-line">
               <code className="dev-code-inline">{apiKey}</code>
-              <CopyButton label="Copy your API key" text={apiKey} />
+              <CopyButton
+                className="secondary dev-copy"
+                label="Copy your API key"
+                text={apiKey}
+              />
             </div>
             <p className="soft">
               Copy it now. We only keep a fingerprint, so we can’t show it

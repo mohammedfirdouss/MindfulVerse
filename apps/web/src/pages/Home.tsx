@@ -498,6 +498,7 @@ export default function Home() {
         <p className="muted home-attribution">
           <span className="home-links">
             <Link to="/privacy">Privacy</Link>
+            <Link to="/share">Share MindfulVerse</Link>
             <Link to="/developers">For developers</Link>
           </span>
         </p>

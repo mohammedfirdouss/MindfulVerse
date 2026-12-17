@@ -25,6 +25,7 @@ registerRoute(
   new NavigationRoute(createHandlerBoundToURL("index.html"), {
     // Real files, not app routes — let the network/runtime caches serve them.
     denylist: [
+      /^\/share\/./u,
       /^\/data\//u,
       /^\/assets\//u,
       /^\/fonts\//u,

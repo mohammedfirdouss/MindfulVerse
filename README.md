@@ -20,6 +20,7 @@ Live at [mindfulverse.app](https://mindfulverse.app)
 - **Read and search.** All 114 surahs with Arabic, English translation and commentary; search the translation or browse by theme.
 - **Your rhythm.** Days of returning, and how many days this week you kept a reflection. Private, and it follows you across devices when you sign in.
 - **Accounts and sync.** Optional sign in backs up your journal across devices.
+- **Share kit.** Images, messages and logos to tell others about the app, at `/share`.
 - **For developers.** A free daily verse API for your own site, at `/developers`.
 
 All Qur'an text, translation, and commentary are shown exactly as they are. The app never rewrites or generates religious content.
