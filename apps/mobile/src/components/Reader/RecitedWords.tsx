@@ -20,6 +20,8 @@ export function RecitedWords({
         // runs never reorder, so the index is a stable key
         // oxlint-disable-next-line react/no-array-index-key
         key={i}
+        // Not a second, dead link for TalkBack (see ReadingParagraph).
+        role="none"
         style={{ color: colors.indigo, textDecorationLine: "underline" }}
       >
         {part.text}
