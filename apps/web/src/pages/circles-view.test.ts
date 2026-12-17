@@ -5,7 +5,6 @@ import {
   circleShareMessage,
   circleShareUrl,
   circleSummary,
-  passageOptionLabel,
   portionValue,
   whatsappUrl,
 } from "./circles-view";
@@ -107,14 +106,5 @@ describe("portion values", () => {
     expect(portionValue({ verse: null, verseEnd: null })).toBe("");
     expect(portionValue({ verse: 7, verseEnd: null })).toBe("7");
     expect(portionValue({ verse: 7, verseEnd: 12 })).toBe("7-12");
-  });
-
-  it("labels a passage", () => {
-    expect(passageOptionLabel({ from: 7, theme: "The cave", to: 12 })).toBe(
-      "Verses 7 to 12: The cave"
-    );
-    expect(passageOptionLabel({ from: 3, theme: "One", to: 3 })).toBe(
-      "Verse 3: One"
-    );
   });
 });

@@ -1,5 +1,6 @@
 // Choose a circle's surah: the /tadabbur picker's search and rows, in a sheet,
 // returning the choice instead of navigating.
+import { filterSurahs } from "@mindfulverse/core/contents";
 import type { SurahMeta } from "@mindfulverse/core/types";
 import { useMemo, useState } from "react";
 import { FlatList, Pressable, TextInput, View } from "react-native";
@@ -7,7 +8,6 @@ import { FlatList, Pressable, TextInput, View } from "react-native";
 import { fonts, radius, space, useTheme } from "../../theme";
 import { Diamond, Sheet, Text } from "../../ui";
 import { IndexDivider } from "../Reader/IndexRows";
-import { filterSurahs } from "./circleModel";
 
 export function SurahPicker({
   surahs,

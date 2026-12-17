@@ -162,15 +162,16 @@ export function SwitchedAccount({
     setBusy(true);
     setError(null);
     try {
-      await resolveOwnerMismatch(choice);
+      if (!(await resolveOwnerMismatch(choice))) {
+        setError(NETWORK_ERROR);
+        return;
+      }
       setNotice(
         choice === "merge"
           ? "Merged into your account."
           : "This device now shows this account’s backup."
       );
     } catch {
-      // resolveOwnerMismatch's own sync swallows errors; this covers the
-      // auth lookup before it.
       setError(NETWORK_ERROR);
     } finally {
       setBusy(false);

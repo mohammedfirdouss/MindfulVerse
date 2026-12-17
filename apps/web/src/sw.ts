@@ -42,8 +42,8 @@ registerRoute(
 // It used to be CacheFirst, which never checked again: renaming the cache was
 // the only way to ship new data, it was missed, and returning devices kept
 // the October check-in feelings and missed the word meanings. v3 drops what
-// those devices hold. public/data holds 578 files (five per surah plus the
-// indexes, about 19 MB), so the limit leaves room for every one of them and
+// those devices hold. public/data holds five files per surah plus the
+// indexes (about 19 MB), so the limit leaves room for every one of them and
 // for growth; at 500 a wide reader had older surahs evicted and lost them
 // offline.
 registerRoute(

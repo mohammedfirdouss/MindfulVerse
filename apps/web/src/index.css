@@ -1,6 +1,6 @@
 /* Adire indigo on cotton. Kola only for errors and destructive actions. */
 :root {
-  color-scheme: light; /* light-only: native controls stay light in dark-mode OSes */
+  color-scheme: light; /* native controls follow the chosen theme, not the device's */
   --cotton: #f4f5f8; /* raw cotton ground */
   --cotton-raised: #fcfcfd; /* lifted surface */
   --shea: #e9ebf2; /* shea/sand secondary surface */

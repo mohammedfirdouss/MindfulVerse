@@ -143,6 +143,12 @@ function loadLatinFace(): Promise<void> {
   return latinFace;
 }
 
+/** A word's letters, keeping joined emoji and accents whole where it can. */
+const lettersOf = (word: string): string[] =>
+  "Segmenter" in Intl
+    ? Array.from(new Intl.Segmenter().segment(word), (s) => s.segment)
+    : [...word];
+
 interface RasterLine {
   png: Uint8Array;
   width: number; // points
@@ -174,11 +180,21 @@ async function rasterLines(
     let line = "";
     for (const word of para.split(/\s+/u).filter(Boolean)) {
       const next = line ? `${line} ${word}` : word;
-      if (!line || measure.measureText(next).width <= opts.width) {
+      if (measure.measureText(next).width <= opts.width) {
         line = next;
-      } else {
+        continue;
+      }
+      if (line) {
         lines.push(line);
-        line = word;
+      }
+      // A single word wider than the column (a link, or Chinese): hard-break it.
+      line = "";
+      for (const letter of lettersOf(word)) {
+        if (line && measure.measureText(line + letter).width > opts.width) {
+          lines.push(line);
+          line = "";
+        }
+        line += letter;
       }
     }
     lines.push(line);
@@ -217,8 +233,11 @@ async function rasterLines(
   return out;
 }
 
+// The rest of the PDF is in English, and its font has no Arabic or Cyrillic.
+const PDF_LOCALE = "en-GB";
+
 function dayLabel(ms: number): string {
-  return new Date(ms).toLocaleDateString(undefined, {
+  return new Date(ms).toLocaleDateString(PDF_LOCALE, {
     day: "numeric",
     month: "long",
     weekday: "long",
@@ -227,7 +246,7 @@ function dayLabel(ms: number): string {
 }
 
 function timeLabel(ms: number): string {
-  return new Date(ms).toLocaleTimeString(undefined, {
+  return new Date(ms).toLocaleTimeString(PDF_LOCALE, {
     hour: "numeric",
     minute: "2-digit",
   });

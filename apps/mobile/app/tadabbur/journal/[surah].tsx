@@ -147,7 +147,7 @@ function SurahJournalPage({ surah }: { surah: number | null }) {
 
   const name = surahName ?? `Surah ${surah}`;
   const research = toLookInto(page);
-  const title = `${name} — my tadabbur`;
+  const title = `My tadabbur on ${name}`;
 
   async function exportPage(kind: "pdf" | "txt") {
     if (exporting || !page) {
@@ -312,6 +312,7 @@ function SurahJournalPage({ surah }: { surah: number | null }) {
         )}
         {ayahs.length > 0 ? (
           <SurahReflection
+            key={surah}
             surah={surah}
             ayahCount={ayahs.length}
             onSaved={() => setEntries(getEntries())}

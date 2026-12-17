@@ -58,7 +58,7 @@ export default defineConfig({
     "unicorn/consistent-function-scoping": "off",
     // Sorts run on fresh copies; toSorted is not available on every target (Hermes, older browsers).
     "unicorn/no-array-sort": "off",
-    // Responses are built with explicit headers/status in edge functions; Response.json is not on every runtime.
+    // Responses are built with explicit headers/status in the server functions; Response.json is not on every runtime.
     "unicorn/prefer-response-static-json": "off",
     // Metro/Expo needs require() for asset and platform module loading and CommonJS config files.
     "unicorn/prefer-module": "off",
@@ -86,7 +86,7 @@ export default defineConfig({
     "react/rule-suppression": "off",
     // Sleep promises name the callback `r`/`done`; the rule's naming is cosmetic.
     "promise/param-names": "off",
-    // The reminder-verse hash uses charCodeAt and must stay identical across web, mobile and the edge function.
+    // The reminder-verse hash uses charCodeAt and must stay identical across web, mobile and the server function.
     "unicorn/prefer-code-point": "off",
     // Verse ids contain ":" (e.g. "2:255"), which element-by-id lookup handles and a #selector would not without escaping.
     "unicorn/prefer-query-selector": "off",

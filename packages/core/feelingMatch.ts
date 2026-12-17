@@ -262,8 +262,18 @@ const NEGATORS = new Set([
   "doesnt",
   "didnt",
   "aint",
+  "without",
 ]);
-const NEGATION_BRIDGE = new Set(["feeling", "feel", "felt", "really", "that"]);
+/** "Losing hope" is not Hopeful, though "lost, lonely" is still Lonely. */
+const LOSS = new Set(["lose", "losing", "lost"]);
+const NEGATION_BRIDGE = new Set([
+  "feeling",
+  "feel",
+  "felt",
+  "really",
+  "that",
+  "longer",
+]);
 
 const APOSTROPHES = /['‘’ʼ`]/gu;
 const NON_WORD = /[^a-z0-9]+/gu;
@@ -327,10 +337,13 @@ const ENTRIES: readonly Entry[] = Object.entries(FEELING_WORDS)
 const PHRASE_SCORE = 3;
 const WORD_SCORE = 2;
 
-function isNegated(forms: Set<string>[], start: number): boolean {
+function isNegated(forms: Set<string>[], start: number, word: string): boolean {
   const before = forms[start - 1];
   if (!before) {
     return false;
+  }
+  if (word === "hope" && [...before].some((f) => LOSS.has(f))) {
+    return true;
   }
   if ([...before].some((f) => NEGATORS.has(f))) {
     return true;
@@ -381,7 +394,7 @@ export function matchFeelings(
       for (let i = start; i < start + span; i += 1) {
         used[i] = true;
       }
-      if (isNegated(forms, start)) {
+      if (isNegated(forms, start, entry.tokens[0] ?? "")) {
         continue;
       }
       const score = span > 1 ? PHRASE_SCORE : WORD_SCORE;

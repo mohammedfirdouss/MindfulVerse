@@ -28,56 +28,15 @@ import type {
   TadabburSession,
 } from "@mindfulverse/core/types";
 import { useEffect, useId, useMemo, useState } from "react";
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import BackLink from "../components/BackLink";
+import { FadeRise, useMounted } from "../components/FadeRise";
 import FeedbackLink from "../components/FeedbackLink";
+import SaveFailed from "../components/SaveFailed";
 import TafsirGroup from "../components/TafsirGroup";
 import { usePrefersReducedMotion } from "../lib/usePrefersReducedMotion";
-
-// Motion helpers — transform + opacity only, all under 400ms. No index.css edits.
-
-/**
- * Fades + rises its children in when `show` becomes true. Re-triggering is the
- * caller's job: give the wrapper a `key` and flip `show` on mount so each step
- * plays the entrance fresh. When reduced motion is requested, no transform is
- * applied — content simply appears.
- */
-function FadeRise({
-  show,
-  delay = 0,
-  reduce,
-  children,
-  style,
-}: {
-  show: boolean;
-  delay?: number;
-  reduce: boolean;
-  children: ReactNode;
-  style?: CSSProperties;
-}) {
-  const hidden = !show && !reduce;
-  const motion: CSSProperties = reduce
-    ? {}
-    : {
-        opacity: show ? 1 : 0,
-        transform: hidden ? "translateY(8px)" : "translateY(0)",
-        transition: `opacity .34s var(--ease-out) ${delay}ms, transform .34s var(--ease-out) ${delay}ms`,
-      };
-  return <div style={{ ...motion, ...style }}>{children}</div>;
-}
-
-/** Fires once after mount so a CSS transition has a start and end frame. */
-function useMounted(resetKey: unknown): boolean {
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => {
-    setMounted(false);
-    const raf = requestAnimationFrame(() => setMounted(true));
-    return () => cancelAnimationFrame(raf);
-  }, [resetKey]);
-  return mounted;
-}
 
 // Session loading
 
@@ -589,6 +548,7 @@ function FinalScreen({
   const [body, setBody] = useState(draft.body);
   const [action, setAction] = useState(draft.action);
   const [saved, setSaved] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
   const actionId = useId();
   const mounted = useMounted("final");
 
@@ -608,11 +568,16 @@ function FinalScreen({
     if (!canSave) {
       return;
     }
-    addEntry({
-      body: formatSessionBody(body, action),
-      context: { kind: "session", ref: session.id },
-      prompt: session.journalPrompt,
-    });
+    try {
+      addEntry({
+        body: formatSessionBody(body, action),
+        context: { kind: "session", ref: session.id },
+        prompt: session.journalPrompt,
+      });
+    } catch {
+      setSaveFailed(true);
+      return;
+    }
     clearSessionDraft(session.id);
     track({ context: "session", type: "journal_save" });
     setSaved(true);
@@ -690,6 +655,7 @@ function FinalScreen({
                   Save reflection
                 </button>
               </div>
+              {saveFailed && <SaveFailed />}
             </div>
           )}
         </div>

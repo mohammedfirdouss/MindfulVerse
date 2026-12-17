@@ -9,12 +9,10 @@ import {
   circleSummary,
   CREATED_LINE,
   deleteLine,
-  filterSurahs,
   fittingVerse,
   INVITE_FULL_NOTE,
   inviteMessage,
   inviteUrl,
-  passageOptionLabel,
   portionChoiceLabel,
   portionChoices,
   portionValue,
@@ -112,15 +110,6 @@ describe(portionValue, () => {
     expect(portionValue({ verse: 7, verseEnd: null })).toBe("7");
     expect(portionValue({ verse: 7, verseEnd: 7 })).toBe("7");
     expect(portionValue({ verse: 7, verseEnd: 12 })).toBe("7-12");
-  });
-
-  it("labels a passage", () => {
-    expect(passageOptionLabel({ from: 7, theme: "The cave", to: 12 })).toBe(
-      "Verses 7 to 12: The cave"
-    );
-    expect(passageOptionLabel({ from: 3, theme: "One", to: 3 })).toBe(
-      "Verse 3: One"
-    );
   });
 });
 
@@ -254,16 +243,6 @@ describe(fittingVerse, () => {
     expect(fittingVerse(3, 3)).toBe(3);
     expect(fittingVerse(10, undefined)).toBe(10);
     expect(fittingVerse(null, 3)).toBeNull();
-  });
-});
-
-describe(filterSurahs, () => {
-  const list = [...surahs.values()];
-
-  it("matches by name or exact number", () => {
-    expect(filterSurahs(list, "kah").map((s) => s.number)).toStrictEqual([18]);
-    expect(filterSurahs(list, "1").map((s) => s.number)).toStrictEqual([1]);
-    expect(filterSurahs(list, " ")).toHaveLength(3);
   });
 });
 

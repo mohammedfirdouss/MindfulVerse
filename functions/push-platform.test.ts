@@ -11,7 +11,7 @@ import type { DueSend, SendDeps } from "./send-reminders";
 
 const continuePayload = JSON.stringify({
   body: "You paused at verse 254. Al-Baqarah is waiting where you left off.",
-  title: "Continue your tadabbur — Al-Baqarah",
+  title: "Continue your tadabbur on Al-Baqarah",
   url: "/tadabbur/2?v=255",
 });
 
@@ -76,7 +76,7 @@ describe(expoMessage, () => {
       body: "You paused at verse 254. Al-Baqarah is waiting where you left off.",
       data: { url: "/tadabbur/2?v=255" },
       sound: "default",
-      title: "Continue your tadabbur — Al-Baqarah",
+      title: "Continue your tadabbur on Al-Baqarah",
       to: "ExponentPushToken[x]",
     });
   });

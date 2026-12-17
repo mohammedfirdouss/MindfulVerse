@@ -1,11 +1,14 @@
 import { commentaryParagraphs } from "@mindfulverse/core/commentaryText";
 import { loadSurahTafsir } from "@mindfulverse/core/data";
 import { TAFSIR_CREDIT } from "@mindfulverse/core/tafsirCredit";
-import { tafsirHeading, tafsirOpenLabel } from "@mindfulverse/core/tafsirGroup";
+import {
+  coveringAyah,
+  tafsirHeading,
+  tafsirOpenLabel,
+} from "@mindfulverse/core/tafsirGroup";
 import type { Ayah, SurahTafsir } from "@mindfulverse/core/types";
 import { useCallback, useId, useState } from "react";
 
-import { coveringAyah } from "../lib/tafsirCovering";
 import OthersReflections from "./OthersReflections";
 import RelatedVerses from "./RelatedVerses";
 import Sheet from "./Sheet";

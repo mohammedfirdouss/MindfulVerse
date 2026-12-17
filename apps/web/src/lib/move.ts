@@ -13,6 +13,7 @@
 // using the new address first) never duplicates or brings back a deleted
 // entry. The old address keeps its copy untouched.
 
+import { MAX_JOINED_CIRCLES } from "@mindfulverse/core/circles";
 import {
   keepIfUnreadable,
   parseEntries,
@@ -37,7 +38,6 @@ const JOURNAL_KEY = "mindfulverse.journal.v1";
 const TOMBSTONES_KEY = "mindfulverse.journal.deleted.v1";
 const VISITS_KEY = "mindfulverse.visits.v1";
 const CIRCLES_KEY = "mindfulverse.circles.v2";
-const MAX_CIRCLES = 3;
 
 export type Store = Record<string, string>;
 
@@ -190,7 +190,7 @@ export function mergeStores(current: Store, incoming: Store): Store {
         parseArray(current[CIRCLES_KEY]),
         parseArray(incoming[CIRCLES_KEY]),
         "code"
-      ).slice(0, MAX_CIRCLES)
+      ).slice(0, MAX_JOINED_CIRCLES)
     );
   }
   return writes;
@@ -209,12 +209,6 @@ function readStore(): Store {
   return store;
 }
 
-/**
- * Run before the app starts. On the old address it sends the visitor, and
- * everything they saved, to the new one. On the new address it unpacks what
- * arrived and reloads clean. Resolves to true when the page is leaving, so
- * the app should not start.
- */
 /**
  * Whether a payload may be merged. It must have come from the old address
  * (the browser reports it as the referrer), and only the first one counts:

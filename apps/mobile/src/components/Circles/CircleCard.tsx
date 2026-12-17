@@ -1,6 +1,3 @@
-// One circle, shown once whether this device joined it, the person started
-// it, or both (web: CircleCard in pages/Circles.tsx): what it's reading, who's
-// in it, questions for when they meet, how to share it, and what can change.
 import {
   currentPassage,
   DISCUSSION_QUESTIONS,
@@ -16,6 +13,10 @@ import {
   updateCircle,
 } from "@mindfulverse/core/circles";
 import type { Circle, CircleHistoryEntry } from "@mindfulverse/core/circles";
+// One circle, shown once whether this device joined it, the person started
+// it, or both (web: CircleCard in pages/Circles.tsx): what it's reading, who's
+// in it, questions for when they meet, how to share it, and what can change.
+import { passageLine } from "@mindfulverse/core/surahReflection";
 import type { SurahMeta } from "@mindfulverse/core/types";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
@@ -32,7 +33,6 @@ import {
   FULL_NOTE,
   inviteMessage,
   inviteUrl,
-  passageOptionLabel,
   qrCaption,
   qrLabel,
   readTogetherLine,
@@ -258,7 +258,7 @@ export function CircleCard({
             onPress={() => void moveOn(next)}
           />
           <Text variant="soft" style={SMALL}>
-            {passageOptionLabel({ ...next, theme: "" })}
+            {passageLine({ ...next, theme: "" })}
           </Text>
         </View>
       ) : null}

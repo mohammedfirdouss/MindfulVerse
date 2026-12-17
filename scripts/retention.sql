@@ -76,7 +76,7 @@ SELECT
   ROUND(100.0 * COUNT(*) FILTER (WHERE d1) / COUNT(*), 1) AS d1_pct,
   ROUND(100.0 * COUNT(*) FILTER (WHERE d3) / COUNT(*), 1) AS d3_pct,
   ROUND(
-    100.0 * COUNT(*) FILTER (WHERE d7)
+    100.0 * COUNT(*) FILTER (WHERE d7 AND cohort_day + 7 < CURRENT_DATE)
       / NULLIF(COUNT(*) FILTER (WHERE cohort_day + 7 < CURRENT_DATE), 0),
     1
   ) AS d7_pct_closed

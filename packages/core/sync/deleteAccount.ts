@@ -1,7 +1,7 @@
 import { backend } from "./backend";
 
-/** Asks the server to delete this account itself (its email and sign-in), after
- *  the app has deleted the synced data. The server refuses when someone else is
+/** Asks the server to delete this account, and with it everything synced to it.
+ *  The server refuses when someone else is
  *  signed in by now. Returns false when it couldn't. */
 export async function deleteAccount(userId: string): Promise<boolean> {
   try {

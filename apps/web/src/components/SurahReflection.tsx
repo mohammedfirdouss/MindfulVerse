@@ -5,6 +5,10 @@ import {
 } from "@mindfulverse/core/circlePortion";
 import type { Passage } from "@mindfulverse/core/circlePortion";
 import { loadThemes } from "@mindfulverse/core/data";
+import {
+  readSurahReflectionDraft,
+  writeSurahReflectionDraft,
+} from "@mindfulverse/core/drafts";
 import { addEntry } from "@mindfulverse/core/journal";
 import {
   EMPTY_SURAH_REFLECTION,
@@ -16,6 +20,8 @@ import {
 } from "@mindfulverse/core/surahReflection";
 import type { SurahReflectionDraft } from "@mindfulverse/core/surahReflection";
 import { useEffect, useId, useState } from "react";
+
+import SaveFailed from "./SaveFailed";
 
 const P = SURAH_REFLECTION_PROMPTS;
 
@@ -32,10 +38,11 @@ export default function SurahReflection({
 }) {
   const id = useId();
   const [passages, setPassages] = useState<Passage[]>([]);
-  const [draft, setDraft] = useState<SurahReflectionDraft>(
-    EMPTY_SURAH_REFLECTION
+  const [draft, setDraft] = useState<SurahReflectionDraft>(() =>
+    readSurahReflectionDraft(surah)
   );
   const [kept, setKept] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -54,7 +61,9 @@ export default function SurahReflection({
   }, [surah, ayahCount]);
 
   function edit(patch: Partial<SurahReflectionDraft>) {
-    setDraft((d) => ({ ...d, ...patch }));
+    const next = { ...draft, ...patch };
+    setDraft(next);
+    writeSurahReflectionDraft(surah, next);
     setKept(false);
   }
 
@@ -62,9 +71,16 @@ export default function SurahReflection({
     if (!hasSurahReflection(draft)) {
       return;
     }
-    addEntry(surahReflectionEntry(surah, draft, passages));
+    try {
+      addEntry(surahReflectionEntry(surah, draft, passages));
+    } catch {
+      setSaveFailed(true);
+      return;
+    }
+    setSaveFailed(false);
     track({ context: "surah", type: "journal_save" });
     setDraft(EMPTY_SURAH_REFLECTION);
+    writeSurahReflectionDraft(surah, EMPTY_SURAH_REFLECTION);
     setKept(true);
     onSaved?.();
   }
@@ -131,6 +147,7 @@ export default function SurahReflection({
           {kept ? "Kept in your journal ✓" : ""}
         </span>
       </div>
+      {saveFailed && <SaveFailed />}
     </section>
   );
 }

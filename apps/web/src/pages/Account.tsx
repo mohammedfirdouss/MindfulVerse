@@ -238,7 +238,10 @@ export default function Account() {
     setAsking(null);
     setBusy(true);
     try {
-      await resolveOwnerMismatch(choice);
+      if (!(await resolveOwnerMismatch(choice))) {
+        setError("Couldn’t reach the server. Nothing changed. Try again.");
+        return;
+      }
       setNotice(
         choice === "merge"
           ? "Merged into your account."
@@ -292,32 +295,22 @@ export default function Account() {
         setError("You’re no longer signed in to that account here.");
         return;
       }
-      // Only sign out once every delete succeeded — signing out on a partial
-      // failure would strand data the user believes is gone.
+      // Deleting the account takes its journal, progress, reminders and circles
+      // with it. Nothing is deleted before it: if it failed after that, the
+      // next sync would send this device's entries back up.
       const db = await backend.database();
-      const [circles, ...rest] = await Promise.all([
-        db.from("circles").delete().eq("owner_id", person.id).select("code"),
-        db.from("journal_entries").delete().eq("user_id", person.id),
-        db.from("progress").delete().eq("user_id", person.id),
-        db.from("push_subscriptions").delete().eq("user_id", person.id),
-      ]);
-      if (circles.error || rest.some((r) => r.error)) {
+      const circles = await db
+        .from("circles")
+        .select("code")
+        .eq("owner_id", person.id);
+      if (circles.error || !(await deleteAccount(person.id))) {
         setNotice(null);
-        setError("Couldn’t delete everything. Please try again.");
+        setError("Couldn’t delete your account. Please try again.");
         return;
       }
       // A deleted circle no longer exists for anyone, this device included.
-      const deleted = (circles.data ?? []) as { code: string }[];
-      for (const c of deleted) {
+      for (const c of (circles.data ?? []) as { code: string }[]) {
         leaveCircle(c.code);
-      }
-      // Then the account itself: the email and sign-in.
-      if (!(await deleteAccount(person.id))) {
-        setNotice(null);
-        setError(
-          "Your synced data is deleted, but the account couldn’t be. Please try again."
-        );
-        return;
       }
       setError(null);
       await dropReminder();

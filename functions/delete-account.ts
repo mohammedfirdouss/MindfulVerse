@@ -117,6 +117,9 @@ export default {
       },
       userIdFor: async (token) => {
         const userId = await signedInUserId(token);
+        if (!userId) {
+          return null;
+        }
         // A token outlives signing out by up to 15 minutes.
         const sessions = await query(
           'SELECT 1 FROM neon_auth.session WHERE "userId" = $1 AND "expiresAt" > now() LIMIT 1',

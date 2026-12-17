@@ -536,7 +536,12 @@ function TadabburPage() {
           <Button kind="secondary" title="Done" onPress={leave} />
         </FadeRise>
         <FadeRise reduce={reduce} delay={75}>
-          <SurahReflection surah={n} ayahCount={count} onSaved={bumpPage} />
+          <SurahReflection
+            key={n}
+            surah={n}
+            ayahCount={count}
+            onSaved={bumpPage}
+          />
         </FadeRise>
         <FadeRise reduce={reduce} delay={90}>
           <FeelingCloud surah={n} />

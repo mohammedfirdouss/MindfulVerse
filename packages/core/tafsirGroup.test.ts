@@ -4,6 +4,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
+  coveringAyah,
   tafsirGroup,
   tafsirHeading,
   tafsirOpenLabel,
@@ -82,5 +83,21 @@ describe("group labels", () => {
     expect(tafsirReadingLine(one)).toBeNull();
     expect(tafsirOpenLabel(one)).toBe("Read the commentary");
     expect(tafsirHeading([])).toBe("Ibn Kathir");
+  });
+});
+
+describe(coveringAyah, () => {
+  const idx = [1, 4, 8];
+
+  it("finds the entry at or before the ayah", () => {
+    expect(coveringAyah(idx, 1)).toBe(1);
+    expect(coveringAyah(idx, 3)).toBe(1);
+    expect(coveringAyah(idx, 4)).toBe(4);
+    expect(coveringAyah(idx, 200)).toBe(8);
+  });
+
+  it("is null before the first entry or with no index", () => {
+    expect(coveringAyah([5], 2)).toBeNull();
+    expect(coveringAyah([], 2)).toBeNull();
   });
 });

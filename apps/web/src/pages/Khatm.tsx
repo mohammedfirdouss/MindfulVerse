@@ -30,6 +30,7 @@ import { Link } from "react-router-dom";
 import { Diamond } from "../components/Adire";
 import BackLink from "../components/BackLink";
 import { openCell } from "../lib/khatmCell";
+import { onConnectionOrTabBack } from "../lib/retryWhenBack";
 
 import "./khatm.css";
 
@@ -169,6 +170,9 @@ export default function Khatm() {
       }),
     []
   );
+  // A page left open overnight moves on to the new day when it is seen again.
+  const [day, setDay] = useState(today);
+  useEffect(() => onConnectionOrTabBack(() => setDay(today())), []);
   // Until a cell is tapped, today's is open, so the next step shows.
   const [chosen, setPicked] = useState<number | null | undefined>(undefined);
   const [confirmEnd, setConfirmEnd] = useState(false);
@@ -217,13 +221,12 @@ export default function Khatm() {
           </p>
         </header>
         <KhatmStart
-          onStart={(day, length) => setPlan(startKhatm(day, length))}
+          onStart={(start, length) => setPlan(startKhatm(start, length))}
         />
       </div>
     );
   }
 
-  const day = today();
   const current = todayJuz(plan, day);
   const notStarted = planDay(plan, day) === 0;
   const finished = isFinished(plan);
@@ -333,7 +336,7 @@ export default function Khatm() {
                   endKhatm();
                   setPlan(null);
                   setConfirmEnd(false);
-                  setPicked(null);
+                  setPicked(undefined);
                 }}
               >
                 End plan

@@ -1,11 +1,14 @@
 import { setAside } from "./journal";
+import type { SurahReflectionDraft } from "./surahReflection";
 
 // Unsaved writing kept on this device: the check-in, each surah's tadabbur and
-// intention, and each session.
+// intention, each surah's closing reflection, and each session.
 export const CHECKIN_DRAFT_KEY = "mindfulverse.checkinDraft.v1";
 export const TADABBUR_DRAFTS_PREFIX = "mindfulverse.tadabburDrafts.v1:";
 export const SESSION_DRAFT_PREFIX = "mindfulverse.sessionDraft.v1:";
 export const INTENTION_DRAFT_PREFIX = "mindfulverse.intentionDraft.v1:";
+export const SURAH_REFLECTION_DRAFT_PREFIX =
+  "mindfulverse.surahReflectionDraft.v1:";
 
 /** Remove every draft, so the next person on this device can't read them. */
 export function clearDrafts(): void {
@@ -17,7 +20,8 @@ export function clearDrafts(): void {
       key === CHECKIN_DRAFT_KEY ||
       key?.startsWith(TADABBUR_DRAFTS_PREFIX) ||
       key?.startsWith(SESSION_DRAFT_PREFIX) ||
-      key?.startsWith(INTENTION_DRAFT_PREFIX)
+      key?.startsWith(INTENTION_DRAFT_PREFIX) ||
+      key?.startsWith(SURAH_REFLECTION_DRAFT_PREFIX)
     ) {
       localStorage.removeItem(key);
     }
@@ -87,4 +91,28 @@ export function readIntentionDraft(surah: number): string {
 
 export function writeIntentionDraft(surah: number, text: string): void {
   writeText(INTENTION_DRAFT_PREFIX + surah, text);
+}
+
+/** A surah's closing reflection, until it is kept in the journal. */
+export function readSurahReflectionDraft(surah: number): SurahReflectionDraft {
+  const saved = parseDraftObject(
+    readText(SURAH_REFLECTION_DRAFT_PREFIX + surah) || null
+  );
+  const text = (value: unknown) => (typeof value === "string" ? value : "");
+  return {
+    more: text(saved?.more),
+    passage: text(saved?.passage),
+    why: text(saved?.why),
+  };
+}
+
+export function writeSurahReflectionDraft(
+  surah: number,
+  draft: SurahReflectionDraft
+): void {
+  const empty = !(draft.more || draft.passage || draft.why);
+  writeText(
+    SURAH_REFLECTION_DRAFT_PREFIX + surah,
+    empty ? "" : JSON.stringify(draft)
+  );
 }

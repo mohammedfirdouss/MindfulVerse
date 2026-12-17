@@ -21,7 +21,7 @@ import {
 } from "./daily-verse";
 import { localDayIndexInZone } from "./send-reminders";
 
-const API_KEY = "mv_testkey";
+const API_KEY = `mv_${"t".repeat(43)}`;
 const HTTP_OK = 200;
 const LAGOS = "Africa/Lagos";
 const NEW_YORK = "America/New_York";

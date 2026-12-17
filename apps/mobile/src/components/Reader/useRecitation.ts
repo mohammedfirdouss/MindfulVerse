@@ -17,6 +17,7 @@ import type {
   SurahRecitation,
 } from "@mindfulverse/core/recitation";
 import { setAudioModeAsync, useAudioPlayer } from "expo-audio";
+import { useNavigation } from "expo-router";
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 
 import { NEON_BRANCH_ID, NEON_FUNCTION_HOST_SUFFIX } from "../../env";
@@ -223,6 +224,14 @@ export function useRecitation(
       },
     };
   }, [player, surah, base]);
+
+  // The reader stays open under the next screen, where nothing could stop it.
+  // Locking the phone doesn't leave the screen, so it keeps reciting then.
+  const navigation = useNavigation();
+  useEffect(
+    () => navigation.addListener("blur", actions.stop),
+    [navigation, actions]
+  );
 
   return { ...actions, reciter, state };
 }

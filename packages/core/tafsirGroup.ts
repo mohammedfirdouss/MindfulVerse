@@ -2,6 +2,24 @@
 // These helpers name the run, so a reader sees which verses a text covers.
 import type { Ayah } from "./types";
 
+/** Ibn Kathir comments on passages: a run of ayahs stores its commentary under
+ *  the first ayah of the group. Given a surah's ascending list of ayahs that
+ *  carry an entry, find the one covering this ayah. */
+export function coveringAyah(
+  indexed: readonly number[],
+  ayah: number
+): number | null {
+  let best: number | null = null;
+  for (const n of indexed) {
+    if (n <= ayah) {
+      best = n;
+    } else {
+      break;
+    }
+  }
+  return best;
+}
+
 /** The verses explained together with `ayah`, itself included. `indexed` is
  *  the surah's list of verses with an entry, ascending; `ayahs` is the whole
  *  surah. Empty when no entry covers the verse. */

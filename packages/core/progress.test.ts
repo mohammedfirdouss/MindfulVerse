@@ -46,6 +46,16 @@ beforeEach(() => {
 });
 
 describe(recordLastRead, () => {
+  it("is newer than a place saved while the clock was ahead", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(9_000_000_000_000);
+    recordLastRead(2, 255);
+    vi.setSystemTime(1_800_000_000_000);
+    recordLastRead(3, 1);
+    vi.useRealTimers();
+    expect(getLastRead()?.at).toBeGreaterThan(9_000_000_000_000);
+  });
+
   it("writes and marks dirty when the place changes", () => {
     recordLastRead(2, 255);
     expect(getLastRead()).toMatchObject({ ayah: 255, surah: 2 });
@@ -66,6 +76,16 @@ describe(recordLastRead, () => {
 });
 
 describe(latestSurahTadabbur, () => {
+  it("stays newer than a copy saved while the clock was ahead", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(9_000_000_000_000);
+    recordSurahTadabbur(2, 10);
+    vi.setSystemTime(1_800_000_000_000);
+    recordSurahTadabbur(2, 11);
+    vi.useRealTimers();
+    expect(getSurahTadabbur(2)?.updatedAt).toBeGreaterThan(9_000_000_000_000);
+  });
+
   it("follows the surah pondered most recently, even an earlier ayah", () => {
     vi.useFakeTimers();
     vi.setSystemTime(1000);

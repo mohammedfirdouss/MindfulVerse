@@ -15,9 +15,9 @@ import type {
   CircleHistoryEntry,
   CircleResult,
 } from "@mindfulverse/core/circles";
+import { SITE_ORIGIN } from "@mindfulverse/core/shareText";
+import { passageLine } from "@mindfulverse/core/surahReflection";
 import type { SurahMeta } from "@mindfulverse/core/types";
-
-export const WEB_ORIGIN = "https://mindfulverse.app";
 
 export const PRIVACY_LINE = "Your reflections stay private.";
 /** For someone signed out, before "Sign in to start one". */
@@ -45,7 +45,7 @@ const labelOf = (c: PortionOf) =>
   portionLabel({ surah: 0, verse: c.verse, verseEnd: c.verseEnd ?? null });
 
 export function inviteUrl(code: string): string {
-  return `${WEB_ORIGIN}${circlePath(code)}`;
+  return `${SITE_ORIGIN}${circlePath(code)}`;
 }
 
 export function surahLabel(
@@ -172,13 +172,6 @@ export function passageValue(p: Passage): string {
   return portionValue({ verse: p.from, verseEnd: p.to });
 }
 
-/** "Verses 7 to 12: Story of the Companions of the Cave". */
-export function passageOptionLabel(p: Passage): string {
-  const range =
-    p.from === p.to ? `Verse ${p.from}` : `Verses ${p.from} to ${p.to}`;
-  return p.theme ? `${range}: ${p.theme}` : range;
-}
-
 export interface PortionChoice {
   value: string;
   label: string;
@@ -205,7 +198,7 @@ export function portionChoices(
     choices.push({ label: ownPortionLabel(current), value: current });
   }
   for (const p of passages) {
-    choices.push({ label: passageOptionLabel(p), value: passageValue(p) });
+    choices.push({ label: passageLine(p), value: passageValue(p) });
   }
   return choices;
 }
@@ -271,17 +264,6 @@ export function fittingVerse(
     return null;
   }
   return ayahCount === undefined || verse <= ayahCount ? verse : null;
-}
-
-/** Surahs whose name or number matches the search, in mushaf order. */
-export function filterSurahs(list: SurahMeta[], query: string): SurahMeta[] {
-  const q = query.trim().toLowerCase();
-  if (!q) {
-    return list;
-  }
-  return list.filter(
-    (s) => s.name.toLowerCase().includes(q) || String(s.number) === q
-  );
 }
 
 export type LinkTarget =

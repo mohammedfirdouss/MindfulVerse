@@ -150,7 +150,7 @@ function SurahJournalPage() {
       const input = {
         exportedAt: new Date(),
         sections,
-        title: `${name} — my tadabbur`,
+        title: `My tadabbur on ${name}`,
       };
       const base = `mindfulverse-${slugOf(name)}`;
       if (kind === "pdf") {
@@ -296,6 +296,7 @@ function SurahJournalPage() {
       )}
       {ayahCount > 0 && (
         <SurahReflection
+          key={surah}
           surah={surahNumber}
           ayahCount={ayahCount}
           onSaved={() => setEntries(getEntries())}

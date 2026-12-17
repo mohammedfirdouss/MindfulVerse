@@ -1,5 +1,5 @@
 import { parseSurahNumber } from "./circleSurah";
-import { localDay } from "./installId";
+import { localDay, timeAfter } from "./installId";
 import { KHATM_KEY, readKhatm, replaceKhatm, validDay } from "./khatm";
 import { markProgressDirty } from "./syncFlags";
 // Progress: visit streak + tadabbur session completion/resume. Lives in
@@ -200,7 +200,7 @@ export function recordSurahTadabbur(surah: number, ayah: number): void {
   const prev = map[String(surah)];
   map[String(surah)] = {
     ayah: prev ? Math.max(prev.ayah, ayah) : ayah,
-    updatedAt: Date.now(),
+    updatedAt: timeAfter(prev?.updatedAt),
   };
   if (safeSet(SURAH_TADABBUR_KEY, map)) {
     markProgressDirty();
@@ -238,7 +238,7 @@ export function recordLastRead(surah: number, ayah: number): void {
   if (prev?.surah === surah && prev.ayah === ayah) {
     return; // same place: nothing to write or sync
   }
-  const next: LastRead = { at: Date.now(), ayah, surah };
+  const next: LastRead = { at: timeAfter(prev?.at), ayah, surah };
   if (safeSet(LAST_READ_KEY, next)) {
     markProgressDirty();
   }

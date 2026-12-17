@@ -797,11 +797,13 @@ export async function touchCircleMembership(
       p_install_id: getInstallId(),
     });
     if (!error) {
+      // Read again: other circles may have been marked during the request.
+      const latest = readTouched();
       // Keep only circles still joined, so the record stays small.
       const kept: Record<string, string> = { [code]: day };
       for (const c of readList()) {
-        if (c.code !== code && touched[c.code]) {
-          kept[c.code] = touched[c.code] ?? "";
+        if (c.code !== code && latest[c.code]) {
+          kept[c.code] = latest[c.code] ?? "";
         }
       }
       localStorage.setItem(TOUCHED_KEY, JSON.stringify(kept));

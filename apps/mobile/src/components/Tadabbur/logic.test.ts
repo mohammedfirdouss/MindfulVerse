@@ -7,7 +7,6 @@ import { describe, expect, it } from "vitest";
 import {
   commentaryToggleLabel,
   composeReflection,
-  coveringFromIndex,
   deepLinkPhase,
   parseSurahParam,
   resumeAyahFor,
@@ -17,22 +16,6 @@ import {
 } from "./logic";
 
 const EMPTY = EMPTY_REFLECTION;
-
-describe(coveringFromIndex, () => {
-  const idx = [1, 4, 8];
-
-  it("finds the entry at or before the ayah", () => {
-    expect(coveringFromIndex(idx, 1)).toBe(1);
-    expect(coveringFromIndex(idx, 3)).toBe(1);
-    expect(coveringFromIndex(idx, 4)).toBe(4);
-    expect(coveringFromIndex(idx, 200)).toBe(8);
-  });
-
-  it("is null before the first entry or with no index", () => {
-    expect(coveringFromIndex([5], 2)).toBeNull();
-    expect(coveringFromIndex([], 2)).toBeNull();
-  });
-});
 
 describe("deepLinkPhase (?v=)", () => {
   it("maps a valid verse to its 0-based phase", () => {

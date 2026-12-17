@@ -39,6 +39,7 @@ import {
   Button,
   Card,
   DyeRule,
+  SaveFailed,
   Screen,
   Text,
   useOnCloth,
@@ -104,6 +105,7 @@ export default function CheckIn() {
   const [saved, setSaved] = useState(
     () => doneToday && !readCheckinDraft().trim()
   );
+  const [saveFailed, setSaveFailed] = useState(false);
   const [focused, setFocused] = useState(false);
   const [ownFocused, setOwnFocused] = useState(false);
 
@@ -151,6 +153,9 @@ export default function CheckIn() {
     }
     let alive = true;
     setDailyError(false);
+    // Yesterday's verse must not be saved with today's words.
+    setDailyAyah(null);
+    setSaved(checkedInToday() && !readCheckinDraft().trim());
     loadAyahsByKeys([dailyKey])
       .then((ayahs) => {
         if (!alive) {
@@ -235,13 +240,19 @@ export default function CheckIn() {
     if (!body) {
       return;
     }
-    addEntry({
-      prompt: VERSE_PROMPT,
-      body,
-      // ref carries the verse this reflection was written about, so the
-      // journal can show the ayah alongside the entry.
-      context: { kind: "checkin", ref: dailyAyah?.verseKey },
-    });
+    try {
+      addEntry({
+        prompt: VERSE_PROMPT,
+        body,
+        // ref carries the verse this reflection was written about, so the
+        // journal can show the ayah alongside the entry.
+        context: { kind: "checkin", ref: dailyAyah?.verseKey },
+      });
+    } catch {
+      setSaveFailed(true);
+      return;
+    }
+    setSaveFailed(false);
     track({ context: "checkin", type: "journal_save" });
     setJournalBody("");
     writeCheckinDraft("");
@@ -658,6 +669,7 @@ export default function CheckIn() {
                   {note === "kept" ? "Kept in your journal ✓" : ""}
                 </Text>
               </View>
+              {saveFailed ? <SaveFailed /> : null}
             </View>
           </Reveal>
         ) : null}

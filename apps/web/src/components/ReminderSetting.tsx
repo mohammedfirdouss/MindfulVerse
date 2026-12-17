@@ -10,6 +10,7 @@ import {
   sendVerseNow,
   updateReminderTime,
 } from "../lib/push";
+import { onConnectionOrTabBack, retryWhenBack } from "../lib/retryWhenBack";
 import { BellIcon } from "./SettingIcons";
 import { SettingRow } from "./SettingRow";
 
@@ -34,6 +35,9 @@ export default function ReminderSetting() {
   const [on, setOn] = useState(false);
   const [time, setTime] = useState(DEFAULT_TIME);
   const [busy, setBusy] = useState(false);
+  // Unusable until the reminder has been read: turning it on again would
+  // replace the time already saved.
+  const [known, setKnown] = useState(false);
   const [blocked, setBlocked] = useState(isBlocked);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -46,18 +50,29 @@ export default function ReminderSetting() {
     if (support !== "ok") {
       return;
     }
-    getReminder()
-      .then((r) => {
+    return retryWhenBack(
+      async () => {
+        try {
+          return await getReminder();
+        } catch (error_) {
+          setError(
+            "Couldn’t check your reminder. Come back when you’re online."
+          );
+          throw error_;
+        }
+      },
+      (r) => {
         if (r) {
           setOn(true);
           setTime(r.time);
           saved.current = r.time;
           latest.current = r.time;
         }
-      })
-      .catch(() => {
-        /* none on this device */
-      });
+        setKnown(true);
+        setError(null);
+      },
+      onConnectionOrTabBack
+    );
   }, [support]);
 
   async function attempt(work: () => Promise<void>, failure: string) {
@@ -162,9 +177,9 @@ export default function ReminderSetting() {
             className="switch"
             aria-checked={on}
             aria-labelledby="reminder-title"
-            aria-disabled={busy}
+            aria-disabled={busy || !known}
             onClick={() => {
-              if (!busy) {
+              if (!busy && known) {
                 void (on ? turnOff() : turnOn());
               }
             }}

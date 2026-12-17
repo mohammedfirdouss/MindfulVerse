@@ -16,6 +16,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, FormEvent, ReactNode } from "react";
 
 import { DyeRule } from "../components/Adire";
+import SaveFailed from "../components/SaveFailed";
+import { onConnectionOrTabBack, retryWhenBack } from "../lib/retryWhenBack";
 import { shareVerse } from "../lib/share";
 import { usePrefersReducedMotion } from "../lib/usePrefersReducedMotion";
 import { useVerseOfTheDay } from "../lib/useVerseOfTheDay";
@@ -130,6 +132,7 @@ export default function CheckIn() {
   const [saved, setSaved] = useState(
     () => doneToday && !readCheckinDraft().trim()
   );
+  const [saveFailed, setSaveFailed] = useState(false);
   const [stage, setStage] = useState<Stage>(() =>
     doneToday || readCheckinDraft().trim() ? "verse" : "feel"
   );
@@ -182,23 +185,29 @@ export default function CheckIn() {
     }
     let alive = true;
     setDailyError(false);
-    loadAyahsByKeys([dailyKey])
-      .then((ayahs) => {
-        if (!alive) {
-          return;
+    // Yesterday's verse must not be saved with today's words.
+    setDailyAyah(null);
+    setSaved(checkedInToday() && !readCheckinDraft().trim());
+    const cancel = retryWhenBack(
+      async () => {
+        try {
+          return await loadAyahsByKeys([dailyKey]);
+        } catch (error) {
+          if (alive) {
+            setDailyError(true);
+          }
+          throw error;
         }
+      },
+      (ayahs) => {
         setDailyAyah(ayahs[0] ?? null);
-        if (!ayahs[0]) {
-          setDailyError(true);
-        }
-      })
-      .catch(() => {
-        if (alive) {
-          setDailyError(true);
-        }
-      });
+        setDailyError(!ayahs[0]);
+      },
+      onConnectionOrTabBack
+    );
     return () => {
       alive = false;
+      cancel();
     };
   }, [dailyKey]);
 
@@ -296,13 +305,19 @@ export default function CheckIn() {
     if (!body) {
       return;
     }
-    addEntry({
-      prompt: VERSE_PROMPT,
-      body,
-      // ref carries the verse this reflection was written about, so the
-      // journal can show the ayah alongside the entry.
-      context: { kind: "checkin", ref: dailyAyah?.verseKey },
-    });
+    try {
+      addEntry({
+        prompt: VERSE_PROMPT,
+        body,
+        // ref carries the verse this reflection was written about, so the
+        // journal can show the ayah alongside the entry.
+        context: { kind: "checkin", ref: dailyAyah?.verseKey },
+      });
+    } catch {
+      setSaveFailed(true);
+      return;
+    }
+    setSaveFailed(false);
     track({ context: "checkin", type: "journal_save" });
     setJournalBody("");
     writeCheckinDraft("");
@@ -565,6 +580,7 @@ export default function CheckIn() {
                 {saved && !hasDraft ? "Kept in your journal ✓" : ""}
               </span>
             </div>
+            {saveFailed && <SaveFailed />}
           </section>
         </div>
       )}

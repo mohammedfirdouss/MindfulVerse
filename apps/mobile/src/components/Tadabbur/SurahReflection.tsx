@@ -5,6 +5,10 @@ import {
 } from "@mindfulverse/core/circlePortion";
 import type { Passage } from "@mindfulverse/core/circlePortion";
 import { loadThemes } from "@mindfulverse/core/data";
+import {
+  readSurahReflectionDraft,
+  writeSurahReflectionDraft,
+} from "@mindfulverse/core/drafts";
 import { addEntry } from "@mindfulverse/core/journal";
 import {
   EMPTY_SURAH_REFLECTION,
@@ -20,7 +24,7 @@ import { Pressable, TextInput, View } from "react-native";
 
 import { tapSuccess, tickSelection } from "../../platform/haptics";
 import { fonts, radius, space, useTheme } from "../../theme";
-import { Button, Card, Text } from "../../ui";
+import { Button, Card, SaveFailed, Text } from "../../ui";
 // A reflection on the whole surah: which passage the reader connected to
 // most (the surah's own titled passages, as the source writes them), why,
 // and anything else. Saved as one journal entry filed under the surah, with
@@ -198,10 +202,10 @@ export function SurahReflection({
   onSaved?: () => void;
 }) {
   const [passages, setPassages] = useState<Passage[]>([]);
-  const [draft, setDraft] = useState<SurahReflectionDraft>(
-    EMPTY_SURAH_REFLECTION
+  const [draft, setDraft] = useState<SurahReflectionDraft>(() =>
+    readSurahReflectionDraft(surah)
   );
-  const [choice, setChoice] = useState<string>("");
+  const [choice, setChoice] = useState<string>(draft.passage);
   const [chooserOpen, setChooserOpen] = useState(false);
   const chosen = passages.find((p) => passageKey(p) === choice);
   const chosenLabel = chosen
@@ -227,7 +231,9 @@ export function SurahReflection({
   }, [surah, ayahCount]);
 
   function edit(patch: Partial<SurahReflectionDraft>) {
-    setDraft((d) => ({ ...d, ...patch }));
+    const next = { ...draft, ...patch };
+    setDraft(next);
+    writeSurahReflectionDraft(surah, next);
     setStatus("idle");
   }
 
@@ -251,6 +257,7 @@ export function SurahReflection({
     }
     track({ context: "surah", type: "journal_save" });
     setDraft(EMPTY_SURAH_REFLECTION);
+    writeSurahReflectionDraft(surah, EMPTY_SURAH_REFLECTION);
     setChoice("");
     setStatus("kept");
     tapSuccess();
@@ -323,12 +330,7 @@ export function SurahReflection({
             Kept in your journal ✓
           </Text>
         ) : null}
-        {status === "failed" ? (
-          <Text variant="soft" accessibilityLiveRegion="assertive">
-            That reflection couldn’t be kept on this device. Your words are
-            still here. Try again.
-          </Text>
-        ) : null}
+        {status === "failed" ? <SaveFailed /> : null}
       </View>
     </Card>
   );

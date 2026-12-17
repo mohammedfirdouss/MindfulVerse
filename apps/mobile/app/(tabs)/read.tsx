@@ -39,6 +39,12 @@ export default function Read() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ tab?: string }>();
   const [tab, setTab] = useState<Tab>(params.tab === "juz" ? "juz" : "surah");
+  // This tab stays mounted, so a later link to the juz list must switch it.
+  useEffect(() => {
+    if (params.tab === "juz") {
+      setTab("juz");
+    }
+  }, [params.tab]);
 
   const [surahs, setSurahs] = useState<SurahMeta[]>([]);
   const [status, setStatus] = useState<Status>("loading");

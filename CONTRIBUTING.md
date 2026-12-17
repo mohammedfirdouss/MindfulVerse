@@ -6,7 +6,7 @@ Thank you for wanting to help. MindfulVerse is a small, free app for pondering t
 
 1. **The Qur'an and its commentary are never changed.** Arabic text, the ClearQuran translation and Ibn Kathir's commentary are shown exactly as they are. Do not rewrite, summarise, translate or generate religious content, with AI or by hand. The translation is CC BY-NC-ND 4.0, so the credit stays visible and the text stays word for word.
 2. **No AI in the product.** Prompts, session intros and pairings are written by people and reviewed by a teacher. Don't add features that generate reflections, answers or explanations.
-3. **Free, with no ads.** Don't add payments, tips, ads or tracking. The only measurement is an anonymous count of the days the app is opened.
+3. **Free, with no ads.** Don't add payments, tips, ads or tracking. We only count: the days the app is opened, people in a circle, page views on the website and, if someone ticks the box, the feelings they tap. None of it says who anyone is.
 4. **Private by default.** Journals live on the device. Sync is optional, and a circle never sees what anyone writes, only an anonymous weekly count of two or more.
 5. **Calm and short.** One idea per line, no guilt, no streaks that break. If a sentence can lose half its words, it should.
 
