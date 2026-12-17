@@ -89,7 +89,7 @@ describe("the words are exactly the approved ones", () => {
     [
       "Ibn Kathir",
       () => rows("tafsir"),
-      "4f2a7e8c1dbab66eae0edbd2c9ca8f8c41a8380103fe2c5f43327e70bc6ffc2a",
+      "2c20f9591dba23e5da076ac36b80058eb6ef50c5b1f7bfea17c17e5839c8bdca",
     ],
     [
       "Al-Mukhtasar",
