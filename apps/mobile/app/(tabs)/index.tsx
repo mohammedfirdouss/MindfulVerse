@@ -6,6 +6,7 @@ import {
 } from "@mindfulverse/core/circles";
 import type { Circle } from "@mindfulverse/core/circles";
 import { getCircleSurah } from "@mindfulverse/core/circleSurah";
+import { todayVerseScale } from "@mindfulverse/core/dailyVerse";
 import { loadAyahsByKeys, loadSurahs } from "@mindfulverse/core/data";
 import { checkedInToday, getEntries } from "@mindfulverse/core/journal";
 import {
@@ -52,7 +53,15 @@ import { rhythmView } from "../../src/components/Home/weekModel";
 import type { RhythmView } from "../../src/components/Home/weekModel";
 import { WeekRhythm } from "../../src/components/Home/WeekRhythm";
 import { space, useTheme } from "../../src/theme";
-import { ArabicText, Button, Card, DyeRule, Screen, Text } from "../../src/ui";
+import {
+  AdireBand,
+  ArabicText,
+  Button,
+  Card,
+  DyeRule,
+  Screen,
+  Text,
+} from "../../src/ui";
 import { useReducedMotion } from "../../src/ui/FadeRise";
 import { ReadIcon, TadabburIcon } from "../../src/ui/icons";
 import { useVerseOfTheDay } from "../../src/useVerseOfTheDay";
@@ -236,22 +245,46 @@ export default function Home() {
 
       {rhythm ? <WeekRhythm rhythm={rhythm} /> : null}
 
-      <Card accessibilityLabel="Today’s verse" style={{ marginTop: space.sm }}>
+      <Card
+        accessibilityLabel="Today’s verse"
+        style={{
+          backgroundColor: colors.cottonRaised,
+          borderColor: colors.line,
+          borderWidth: 1,
+          marginTop: space.sm,
+          overflow: "hidden",
+          paddingTop: 26,
+        }}
+      >
+        <View style={{ left: 0, position: "absolute", right: 0, top: 0 }}>
+          <AdireBand height={8} />
+        </View>
+        <View
+          style={{
+            columnGap: 16,
+            flexDirection: "row",
+            flexWrap: "wrap",
+            justifyContent: "space-between",
+          }}
+        >
+          <Text variant="eyebrow">Today’s verse</Text>
+          {hero ? (
+            <Text variant="muted" style={{ fontSize: 14.5, lineHeight: 20 }}>
+              {surahName ? `${surahName} ` : ""}
+              {hero.surah}:{hero.ayah}
+            </Text>
+          ) : null}
+        </View>
         {hero ? (
           <View>
-            <ArabicText scale={scale}>{hero.arabic}</ArabicText>
+            <ArabicText scale={scale * todayVerseScale(hero.arabic)}>
+              {hero.arabic}
+            </ArabicText>
             <Text
               variant="translation"
               style={{ fontSize: 19, lineHeight: 29, marginTop: 6 }}
             >
               {hero.translation}
-            </Text>
-            <Text
-              variant="muted"
-              style={{ fontSize: 14.5, lineHeight: 20, marginTop: 10 }}
-            >
-              {surahName ? `${surahName} ` : ""}
-              {hero.surah}:{hero.ayah}
             </Text>
           </View>
         ) : (
@@ -269,7 +302,7 @@ export default function Home() {
             </Text>
           ) : (
             <Button
-              kind="secondary"
+              kind="ghost"
               title="Reflect on today’s verse"
               onPress={() => router.push("/checkin")}
             />

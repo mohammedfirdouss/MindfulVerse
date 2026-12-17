@@ -72,17 +72,45 @@
   margin-top: 6px;
 }
 
-.home-verse {
+/* Today's verse, like a page from a book: the adire band along the top edge
+   and nothing behind the words. */
+.card.home-verse {
+  position: relative;
+  overflow: hidden;
   margin: 18px 0;
+  padding-top: 26px;
+  background: var(--cotton-raised);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.home-verse::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 8px;
+  background: var(--adire-band) 0 0 / 24px 8px repeat-x;
+}
+.home-verse-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 16px;
+}
+.home-verse-head p {
+  margin: 0;
+}
+.home-verse-link {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .home-verse .arabic {
-  margin: 0;
-  font-size: calc(1.6rem * var(--read-scale, 1));
+  margin: 8px 0 0;
+  font-size: calc(1.6rem * var(--read-scale, 1) * var(--verse-scale, 1));
 }
 /* Narrow phones: a little smaller, so the sections below show sooner. */
 @media (max-width: 480px) {
   .home-verse .arabic {
-    font-size: calc(1.4rem * var(--read-scale, 1));
+    font-size: calc(1.4rem * var(--read-scale, 1) * var(--verse-scale, 1));
     line-height: 2.1;
   }
 }
@@ -92,7 +120,6 @@
   margin: 8px 0 0;
 }
 .home-verse-ref {
-  margin: 10px 0 0;
   font-size: 0.92rem;
 }
 .home-today {
@@ -245,12 +272,12 @@ a.home-entry:active {
     grid-column: 1 / -1;
     justify-self: start;
   }
-  .home-verse {
+  .card.home-verse {
     margin: 12px 0;
-    padding: 14px 16px;
+    padding: 20px 16px 8px;
   }
   .home-verse .arabic {
-    font-size: calc(1.3rem * var(--read-scale, 1));
+    font-size: calc(1.3rem * var(--read-scale, 1) * var(--verse-scale, 1));
     line-height: 2;
   }
   .home-verse-translation {
@@ -259,7 +286,6 @@ a.home-entry:active {
     line-height: 1.55;
   }
   .home-verse-ref {
-    margin-top: 6px;
     font-size: 0.86rem;
   }
   .home-today {

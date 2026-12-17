@@ -43,7 +43,7 @@ export function AdireBand({ height = 12 }: { height?: number }) {
               d={`M${9 * k} ${1 * k} L${14 * k} ${6 * k} L${9 * k} ${11 * k} L${4 * k} ${6 * k}Z`}
               fill="none"
               stroke={ink}
-              strokeWidth={1.2}
+              strokeWidth={1.2 * k}
             />
             <Circle
               cx={27 * k}
@@ -51,7 +51,7 @@ export function AdireBand({ height = 12 }: { height?: number }) {
               r={2.4 * k}
               fill="none"
               stroke={ink}
-              strokeWidth={1.2}
+              strokeWidth={1.2 * k}
             />
             <Circle cx={27 * k} cy={6 * k} r={0.9 * k} fill={ink} />
           </Pattern>
