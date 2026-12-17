@@ -1,6 +1,20 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+import type { Plugin } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
+
+// pdf-lib carries the metrics of Helvetica, Times and the other built-in PDF
+// fonts, about 100 KB to download. The journal PDF embeds its own faces and
+// never uses them, so they are left out; drawing with one would throw.
+const isUnusedPdfFont = (id: string) =>
+  id.includes("@pdf-lib/standard-fonts/") &&
+  id.endsWith(".compressed.json") &&
+  !id.endsWith("all-encodings.compressed.json");
+const withoutUnusedPdfFonts: Plugin = {
+  enforce: "pre",
+  load: (id) => (isUnusedPdfFont(id) ? '""' : null),
+  name: "without-unused-pdf-fonts",
+};
 
 // Offline-first PWA. Quran data lives in /public/data and is fetched at runtime,
 // then cached by the service worker so the app works fully offline after first load.
@@ -23,6 +37,7 @@ export default defineConfig({
   ],
   plugins: [
     react(),
+    withoutUnusedPdfFonts,
     VitePWA({
       registerType: "autoUpdate",
       // Registering the service worker can wait until the page has parsed.
