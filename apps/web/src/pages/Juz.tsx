@@ -27,7 +27,7 @@ import VerseBlock from "../components/VerseBlock";
 import VerseSheet from "../components/VerseSheet";
 import { useHoldVerse } from "../lib/useHoldVerse";
 import { useLastReadTracker } from "../lib/useLastReadTracker";
-import { isReturning } from "../lib/useScrollPlace";
+import { isReturning, scrollToVerse } from "../lib/useScrollPlace";
 import NotFound from "./NotFound";
 
 import "./reader.css";
@@ -148,7 +148,7 @@ function JuzReader() {
     if (!el) {
       return;
     }
-    el.scrollIntoView({ block: "start" });
+    scrollToVerse(el);
     recordLastRead(s, a);
     setFlashKey(key);
   }, [status, params]);

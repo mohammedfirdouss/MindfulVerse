@@ -40,7 +40,7 @@ import { findVerseElement, useHoldVerse } from "../lib/useHoldVerse";
 import { useLastReadTracker } from "../lib/useLastReadTracker";
 import { usePrefersReducedMotion } from "../lib/usePrefersReducedMotion";
 import { RECITATION_URL, useRecitation } from "../lib/useRecitation";
-import { isReturning } from "../lib/useScrollPlace";
+import { isReturning, scrollToVerse } from "../lib/useScrollPlace";
 import NotFound from "./NotFound";
 
 import "./reader.css";
@@ -212,7 +212,7 @@ function SurahReader() {
     if (!el) {
       return;
     }
-    el.scrollIntoView({ block: "start" });
+    scrollToVerse(el);
     recordLastRead(surahNumber, v);
     setFlashKey(`${surahNumber}:${v}`);
   }, [status, params, surahNumber]);

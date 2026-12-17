@@ -3,6 +3,9 @@ import { useLocation, useNavigationType } from "react-router-dom";
 
 // Pages load their content after mounting; this is how long to wait for it.
 const RESTORE_LIMIT_MS = 4000;
+// Safari can shift a page just after it moves; other browsers correct that.
+const SETTLE_MS = 800;
+const TOP_SETTLE_MS = 200;
 const STORE_KEY = "mindfulverse.scrollPlaces.v1";
 const USER_MOVES = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
 
@@ -40,7 +43,8 @@ function savePlaces(): void {
 
 /** How far down each history entry was left. */
 const places = readPlaces();
-let stopRestoring: (() => void) | null = null;
+let stopHolding: (() => void) | null = null;
+let restoring = false;
 let returning = false;
 
 /** True on a page reached by Back or Forward that goes to its old place, so a
@@ -48,44 +52,73 @@ let returning = false;
  *  reached. */
 export const isReturning = (): boolean => returning;
 
-/** Keep going to `top` as the page grows, until it is reached, the person
- *  moves, or the wait is over. */
-function restore(top: number): void {
-  const go = () => {
-    window.scrollTo(0, top);
-    if (Math.abs(window.scrollY - top) <= 1) {
-      stop();
+/** Move with `go`, and again whenever the page shifts, until `go` has settled,
+ *  the person moves, or the wait is over. `go` says if it got there. */
+function hold(go: () => boolean, limit: number, settle = SETTLE_MS): void {
+  stopHolding?.();
+  let arrived = false;
+  const move = () => {
+    if (go() && !arrived) {
+      arrived = true;
+      restoring = false;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(stop, settle);
     }
   };
-  const observer = new ResizeObserver(go);
+  const observer = new ResizeObserver(move);
   const stop = () => {
     observer.disconnect();
     window.clearTimeout(timer);
+    window.removeEventListener("scroll", move);
     for (const type of USER_MOVES) {
-      window.removeEventListener(type, giveUp);
+      window.removeEventListener(type, stop);
     }
-    stopRestoring = null;
+    if (!arrived) {
+      returning = false;
+    }
+    restoring = false;
+    stopHolding = null;
   };
-  const giveUp = () => {
-    returning = false;
-    stop();
-  };
-  const timer = window.setTimeout(giveUp, RESTORE_LIMIT_MS);
-  stopRestoring = stop;
+  let timer = window.setTimeout(stop, limit);
+  stopHolding = stop;
+  window.addEventListener("scroll", move, { passive: true });
   for (const type of USER_MOVES) {
-    window.addEventListener(type, giveUp, { passive: true });
+    window.addEventListener(type, stop, { passive: true });
   }
   const content = document.querySelector("#main-content");
   if (content) {
     observer.observe(content);
   }
-  go();
+  move();
 }
 
-/** Go to the top and stay there, for a page that moves to a new step. */
+function restore(top: number): void {
+  stopHolding?.();
+  restoring = true;
+  hold(() => {
+    window.scrollTo(0, top);
+    return Math.abs(window.scrollY - top) <= 1;
+  }, RESTORE_LIMIT_MS);
+}
+
+/** Go to the top and stay there: for a new page, or a page's new step. */
 export function scrollToTop(): void {
-  stopRestoring?.();
-  window.scrollTo(0, 0);
+  hold(
+    () => {
+      window.scrollTo(0, 0);
+      return true;
+    },
+    TOP_SETTLE_MS,
+    TOP_SETTLE_MS
+  );
+}
+
+/** Open a verse link at its verse. */
+export function scrollToVerse(verse: HTMLElement): void {
+  hold(() => {
+    verse.scrollIntoView({ block: "start" });
+    return true;
+  }, SETTLE_MS);
 }
 
 /** A new page starts at the top; Back and Forward return to where each page
@@ -100,7 +133,7 @@ export function useScrollPlace(): void {
   useLayoutEffect(() => {
     window.history.scrollRestoration = "manual";
     const remember = () => {
-      if (current.current && !stopRestoring) {
+      if (current.current && !restoring) {
         places.set(current.current.id, window.scrollY);
       }
     };
@@ -110,7 +143,7 @@ export function useScrollPlace(): void {
       window.history.scrollRestoration = "auto";
       window.removeEventListener("scroll", remember);
       window.removeEventListener("pagehide", savePlaces);
-      stopRestoring?.();
+      stopHolding?.();
     };
   }, []);
 
@@ -121,7 +154,7 @@ export function useScrollPlace(): void {
       return;
     }
     current.current = { id, pathname };
-    stopRestoring?.();
+    stopHolding?.();
     const samePage = previous?.pathname === pathname;
     // A # link, such as "Skip to main content", also counts as POP.
     const hashLink = samePage && key === "default" && hash !== "";
@@ -135,8 +168,8 @@ export function useScrollPlace(): void {
     } else if (samePage) {
       // In-page query changes (?v=, ?set=, ?q=) stay where they are.
       places.set(id, window.scrollY);
-    } else {
-      window.scrollTo(0, 0);
+    } else if (previous) {
+      scrollToTop();
     }
   }, [id, key, pathname, search, hash, action]);
 }
