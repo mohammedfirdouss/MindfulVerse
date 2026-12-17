@@ -36,7 +36,7 @@ All Qur'an text, translation, and commentary are shown exactly as they are. The 
 | --- | --- | --- |
 | ![Circles](docs/screenshots/circles.png) | ![Your reflections](docs/screenshots/journal.png) | ![Reader](docs/screenshots/reader.png) |
 
-The screenshots use invented test data. To take them again, build and preview the web app, then run `node scripts/capture-readme.mjs`.
+The screenshots use invented test data. To take them again, follow the steps at the top of `scripts/capture-readme.mjs`.
 
 ## Run it
 
