@@ -3,7 +3,6 @@ import {
   isCountedWebVisit,
   pingActiveDay,
 } from "@mindfulverse/core/activeDays";
-import { trackAppOpen } from "@mindfulverse/core/analytics";
 import { wireCircleReflections } from "@mindfulverse/core/circles";
 import { allowFeelingSharing } from "@mindfulverse/core/feelingCloud";
 import { recordVisit } from "@mindfulverse/core/progress";
@@ -56,7 +55,6 @@ function boot() {
   }
 
   applyTheme(getTheme()); // index.html sets data-theme; this also syncs the status-bar colour
-  trackAppOpen();
   // Only the live site, opened by a person, counts toward the launch test.
   const countVisit = isCountedWebVisit(
     window.location.hostname,

@@ -1,4 +1,3 @@
-import { track } from "@mindfulverse/core/analytics";
 import { leaveCircle } from "@mindfulverse/core/circles";
 import { useAccount } from "@mindfulverse/core/sync/auth";
 import { backend } from "@mindfulverse/core/sync/backend";
@@ -13,7 +12,7 @@ import { NETWORK_ERROR } from "@mindfulverse/core/sync/neonErrors";
 // /account — optional identity (web: apps/web/src/pages/Account.tsx). The
 // whole app works signed-out; an account only backs up the journal and
 // progress across devices, and enables the daily verse reminder.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Alert,
   KeyboardAvoidingView,
@@ -85,20 +84,7 @@ export default function Account() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  // Fire sync_done only when the status actually transitions to a terminal
-  // state, never on every render.
-  const prevStatus = useRef<SyncStatus>(status);
-  useEffect(
-    () =>
-      onSyncStatus((s) => {
-        if (s !== prevStatus.current && (s === "synced" || s === "error")) {
-          track({ ok: s === "synced", type: "sync_done" });
-        }
-        prevStatus.current = s;
-        setStatus(s);
-      }),
-    []
-  );
+  useEffect(() => onSyncStatus(setStatus), []);
 
   // After a successful sign-in / verification: same sequence as web.
   async function onSignedIn() {
@@ -141,7 +127,6 @@ export default function Account() {
     } catch {
       /* the local session is cleared even when the server call fails */
     }
-    track({ type: "account_signout" });
     try {
       await refresh();
     } catch {

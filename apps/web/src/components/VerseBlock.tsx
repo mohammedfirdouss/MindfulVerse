@@ -28,7 +28,7 @@ function VerseBlock({
   /** Plays the recitation from this verse. */
   onListen?: (ayah: number) => void;
 }) {
-  const share = useShareFeedback("reader");
+  const share = useShareFeedback();
   const covering = coveringFor(index, ayah);
   return (
     <article

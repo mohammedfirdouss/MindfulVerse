@@ -1,4 +1,3 @@
-import { track } from "@mindfulverse/core/analytics";
 import {
   loadAyahsByKeys,
   loadEmotions,
@@ -109,7 +108,7 @@ export default function CheckIn() {
   const [focused, setFocused] = useState(false);
   const [ownFocused, setOwnFocused] = useState(false);
 
-  const share = useShareVerse("checkin");
+  const share = useShareVerse();
 
   // Emotion picker.
   const [emotions, setEmotions] = useState<EmotionEntry[]>([]);
@@ -142,10 +141,6 @@ export default function CheckIn() {
   }, [emotions, settledWords]);
   const noMatch =
     suggestions.length === 0 && settledWords.trim().length >= FEELING_TEXT_MIN;
-
-  useEffect(() => {
-    track({ type: "checkin_view" });
-  }, []);
 
   useEffect(() => {
     if (!dailyKey) {
@@ -201,7 +196,6 @@ export default function CheckIn() {
     setEmotionAyahsError(false);
     setShowAllVerses(false);
     setEmotionLoading(true);
-    track({ emotion: entry.id, type: "checkin_view" });
     const req = ++emotionReq.current;
     loadAyahsByKeys(entry.verseKeys)
       .then((ayahs) => {
@@ -253,7 +247,6 @@ export default function CheckIn() {
       return;
     }
     setSaveFailed(false);
-    track({ context: "checkin", type: "journal_save" });
     setJournalBody("");
     writeCheckinDraft("");
     setSaved(true);

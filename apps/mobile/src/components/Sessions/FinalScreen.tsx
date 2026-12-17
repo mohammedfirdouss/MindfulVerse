@@ -2,7 +2,6 @@
 // prompt, the reflection, and an optional "What will you do?" that the
 // follow-up asks about a week later. Saved with the same prompt, body and
 // context as web.
-import { track } from "@mindfulverse/core/analytics";
 import { addEntry } from "@mindfulverse/core/journal";
 import { recordSessionComplete } from "@mindfulverse/core/progress";
 import {
@@ -99,7 +98,6 @@ export function FinalScreen({
   const canSave = body.trim().length > 0 && !saved;
 
   useEffect(() => {
-    track({ sessionId: session.id, type: "session_complete" });
     recordSessionComplete(session.id);
   }, [session.id]);
 
@@ -118,7 +116,6 @@ export function FinalScreen({
       return;
     }
     clearSessionDraft(session.id);
-    track({ context: "session", type: "journal_save" });
     tapSuccess();
     setStatus("saved");
   }

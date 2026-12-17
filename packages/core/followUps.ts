@@ -33,8 +33,6 @@ export interface DueFollowUp {
   entry: JournalEntry;
   kind: FollowUpKind;
   ref: string;
-  /** Same as `ref`; the follow-up cards read this name. */
-  verseKey: string;
   action: string;
 }
 
@@ -99,7 +97,7 @@ export function dueFollowUp(
       continue;
     }
     if (!best || entry.createdAt < best.entry.createdAt) {
-      best = { action, entry, kind, ref, verseKey: ref };
+      best = { action, entry, kind, ref };
     }
   }
   return best;

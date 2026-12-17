@@ -1,4 +1,3 @@
-import { track } from "@mindfulverse/core/analytics";
 import { commentaryParagraphs } from "@mindfulverse/core/commentaryText";
 import {
   loadSessions,
@@ -122,7 +121,6 @@ export default function SessionPlayer() {
 // Phase index: -1 = intro, 0..steps.length-1 = a step, steps.length = final.
 function SessionFlow({ session }: { session: TadabburSession }) {
   const [phase, setPhase] = useState<number>(-1);
-  const [started, setStarted] = useState(false);
   const reduce = usePrefersReducedMotion();
 
   // Saved progress, read once when the session opens.
@@ -154,14 +152,6 @@ function SessionFlow({ session }: { session: TadabburSession }) {
     }
   }, [phase, stepCount, session.id]);
 
-  function beginSteps(at = 0) {
-    if (!started) {
-      track({ sessionId: session.id, type: "session_start" });
-      setStarted(true);
-    }
-    setPhase(at);
-  }
-
   // Intro screen
   if (phase < 0) {
     return (
@@ -185,7 +175,7 @@ function SessionFlow({ session }: { session: TadabburSession }) {
                 <button
                   type="button"
                   className="btn"
-                  onClick={() => beginSteps()}
+                  onClick={() => setPhase(0)}
                 >
                   Begin
                 </button>
@@ -195,14 +185,14 @@ function SessionFlow({ session }: { session: TadabburSession }) {
                 <button
                   type="button"
                   className="btn"
-                  onClick={() => beginSteps(resumeStep)}
+                  onClick={() => setPhase(resumeStep)}
                 >
                   Continue from step {resumeStep + 1}
                 </button>
                 <button
                   type="button"
                   className="btn secondary"
-                  onClick={() => beginSteps()}
+                  onClick={() => setPhase(0)}
                 >
                   Start from the beginning
                 </button>
@@ -553,10 +543,8 @@ function FinalScreen({
   const actionId = useId();
   const mounted = useMounted("final");
 
-  // Fire session_complete exactly once when the final screen mounts, and
-  // remember the completion locally so the session can be resumed as "done".
+  // Remember the completion locally so the session can be resumed as "done".
   useEffect(() => {
-    track({ sessionId: session.id, type: "session_complete" });
     recordSessionComplete(session.id);
   }, [session.id]);
 
@@ -580,7 +568,6 @@ function FinalScreen({
       return;
     }
     clearSessionDraft(session.id);
-    track({ context: "session", type: "journal_save" });
     setSaved(true);
   }
 

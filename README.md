@@ -84,7 +84,7 @@ scripts/              build scripts for the app data and logo files, database
                       for the launch numbers
 ```
 
-The shared code never calls browser or phone features directly. Each app sets it up once when it starts, by calling `configureBackend`, `configureData`, `configureSyncTriggers` and `configureAnalytics`.
+The shared code never calls browser or phone features directly. Each app sets it up once when it starts, by calling `configureBackend`, `configureData` and `configureSyncTriggers`.
 
 The source datasets for `npm run build:data` are not in the repo. If some Qur'an data looks wrong, please open an issue.
 

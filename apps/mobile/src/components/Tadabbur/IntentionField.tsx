@@ -1,4 +1,3 @@
-import { track } from "@mindfulverse/core/analytics";
 import { addEntry, getEntries } from "@mindfulverse/core/journal";
 import { composeIntention } from "@mindfulverse/core/surahJournal";
 import { useState } from "react";
@@ -31,7 +30,6 @@ export function keepIntention(
   } catch {
     return false;
   }
-  track({ context: "intention", type: "journal_save" });
   tapSuccess();
   return true;
 }

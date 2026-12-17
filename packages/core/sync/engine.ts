@@ -1,4 +1,3 @@
-import { clearEvents } from "../analytics";
 import { forgetCircles } from "../circles";
 import { isDuplicateKeyError } from "../dbErrors";
 import { clearDrafts, remapFollowUpDrafts } from "../drafts";
@@ -427,7 +426,7 @@ async function runPass(): Promise<void> {
  *   Entries get new ids on the next pass (ids are global, so the old ones
  *   stay with the previous account).
  * - "fresh": wipe what the previous person left here first (journal, drafts,
- *   progress, circles, follow-ups, feelings choice, event log), so the new
+ *   progress, circles, follow-ups, feelings choice), so the new
  *   account starts from its own server state only. Device settings stay.
  * False when nothing changed because the server was out of reach.
  */
@@ -453,7 +452,6 @@ export async function resolveOwnerMismatch(
     clearFollowUpState();
     forgetCircles();
     forgetCloudChoice();
-    clearEvents();
     clearAdopt();
   } else {
     requestAdopt(userId);
@@ -470,7 +468,18 @@ const debouncedSync = makeDebounced(() => {
   }
 }, 3000);
 
+/** Earlier versions kept a log of what was opened and shared. Nothing reads it. */
+function dropOldEventLog(): void {
+  try {
+    localStorage.removeItem("mindfulverse.events.v1");
+    localStorage.removeItem("mindfulverse.firstSeen.v1");
+  } catch {
+    /* storage blocked */
+  }
+}
+
 export function initSync(): void {
+  dropOldEventLog();
   const t = getTriggers();
   onDirty(debouncedSync);
   t.onOnline(() => {

@@ -1,6 +1,5 @@
 // Home follow-up (web: apps/web/src/components/FollowUpCard.tsx): about a week
 // after a tadabbur or session reflection with an "Action:", ask calmly how it went.
-import { track } from "@mindfulverse/core/analytics";
 import { loadSessions } from "@mindfulverse/core/data";
 import { openFollowUp, writeFollowUpDraft } from "@mindfulverse/core/drafts";
 import {
@@ -71,9 +70,7 @@ export function FollowUpCard({
   const [note, setNote] = useState(opened.draft?.note ?? "");
   const [saveFailed, setSaveFailed] = useState(false);
   const [focused, setFocused] = useState(false);
-  const shown = useRef(new Set<string>());
   const fade = useRef(new Animated.Value(1)).current;
-  const verseKey = due?.verseKey;
   const sessionId = due?.kind === "session" ? due.ref : null;
   const [sessionTitles, setSessionTitles] = useState<Map<string, string>>(
     () => new Map()
@@ -95,13 +92,6 @@ export function FollowUpCard({
       alive = false;
     };
   }, [sessionId]);
-
-  useEffect(() => {
-    if (verseKey && !shown.current.has(verseKey)) {
-      shown.current.add(verseKey);
-      track({ type: "followup_shown", verseKey });
-    }
-  }, [verseKey]);
 
   // Entries can arrive after first render (sync, another device) and the tab
   // stays mounted across days: re-pick on focus or sync, never mid-note or
@@ -181,7 +171,6 @@ export function FollowUpCard({
       skipFollowUp(loadFollowUpState(), due.entry.id, new Date())
     );
     writeFollowUpDraft(due.entry.id, null);
-    track({ type: "followup_skipped" });
     setPhase("gone");
   }
 
@@ -220,7 +209,6 @@ export function FollowUpCard({
     }
     saveFollowUpState(next);
     writeFollowUpDraft(due.entry.id, null);
-    track({ answer, type: "followup_answered" });
     tapSuccess();
     setPhase("kept");
   }

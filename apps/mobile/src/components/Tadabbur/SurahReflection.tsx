@@ -1,4 +1,3 @@
-import { track } from "@mindfulverse/core/analytics";
 import {
   coveredPassages,
   surahPassages,
@@ -255,7 +254,6 @@ export function SurahReflection({
       setStatus("failed");
       return;
     }
-    track({ context: "surah", type: "journal_save" });
     setDraft(EMPTY_SURAH_REFLECTION);
     writeSurahReflectionDraft(surah, EMPTY_SURAH_REFLECTION);
     setChoice("");

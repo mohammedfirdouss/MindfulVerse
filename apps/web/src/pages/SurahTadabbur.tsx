@@ -1,4 +1,3 @@
-import { track } from "@mindfulverse/core/analytics";
 import { commentaryParagraphs } from "@mindfulverse/core/commentaryText";
 import {
   loadSurahAyahs,
@@ -415,7 +414,6 @@ function ReflectionArea({
     if (replacing) {
       onReplacing(null);
     }
-    track({ context: "tadabbur", type: "journal_save" });
     if (cloudOptIn && draft.feelings.length > 0) {
       // Fire and forget: the entry is already saved, sharing never blocks it.
       void shareFeelings(surah, draft.feelings);
@@ -611,7 +609,6 @@ function SurahTadabburPage() {
 
   /** -1 = about screen, 0..count-1 = a verse, count = completion. */
   const [phase, setPhase] = useState(-1);
-  const [started, setStarted] = useState(false);
   const [intentionDraft, setIntentionDraft] = useState(() =>
     validSurah ? readIntentionDraft(surahNumber) : ""
   );
@@ -637,7 +634,6 @@ function SurahTadabburPage() {
     let active = true;
     setStatus("loading");
     setPhase(-1);
-    setStarted(false);
     setTafsir(null);
     tafsirPromise.current = null;
     setInfo(null);
@@ -729,10 +725,6 @@ function SurahTadabburPage() {
       changeIntentionDraft("");
     } catch {
       // Storage is full or blocked: the draft stays, and the surah still opens.
-    }
-    if (!started) {
-      track({ sessionId: `surah-${surahNumber}`, type: "session_start" });
-      setStarted(true);
     }
     setPhase(at);
   }

@@ -1,8 +1,7 @@
 // A topic session, stepped through verbatim. Port of web's
-// pages/SessionPlayer.tsx (same flow, copy, progress and analytics).
+// pages/SessionPlayer.tsx (same flow, copy and progress).
 //
 // Phases: -1 = intro, 0..steps-1 = a step, steps = the journal screen.
-import { track } from "@mindfulverse/core/analytics";
 import { loadSessions } from "@mindfulverse/core/data";
 import {
   getSessionProgress,
@@ -201,7 +200,6 @@ function SessionFlow({ session }: { session: TadabburSession }) {
   const surahNames = useSurahNames();
   const [arabicScale] = useState(() => scaleFor(getSizeKey()));
   const [phase, setPhase] = useState(-1);
-  const started = useRef(false);
   const { onFocusInput, page, toTop } = usePage(session.title);
 
   const saved = useMemo(() => getSessionProgress(session.id), [session.id]);
@@ -219,14 +217,6 @@ function SessionFlow({ session }: { session: TadabburSession }) {
       recordSessionStep(session.id, phase);
     }
   }, [phase, stepCount, session.id]);
-
-  function begin(at = 0) {
-    if (!started.current) {
-      track({ sessionId: session.id, type: "session_start" });
-      started.current = true;
-    }
-    setPhase(at);
-  }
 
   if (phase < 0) {
     return page(
@@ -248,17 +238,17 @@ function SessionFlow({ session }: { session: TadabburSession }) {
           style={{ flexDirection: "row", flexWrap: "wrap", gap: space.md }}
         >
           {resumeStep === null ? (
-            <Button title="Begin" onPress={() => begin()} />
+            <Button title="Begin" onPress={() => setPhase(0)} />
           ) : (
             <>
               <Button
                 title={`Continue from step ${resumeStep + 1}`}
-                onPress={() => begin(resumeStep)}
+                onPress={() => setPhase(resumeStep)}
               />
               <Button
                 kind="secondary"
                 title="Start from the beginning"
-                onPress={() => begin()}
+                onPress={() => setPhase(0)}
               />
             </>
           )}

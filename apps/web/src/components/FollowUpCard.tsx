@@ -1,4 +1,3 @@
-import { track } from "@mindfulverse/core/analytics";
 import { loadSessions } from "@mindfulverse/core/data";
 import { openFollowUp, writeFollowUpDraft } from "@mindfulverse/core/drafts";
 import {
@@ -54,8 +53,6 @@ export default function FollowUpCard({
   const [fading, setFading] = useState(false);
   const noteId = useId();
   const questionId = useId();
-  const shown = useRef(new Set<string>());
-  const verseKey = due?.verseKey;
   const sessionId = due?.kind === "session" ? due.ref : null;
   const [sessionTitles, setSessionTitles] = useState<Map<string, string>>(
     () => new Map()
@@ -77,13 +74,6 @@ export default function FollowUpCard({
       alive = false;
     };
   }, [sessionId]);
-
-  useEffect(() => {
-    if (verseKey && !shown.current.has(verseKey)) {
-      shown.current.add(verseKey);
-      track({ type: "followup_shown", verseKey });
-    }
-  }, [verseKey]);
 
   // Entries can arrive after first render (cold-load sync, another device):
   // while still asking, re-pick what is due. Never mid-note or after answering.
@@ -146,7 +136,6 @@ export default function FollowUpCard({
     const now = new Date();
     saveFollowUpState(skipFollowUp(loadFollowUpState(), due.entry.id, now));
     writeFollowUpDraft(due.entry.id, null);
-    track({ type: "followup_skipped" });
     setPhase("gone");
   }
 
@@ -189,7 +178,6 @@ export default function FollowUpCard({
     }
     saveFollowUpState(next);
     writeFollowUpDraft(due.entry.id, null);
-    track({ type: "followup_answered", answer });
     setPhase("kept");
   }
 

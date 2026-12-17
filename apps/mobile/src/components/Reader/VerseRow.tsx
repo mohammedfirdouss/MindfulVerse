@@ -72,7 +72,7 @@ export const VerseRow = memo(
     onArabicLayout?: (verseKey: string, top: number, bottom: number) => void;
   }) => {
     const { colors } = useTheme();
-    const share = useShareVerse("reader");
+    const share = useShareVerse();
     const covering = coveringFor(index, ayah);
     return (
       <View

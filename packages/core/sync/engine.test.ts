@@ -126,12 +126,12 @@ vi.mock(import("./backend"), () => ({
   } as never,
 }));
 
-import { readFollowUpDraft, writeFollowUpDraft } from "../drafts";
 import {
   onJoinedCircleChange,
   refreshJoinedCircles,
   setCircleMemberCall,
 } from "../circles";
+import { readFollowUpDraft, writeFollowUpDraft } from "../drafts";
 import {
   dueFollowUp,
   loadFollowUpState,
@@ -482,6 +482,18 @@ describe("sync triggers", () => {
     configureSyncTriggers(testTriggers);
   });
 
+  it("initSync removes the old event log", async () => {
+    configureSyncTriggers(testTriggers);
+    store.set("mindfulverse.events.v1", "[]");
+    store.set("mindfulverse.firstSeen.v1", "1");
+    store.set("mindfulverse.theme.v1", "dark");
+    initSync();
+    await settle();
+    expect(store.has("mindfulverse.events.v1")).toBeFalsy();
+    expect(store.has("mindfulverse.firstSeen.v1")).toBeFalsy();
+    expect(store.get("mindfulverse.theme.v1")).toBe("dark");
+  });
+
   it("skips the debounced dirty sync while signed out, until an explicit syncNow", async () => {
     configureSyncTriggers(testTriggers);
     currentUserId = null;
@@ -658,6 +670,8 @@ describe("unsaved drafts when the account changes", () => {
     "mindfulverse.tadabburDrafts.v1:114",
     "mindfulverse.sessionDraft.v1:gratitude",
     "mindfulverse.intentionDraft.v1:94",
+    "mindfulverse.surahReflectionDraft.v1:94",
+    "mindfulverse.followUpDraft.v1:made-up-entry",
   ];
   const leftBehind = () => DRAFTS.filter((k) => store.has(k));
 
@@ -805,7 +819,6 @@ describe("what the previous person left behind", () => {
     "mindfulverse.followups.v1",
     "mindfulverse.feelingCloud.v1",
     "mindfulverse.feelingCloudId.v1",
-    "mindfulverse.events.v1",
   ];
   const SETTINGS = [
     "mindfulverse.theme.v1",

@@ -5,13 +5,13 @@ import { shareVerse } from "./share";
 
 /** One share button's confirmation: "Shared ✓" / "Copied ✓" for two seconds,
  *  nothing when the share sheet is dismissed or fails. */
-export function useShareFeedback(where: string) {
+export function useShareFeedback() {
   const [label, setLabel] = useState<string | null>(null);
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
   async function share(a: Ayah) {
-    const result = await shareVerse(a, where);
+    const result = await shareVerse(a);
     if (result === "cancelled" || result === "failed") {
       return;
     }

@@ -1,4 +1,3 @@
-import { track } from "@mindfulverse/core/analytics";
 import { addEntry, getEntries } from "@mindfulverse/core/journal";
 import {
   composeIntention,
@@ -28,7 +27,6 @@ export function keepIntention(
     return false;
   }
   addEntry(entry);
-  track({ type: "journal_save", context: "intention" });
   return true;
 }
 
