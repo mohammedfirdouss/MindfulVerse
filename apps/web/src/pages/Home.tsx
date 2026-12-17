@@ -7,6 +7,7 @@ import {
 } from "@mindfulverse/core/circles";
 import type { Circle } from "@mindfulverse/core/circles";
 import { getCircleSurah, STARTER_SURAHS } from "@mindfulverse/core/circleSurah";
+import { todayVerseScale } from "@mindfulverse/core/dailyVerse";
 import { loadAyahsByKeys, loadSurahs } from "@mindfulverse/core/data";
 import { checkedInToday } from "@mindfulverse/core/journal";
 import {
@@ -404,18 +405,29 @@ export default function Home() {
       <WeekRhythm />
 
       <section aria-label="Today’s verse" className="card home-verse">
-        <p className="eyebrow home-verse-eyebrow">Today’s verse</p>
+        <div className="home-verse-head">
+          <p className="eyebrow">Today’s verse</p>
+          {hero ? (
+            <p className="muted home-verse-ref">
+              {surahName ? `${surahName} ` : ""}
+              {hero.surah}:{hero.ayah}
+            </p>
+          ) : null}
+        </div>
         {hero ? (
           <>
-            <p className="arabic" lang="ar" dir="rtl">
+            <p
+              className="arabic"
+              lang="ar"
+              dir="rtl"
+              style={{
+                ["--verse-scale" as string]: todayVerseScale(hero.arabic),
+              }}
+            >
               {hero.arabic}
             </p>
             <p className="translation home-verse-translation">
               {hero.translation}
-            </p>
-            <p className="muted home-verse-ref">
-              {surahName ? `${surahName} ` : ""}
-              {hero.surah}:{hero.ayah}
             </p>
           </>
         ) : (
@@ -428,12 +440,12 @@ export default function Home() {
               <p className="soft" style={{ margin: 0 }}>
                 Today’s reflection is saved.
               </p>
-              <Link to="/checkin" className="link-btn">
+              <Link to="/checkin" className="link-btn home-verse-link">
                 Open today’s check-in
               </Link>
             </>
           ) : (
-            <Link to="/checkin" className="btn secondary">
+            <Link to="/checkin" className="link-btn home-verse-link">
               Reflect on today’s verse
             </Link>
           )}

@@ -225,3 +225,42 @@ test("words can be added to a reflection that was only a feeling", async ({
     cards.getByRole("link", { name: "Add a few words" })
   ).toHaveCount(0);
 });
+
+test.describe("without JavaScript", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("the page says what MindfulVerse is and how to write to it", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.locator("#splash")).toBeHidden();
+    await expect(
+      page.getByRole("link", { name: "mindfulverse.app@gmail.com" })
+    ).toBeVisible();
+
+    const schema = await page
+      .locator('script[type="application/ld+json"]')
+      .textContent();
+    expect(JSON.parse(schema ?? "")["@graph"]).toHaveLength(3);
+  });
+});
+
+test("the app replaces the introduction when it starts", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("#splash")).toHaveCount(0);
+  await expect(page.locator("#intro")).toHaveCount(0);
+  await expect(page.locator("#main-content")).toHaveCount(1);
+});
+
+test("the introduction can't be reached while the app loads", async ({
+  page,
+}) => {
+  await page.route("**/assets/index-*.js", (route) => route.abort());
+  await page.goto("/");
+  await expect(page.locator("#splash")).toBeVisible();
+  await expect(page.locator("#intro")).toBeHidden();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect(page.locator("#intro a:focus")).toHaveCount(0);
+});
