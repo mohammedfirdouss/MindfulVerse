@@ -17,7 +17,7 @@ const WEB = process.argv[2] ?? "http://localhost:4300";
 const OUT = join(import.meta.dirname, "../public/screens/three");
 mkdirSync(OUT, { recursive: true });
 
-// The same fixed Friday morning as capture-three.mjs.
+// The same fixed Friday morning as the other screens beside these.
 const NOW = new Date(2026, 10, 13, 9, 30).getTime();
 const SURAH = 39;
 const VERSE = 53;

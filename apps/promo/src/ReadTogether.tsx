@@ -2,8 +2,7 @@
 // week's verses of Al-Mulk, sees how many are reading (never who), gets
 // questions for when they meet, invites with a QR code, and moves on to next
 // week's verses; then "In short" in Deeper look. Every screen is a capture of
-// the running app with invented test data (scripts/capture-together.mjs);
-// only the taps and rings are drawn on top.
+// the running app with invented test data; only the taps and rings are drawn on top.
 import { AbsoluteFill } from "remotion";
 
 import layout from "../public/screens/three/together-layout.json";
