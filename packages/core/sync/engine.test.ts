@@ -225,6 +225,15 @@ describe("syncNow owner guard", () => {
 });
 
 describe(resolveOwnerMismatch, () => {
+  it("says so when the server is out of reach, and changes nothing", async () => {
+    store.set(OWNER_KEY, "user-a");
+    serverDown = true;
+    await expect(resolveOwnerMismatch("merge")).resolves.toBeFalsy();
+    expect(store.get(OWNER_KEY)).toBe("user-a");
+    serverDown = false;
+    await expect(resolveOwnerMismatch("merge")).resolves.toBeTruthy();
+  });
+
   it('"merge" keeps local entries and adopts the current account', async () => {
     store.set(OWNER_KEY, "user-a");
     addEntry({ body: "b", prompt: "p" });
@@ -768,7 +777,7 @@ describe("switching accounts while a pass is running", () => {
     store.set(OWNER_KEY, "user-a");
     currentUserId = "user-a";
     remoteJournal = [theirs];
-    let fresh: Promise<void> | undefined;
+    let fresh: Promise<boolean> | undefined;
     // The new owner is stamped while the old pass still waits for its rows.
     duringPull = () => {
       switchToB();

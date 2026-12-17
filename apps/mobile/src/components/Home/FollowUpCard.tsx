@@ -27,7 +27,7 @@ import {
 
 import { tapSuccess, tickSelection } from "../../platform/haptics";
 import { fonts, radius, space, useTheme } from "../../theme";
-import { Button, Card, Text } from "../../ui";
+import { Button, Card, SaveFailed, Text } from "../../ui";
 import { FadeRise } from "../../ui/FadeRise";
 import { ACK_TEXT, followUpHeading, followUpStillOpen } from "./followUpModel";
 
@@ -66,6 +66,7 @@ export function FollowUpCard({
   phaseRef.current = phase;
   const [answer, setAnswer] = useState<FollowUpAnswer | null>(null);
   const [note, setNote] = useState("");
+  const [saveFailed, setSaveFailed] = useState(false);
   const [focused, setFocused] = useState(false);
   const shown = useRef(new Set<string>());
   const fade = useRef(new Animated.Value(1)).current;
@@ -186,16 +187,22 @@ export function FollowUpCard({
       setPhase("gone");
       return;
     }
-    saveFollowUpState(
-      answerFollowUp(
+    let next;
+    try {
+      next = answerFollowUp(
         due,
         answer,
         text,
         new Date(),
         loadFollowUpState(),
         due.kind === "session" ? sessionTitles.get(due.ref) : undefined
-      )
-    );
+      );
+    } catch {
+      phaseRef.current = "note";
+      setSaveFailed(true);
+      return;
+    }
+    saveFollowUpState(next);
     track({ answer, type: "followup_answered" });
     tapSuccess();
     setPhase("kept");
@@ -332,6 +339,7 @@ export function FollowUpCard({
                 onPress={() => finish(note)}
               />
             </View>
+            {saveFailed ? <SaveFailed /> : null}
           </>
         )}
       </Card>

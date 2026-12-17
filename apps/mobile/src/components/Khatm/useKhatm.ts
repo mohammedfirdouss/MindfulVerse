@@ -12,6 +12,7 @@ import { onSyncStatus } from "@mindfulverse/core/sync/engine";
 import type { Division } from "@mindfulverse/core/types";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
+import { AppState } from "react-native";
 
 import { verseHref } from "../Reader/IndexRows";
 import { juzStart } from "./khatmModel";
@@ -37,6 +38,15 @@ export function useKhatm(): {
       }),
     [refresh]
   );
+  // The day can turn while the app sits in the background.
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (s) => {
+      if (s === "active") {
+        refresh();
+      }
+    });
+    return () => sub.remove();
+  }, [refresh]);
   return { day, plan, refresh };
 }
 

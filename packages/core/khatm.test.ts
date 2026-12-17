@@ -269,6 +269,22 @@ describe("saved on the device", () => {
     store.clear();
   });
 
+  it("a new plan or mark wins over one made while the clock was ahead", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(9_000_000_000_000);
+    startKhatm("2027-02-08");
+    markJuz(1, true);
+    const old = getKhatm();
+    vi.setSystemTime(1_800_000_000_000);
+    markJuz(1, false);
+    const unmarked = getKhatm();
+    startKhatm("2027-03-08");
+    const fresh = getKhatm();
+    vi.useRealTimers();
+    expect(isDone(mergeKhatm(old, unmarked) as KhatmPlan, 1)).toBeFalsy();
+    expect(mergeKhatm(old, fresh)?.id).toBe(fresh?.id);
+  });
+
   it("starts, marks, ends and survives junk", () => {
     expect(getKhatm()).toBeNull();
     startKhatm("2027-02-08");

@@ -27,6 +27,8 @@ import { TimeStepper } from "./TimeStepper";
 
 const SENT =
   "We sent today’s verse. If you don’t see it, allow notifications for MindfulVerse in this phone’s settings.";
+const CHECK_FAILED =
+  "Couldn’t check your reminder. Come back to this page when you’re online.";
 const SEND_FAILED = "Couldn’t send it. Try again.";
 
 async function permissionBlocked(): Promise<boolean> {
@@ -48,6 +50,9 @@ export function ReminderSection() {
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [blocked, setBlocked] = useState(false);
+  // Off until the reminder has been read, so it isn't turned on twice.
+  const [known, setKnown] = useState(false);
+  const knownRef = useRef(false);
   const mounted = useRef(true);
   useEffect(() => () => void (mounted.current = false), []);
 
@@ -55,27 +60,41 @@ export function ReminderSection() {
     void permissionBlocked().then((b) => mounted.current && setBlocked(b));
   }, []);
 
+  const check = useCallback(async () => {
+    try {
+      const r = await currentReminder();
+      if (!mounted.current) {
+        return;
+      }
+      if (r) {
+        setReminderOn(true);
+        setReminderTime(r.time);
+        setSavedTime(r.time);
+      }
+      knownRef.current = true;
+      setKnown(true);
+      setError(null);
+    } catch {
+      if (mounted.current) {
+        setError(CHECK_FAILED);
+      }
+    }
+  }, []);
+
   useEffect(() => {
     recheckPermission();
-    currentReminder()
-      .then((r) => {
-        if (r && mounted.current) {
-          setReminderOn(true);
-          setReminderTime(r.time);
-          setSavedTime(r.time);
-        }
-      })
-      .catch(() => {
-        /* no existing subscription on this device — leave defaults */
-      });
+    void check();
     // Coming back from Settings may have unblocked notifications.
     const sub = AppState.addEventListener("change", (s) => {
       if (s === "active") {
         recheckPermission();
+        if (!knownRef.current) {
+          void check();
+        }
       }
     });
     return () => sub.remove();
-  }, [recheckPermission]);
+  }, [recheckPermission, check]);
 
   async function turnOn() {
     setBusy(true);
@@ -143,7 +162,8 @@ export function ReminderSection() {
     try {
       const { error: failure } = await changeReminderTime(reminderTime);
       if (failure) {
-        return setError(failure);
+        setError("Couldn't save the time. Try again.");
+        return;
       }
       setSavedTime(reminderTime);
       setNotice("Saved.");
@@ -193,7 +213,7 @@ export function ReminderSection() {
                 : "Asks to send notifications, then sends a verse each day"
             }
             value={reminderOn}
-            disabled={busy}
+            disabled={busy || !known}
             onValueChange={(on) => void (on ? turnOn() : turnOff())}
             trackColor={{ false: colors.inkFaint, true: colors.indigo }}
             thumbColor={colors.cottonRaised}

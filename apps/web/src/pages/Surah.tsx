@@ -304,7 +304,10 @@ function SurahReader() {
     if (!el) {
       return;
     }
-    el.scrollIntoView({ behavior: "smooth", block: "start" });
+    el.scrollIntoView({
+      behavior: reducedMotion ? "auto" : "smooth",
+      block: "start",
+    });
     recordLastRead(surahNumber, n);
     setFlashKey(`${surahNumber}:${n}`);
   }

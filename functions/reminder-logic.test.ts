@@ -307,11 +307,3 @@ describe(pickContinueTarget, () => {
     expect(pickContinueTarget(map, counts, now)).toBeNull();
   });
 });
-
-describe("verse pool parity with the client", () => {
-  it("is deep-equal to the pool in packages/core/dailyVerse.ts", async () => {
-    const fn = await import("./send-reminders");
-    const client = await import("../packages/core/dailyVerse");
-    expect(fn.DAILY_VERSES).toStrictEqual(client.DAILY_VERSES);
-  });
-});

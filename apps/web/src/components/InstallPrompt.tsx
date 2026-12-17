@@ -2,6 +2,8 @@ import { getEntries, JOURNAL_SAVED_EVENT } from "@mindfulverse/core/journal";
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 
+import { isIos } from "../lib/isIos";
+
 // A quiet, dismissible nudge to install the PWA. An icon on the home screen is
 // the strongest return-visit mechanic a backend-less app has.
 // It is earned, not demanded: it only appears once the user has saved a
@@ -22,10 +24,6 @@ function isStandalone(): boolean {
     window.matchMedia("(display-mode: standalone)").matches ||
     (navigator as Navigator & { standalone?: boolean }).standalone === true
   );
-}
-
-function isIos(): boolean {
-  return /iphone|ipad|ipod/iu.test(navigator.userAgent);
 }
 
 function readDismissed(): boolean {
@@ -159,6 +157,7 @@ export default function InstallPrompt() {
             flex: "none",
             font: "inherit",
             fontWeight: 600,
+            minHeight: 44,
             padding: "9px 14px",
           }}
         >
@@ -176,6 +175,8 @@ export default function InstallPrompt() {
           cursor: "pointer",
           flex: "none",
           fontSize: "1.2rem",
+          minHeight: 44,
+          minWidth: 44,
           opacity: 0.7,
           padding: 4,
         }}

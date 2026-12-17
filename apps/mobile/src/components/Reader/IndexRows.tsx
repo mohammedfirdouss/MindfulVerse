@@ -166,7 +166,7 @@ export const JuzRow = memo(
                 key={h.n}
                 href={verseHref(hs, ha)}
                 accessibilityLabel={`Hizb ${h.n}`}
-                hitSlop={6}
+                hitSlop={8}
                 style={({ pressed }) => ({
                   backgroundColor: pressed
                     ? colors.indigoWash

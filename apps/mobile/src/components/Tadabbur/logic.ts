@@ -9,24 +9,6 @@ import type { ReflectionDraft } from "@mindfulverse/core/reflectionPrompts";
 import { tafsirOpenLabel } from "@mindfulverse/core/tafsirGroup";
 import type { Ayah } from "@mindfulverse/core/types";
 
-/** Ibn Kathir comments on passages: a run of ayahs stores its commentary under
- *  the first ayah of the group. Find the entry covering this ayah.
- *  `indexed` is ascending (tafsir-index.json). */
-export function coveringFromIndex(
-  indexed: readonly number[],
-  ayah: number
-): number | null {
-  let best: number | null = null;
-  for (const n of indexed) {
-    if (n <= ayah) {
-      best = n;
-    } else {
-      break;
-    }
-  }
-  return best;
-}
-
 /** The journal entry a draft becomes (same prompt/body/context as web), or
  *  null when there is nothing to save. */
 export function composeReflection(

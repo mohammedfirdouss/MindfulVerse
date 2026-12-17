@@ -17,7 +17,7 @@ import { Platform } from "react-native";
 import { pushProvenWorking } from "./reminder";
 import { isServerDailyVerse } from "./reminderModel";
 
-// Foreground presentation. shouldShowAlert is deprecated in SDK 57 (F5).
+// Foreground presentation. shouldShowAlert is deprecated.
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
     shouldPlaySound: false,
@@ -65,7 +65,7 @@ function open(response: Notifications.NotificationResponse | null): void {
   notePush(response.notification);
   // Forget it natively too: `handled` lives in JS memory, so after a JS reload
   // (dev reload, an update) getLastNotificationResponse() would return the same
-  // tap again and re-route. Best effort (SDK 57: clearLastNotificationResponse;
+  // tap again and re-route. Best effort (clearLastNotificationResponse;
   // the Async variant is deprecated).
   try {
     Notifications.clearLastNotificationResponse();

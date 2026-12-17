@@ -41,6 +41,17 @@ describe("surah reflection", () => {
     });
   });
 
+  it("keeps the words when the passages couldn't load", () => {
+    const body = surahReflectionBody(
+      { more: "", passage: "1-5", why: "It named me." },
+      []
+    );
+    expect(parseTadabburBody(body)).toMatchObject({
+      connected: "Verses 1 to 5",
+      why: "It named me.",
+    });
+  });
+
   it("drops why when no passage is chosen", () => {
     const d = { more: "", passage: "", why: "orphan" };
     expect(hasSurahReflection(d)).toBeFalsy();

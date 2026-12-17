@@ -5,9 +5,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 
-const require = createRequire(
-  "/Users/amf/Desktop/Git-projects/MindfulVerse/apps/web/"
-);
+const require = createRequire(join(import.meta.dirname, "../../web/"));
 const { chromium } = require("playwright");
 
 const BASE = process.argv[2] ?? "http://localhost:5180";

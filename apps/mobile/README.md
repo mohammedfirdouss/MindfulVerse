@@ -81,7 +81,7 @@ npm run doctor -w @mindfulverse/mobile         # expo-doctor
 
 ## Push (daily reminders): Android
 
-`src/push.ts` implements registration per the Phase 3 contract. `pushSupport()` is `"ok"` on Android once the app config has `android.googleServicesFile`, which `app.config.js` sets from the `GOOGLE_SERVICES_JSON` EAS file env var (cloud builds) or `./google-services.json` (local, gitignored). iOS still returns `"not-configured"`.
+`src/push.ts` registers the phone for reminders. `pushSupport()` is `"ok"` on Android once the app config has `android.googleServicesFile`, which `app.config.js` sets from the `GOOGLE_SERVICES_JSON` EAS file env var (cloud builds) or `./google-services.json` (local, gitignored). iOS still returns `"not-configured"`.
 
 When `pushSupport()` is anything but `"ok"`, the reminder is scheduled on the phone instead (`src/localReminder.ts`): a daily local notification at the chosen time that opens `/checkin`. It works offline but cannot carry the day's verse text.
 

@@ -20,7 +20,6 @@ declare let localStorage: Storage;
 interface Crypto {
   randomUUID(): `${string}-${string}-${string}-${string}-${string}`;
 }
-declare let crypto: Crypto;
 
 declare function setTimeout(handler: () => void, timeout?: number): number;
 declare function clearTimeout(id: number | undefined): void;

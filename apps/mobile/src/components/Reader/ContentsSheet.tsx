@@ -192,6 +192,7 @@ export function ContentsSheet({
           <FlatList
             key={chosen}
             style={{ height: listHeight }}
+            keyboardShouldPersistTaps="handled"
             data={rows}
             keyExtractor={(r) =>
               r.kind === "intro" ? "intro" : `${r.passage.from}-${r.passage.to}`

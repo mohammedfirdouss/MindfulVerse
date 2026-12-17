@@ -126,11 +126,14 @@ export async function getReminder(): Promise<{ time: string } | null> {
     return null;
   }
   const db = await backend.database();
-  const { data } = await db
+  const { data, error } = await db
     .from("push_subscriptions")
     .select("reminder_time")
     .eq("endpoint", token)
     .maybeSingle();
+  if (error) {
+    throw new Error(error.message);
+  }
   return data ? { time: data.reminder_time } : null;
 }
 
@@ -231,18 +234,4 @@ export function forgetPushToken(): void {
   } catch {
     /* nothing stored */
   }
-}
-
-/** Deletes every reminder row of the account, on all its devices. Only for
- *  "Delete my data"; sign-out uses disableReminder() (this device only), as
- *  web does. Must run while signed in (RLS). */
-export async function unregisterPush(
-  userId: string
-): Promise<{ error: string | null }> {
-  const db = await backend.database();
-  const { error } = await db
-    .from("push_subscriptions")
-    .delete()
-    .eq("user_id", userId);
-  return { error: error ? error.message : null };
 }

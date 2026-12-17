@@ -162,8 +162,7 @@ function build(dir) {
     path.join(QUL, "Tafsirs", "en-tafisr-ibn-kathir.json")
   );
   // Translation: Talal Itani (ClearQuran), CC BY-NC-ND 4.0 — attribution required,
-  // verbatim only (NoDerivs), and NON-COMMERCIAL: a commercial-safe translation
-  // (or written permission) is a hard blocker before any billing ships. See ROADMAP.
+  // verbatim only (NoDerivs), and NON-COMMERCIAL: the app is free and must stay so to use it.
   const itani = readJSON(path.join(ROOT, "raw-data", "en-itani.json"));
 
   // ---- Build translation lookup keyed by "surah:ayah" ----

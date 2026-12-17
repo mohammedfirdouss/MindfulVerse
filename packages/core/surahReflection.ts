@@ -48,11 +48,19 @@ export function hasSurahReflection(d: SurahReflectionDraft): boolean {
   return d.passage !== "" || d.more.trim() !== "";
 }
 
+/** A passage known only by its key: a draft can come back before the surah's
+ *  passages load, and its words must not be dropped. */
+function fromKey(key: string): Passage | null {
+  const [from, to] = key.split("-").map(Number);
+  return from && to ? { from, theme: "", to } : null;
+}
+
 export function surahReflectionBody(
   d: SurahReflectionDraft,
   passages: Passage[]
 ): string {
-  const chosen = passages.find((p) => passageKey(p) === d.passage);
+  const chosen =
+    passages.find((p) => passageKey(p) === d.passage) ?? fromKey(d.passage);
   return formatTadabburBody({
     connected: chosen ? passageLine(chosen) : "",
     reflection: d.more,

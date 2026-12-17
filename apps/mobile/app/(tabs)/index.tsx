@@ -27,7 +27,7 @@ import {
 // to go with more time.
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Linking, View } from "react-native";
+import { AppState, Linking, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 
 import { CirclesIcon } from "../../src/components/Circles/CirclesIcon";
@@ -128,6 +128,16 @@ export default function Home() {
       }),
     []
   );
+
+  // The day can turn while the app sits in the background.
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (s) => {
+      if (s === "active") {
+        setLocal(readLocal());
+      }
+    });
+    return () => sub.remove();
+  }, []);
 
   useFocusEffect(
     useCallback(() => {

@@ -249,6 +249,7 @@ async function runPass(): Promise<void> {
         )
         .eq("user_id", userId) // defense in depth; RLS already scopes this
         .order("created_at", { ascending: false })
+        .order("id", { ascending: false }) // same order on every page
         .range(from, from + PULL_PAGE_SIZE - 1);
       if (pullErr) {
         setStatus("error");
@@ -408,21 +409,22 @@ async function runPass(): Promise<void> {
  *   stay with the previous account).
  * - "fresh": wipe this device's journal, drafts and progress first, so the new
  *   account starts from its own server state only.
+ * False when nothing changed because the server was out of reach.
  */
 export async function resolveOwnerMismatch(
   choice: "merge" | "fresh"
-): Promise<void> {
+): Promise<boolean> {
   let userId: string | undefined;
   try {
     userId = (await backend.currentUser())?.id;
   } catch {
     // Out of reach: change nothing, so the person can choose again.
-    return;
+    return false;
   }
   if (!userId) {
     knownSignedOut = true;
     setStatus("signed-out");
-    return;
+    return false;
   }
   if (choice === "fresh") {
     clearJournal();
@@ -435,6 +437,7 @@ export async function resolveOwnerMismatch(
   setSyncOwner(userId);
   clearDirty();
   await syncNow();
+  return true;
 }
 
 const debouncedSync = makeDebounced(() => {

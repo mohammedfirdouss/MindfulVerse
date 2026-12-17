@@ -82,10 +82,14 @@ export function EntryCard({
         <EntryVerse verseKey={verseRef} ayah={verse} />
       ) : null}
       {sessionRef ? (
-        // Sessions are deferred on native, so this is a label, not a link.
-        <Text variant="eyebrow">
-          From the session “{sessionTitles.get(sessionRef) ?? sessionRef}”
-        </Text>
+        <LinkPressable
+          href={{ params: { id: sessionRef }, pathname: "/sessions/[id]" }}
+          hitSlop={12}
+        >
+          <Text variant="eyebrow">
+            From the session “{sessionTitles.get(sessionRef) ?? sessionRef}”
+          </Text>
+        </LinkPressable>
       ) : null}
       {entry.prompt ? (
         <Text style={{ color: colors.inkSoft, fontStyle: "italic" }}>

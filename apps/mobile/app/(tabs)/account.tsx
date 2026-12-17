@@ -24,7 +24,7 @@ import {
 
 import { AuthForm } from "../../src/components/Account/AuthForm";
 import type { AuthMode } from "../../src/components/Account/AuthForm";
-import { deletedCircleCodes } from "../../src/components/Account/logic";
+import { circleCodes } from "../../src/components/Account/logic";
 import { FormError, Notice } from "../../src/components/Account/parts";
 import { ReminderSection } from "../../src/components/Account/ReminderSection";
 import {
@@ -36,11 +36,7 @@ import {
   SwitchedAccount,
 } from "../../src/components/Account/SyncSection";
 import { disableLocalReminder } from "../../src/localReminder";
-import {
-  disableReminder,
-  forgetPushToken,
-  unregisterPush,
-} from "../../src/push";
+import { disableReminder, forgetPushToken } from "../../src/push";
 import { signOut as endSession } from "../../src/session";
 import { fonts, space, useTheme } from "../../src/theme";
 import {
@@ -157,40 +153,27 @@ export default function Account() {
     setBusy(true);
     setError(null);
     try {
-      // Only sign out once every delete succeeded — signing out on a partial
-      // failure would strand data the user believes is gone.
+      // Deleting the account takes its journal, progress, reminders and circles
+      // with it. Nothing is deleted before it: if it failed after that, the
+      // next sync would send this device's entries back up.
       const db = await backend.database();
-      const [circles, ...results] = await Promise.all([
-        // The circles this account started. Returns their codes.
-        db.from("circles").delete().eq("owner_id", userId).select("code"),
-        db.from("journal_entries").delete().eq("user_id", userId),
-        db.from("progress").delete().eq("user_id", userId),
-        unregisterPush(userId), // every device's reminder for this account
-      ]);
-      // A deleted circle is gone for everyone, this device included.
-      if (!circles.error) {
-        for (const code of deletedCircleCodes(circles.data)) {
-          leaveCircle(code);
-        }
-      }
-      if (circles.error || results.some((r) => r.error)) {
+      const circles = await db
+        .from("circles")
+        .select("code")
+        .eq("owner_id", userId);
+      if (circles.error || !(await deleteAccount(userId))) {
         setNotice(null);
-        setError("Couldn’t delete everything. Please try again.");
+        setError("Couldn’t delete your account. Please try again.");
         setBusy(false);
         return;
+      }
+      // A deleted circle is gone for everyone, this device included.
+      for (const code of circleCodes(circles.data)) {
+        leaveCircle(code);
       }
     } catch {
       setNotice(null);
       setError(NETWORK_ERROR);
-      setBusy(false);
-      return;
-    }
-    // Then the account itself: the email and sign-in.
-    if (!(await deleteAccount(userId))) {
-      setNotice(null);
-      setError(
-        "Your synced data is deleted, but the account couldn’t be. Please try again."
-      );
       setBusy(false);
       return;
     }

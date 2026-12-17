@@ -6,6 +6,7 @@ export { Button } from "./Button";
 export { Card } from "./Card";
 export { ClothLead, ClothText } from "./ClothLead";
 export { LinkPressable } from "./LinkPressable";
+export { SaveFailed } from "./SaveFailed";
 export { Screen } from "./Screen";
 export { Segments } from "./Segments";
 export { SettingGroup, SettingRow } from "./SettingRow";

@@ -37,6 +37,7 @@ const HTTP_BAD_GATEWAY = 502;
 const MS_PER_SECOND = 1000;
 const MAX_DAY_MS = 26 * 60 * 60 * 1000;
 const UTC_DATE_LENGTH = 10;
+const KEY_PATTERN = /^mv_[A-Za-z0-9_-]{43}$/u;
 const BEARER_PATTERN = /^Bearer\s+(?<key>\S+)$/iu;
 const REFLECT_BASE = "https://mindfulverse.app/tadabbur";
 const BYTE_HEX_WIDTH = 2;
@@ -124,7 +125,10 @@ export const handleDailyVerse = async (
       "Send your key as Authorization: Bearer <key>."
     );
   }
-  const record = await deps.findKey(await sha256Hex(rawKey));
+  // A made-up key is refused without waking the database.
+  const record = KEY_PATTERN.test(rawKey)
+    ? await deps.findKey(await sha256Hex(rawKey))
+    : null;
   if (!record) {
     return jsonError(HTTP_UNAUTHORIZED, "invalid_key", "Unknown API key.");
   }
@@ -285,7 +289,7 @@ const verse: VerseDeps["verse"] = async (verseKey) => {
   surahCache.set(surah, ayahs);
   surahList ??= getJson<SurahMeta[]>("/data/surahs.json");
   try {
-    return pickVerse(verseKey, await ayahs, await surahList);
+    return pickVerse(verseKey, ...(await Promise.all([ayahs, surahList])));
   } catch (error) {
     surahCache.delete(surah);
     surahList = null;

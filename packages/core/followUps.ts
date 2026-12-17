@@ -1,6 +1,6 @@
 // Follow-ups: about a week after someone keeps a tadabbur reflection or a
 // topic session with an "Action:", the app asks "how did it go?". Pure selection logic plus small
-// device-local state helpers; the card UI lives in the web app.
+// device-local state helpers; each app draws its own card.
 import { addEntry } from "./journal";
 import { parseTadabburBody } from "./tadabburBody";
 import type { JournalEntry } from "./types";

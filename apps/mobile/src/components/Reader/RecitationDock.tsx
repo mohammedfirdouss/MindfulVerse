@@ -8,7 +8,7 @@ import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { radius, space, useTheme } from "../../theme";
+import { fonts, radius, space, useTheme } from "../../theme";
 import { Button, Sheet, Text } from "../../ui";
 import type { Recitation } from "./useRecitation";
 
@@ -73,7 +73,11 @@ export function RecitationDock({
           style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}
         >
           <Text
-            style={{ color: colors.indigoDeep, flex: 1, fontWeight: "500" }}
+            style={{
+              color: colors.indigoDeep,
+              flex: 1,
+              fontFamily: fonts.readMedium,
+            }}
           >
             {recitalLine(state)}
           </Text>
@@ -188,7 +192,7 @@ export function RecitationDock({
                   <Text
                     style={{
                       color: chosen ? colors.indigoDeep : colors.ink,
-                      fontWeight: chosen ? "600" : "400",
+                      fontFamily: chosen ? fonts.readSemiBold : fonts.read,
                     }}
                   >
                     {r.name}

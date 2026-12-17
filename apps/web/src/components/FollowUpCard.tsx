@@ -15,6 +15,7 @@ import { onSyncStatus } from "@mindfulverse/core/sync/engine";
 import { useEffect, useId, useRef, useState } from "react";
 
 import "./follow-up.css";
+import SaveFailed from "./SaveFailed";
 
 const ACK_HOLD_MS = 2400;
 const ACK_FADE_MS = 600;
@@ -47,6 +48,7 @@ export default function FollowUpCard({
   const keptRef = useRef<HTMLParagraphElement>(null);
   const [answer, setAnswer] = useState<FollowUpAnswer | null>(null);
   const [note, setNote] = useState("");
+  const [saveFailed, setSaveFailed] = useState(false);
   const [fading, setFading] = useState(false);
   const noteId = useId();
   const questionId = useId();
@@ -155,14 +157,20 @@ export default function FollowUpCard({
       setPhase("gone");
       return;
     }
-    const next = answerFollowUp(
-      due,
-      answer,
-      text,
-      new Date(),
-      loadFollowUpState(),
-      due.kind === "session" ? sessionTitles.get(due.ref) : undefined
-    );
+    let next;
+    try {
+      next = answerFollowUp(
+        due,
+        answer,
+        text,
+        new Date(),
+        loadFollowUpState(),
+        due.kind === "session" ? sessionTitles.get(due.ref) : undefined
+      );
+    } catch {
+      setSaveFailed(true);
+      return;
+    }
     saveFollowUpState(next);
     track({ type: "followup_answered", answer });
     setPhase("kept");
@@ -246,6 +254,7 @@ export default function FollowUpCard({
                   {FOLLOW_UP_COPY.keep}
                 </button>
               </div>
+              {saveFailed && <SaveFailed />}
             </>
           )}
         </>

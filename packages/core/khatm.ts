@@ -3,7 +3,7 @@
 // day N is part N. A part is done only when the reader taps Done; missed parts
 // simply wait. Saved on the device and synced with an account as part of
 // progress.
-import { localDay } from "./installId";
+import { localDay, timeAfter } from "./installId";
 import { markProgressDirty } from "./syncFlags";
 
 export const KHATM_DAYS = 30;
@@ -160,7 +160,13 @@ export function setDone(
   if (!inRange(n, planLength(plan))) {
     return plan;
   }
-  return { ...plan, juz: { ...plan.juz, [String(n)]: { at: now, done } } };
+  return {
+    ...plan,
+    juz: {
+      ...plan.juz,
+      [String(n)]: { at: timeAfter(plan.juz[String(n)]?.at, now), done },
+    },
+  };
 }
 
 /** Two devices' plans as one: a newer plan replaces an older one; within the
@@ -377,7 +383,11 @@ export function startKhatm(
   length: KhatmLength = KHATM_DAYS
 ): KhatmPlan {
   return save(
-    startPlan(validDay(startDay) ? startDay : today(), Date.now(), length)
+    startPlan(
+      validDay(startDay) ? startDay : today(),
+      timeAfter(readKhatm()?.createdAt),
+      length
+    )
   );
 }
 

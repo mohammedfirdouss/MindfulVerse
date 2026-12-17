@@ -56,14 +56,15 @@ import type {
   SurahTafsir,
 } from "@mindfulverse/core/types";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { CSSProperties, ReactNode } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 
 import { Diamond, DyeRule, TitlePlate } from "../components/Adire";
 import BackLink from "../components/BackLink";
+import { FadeRise, useMounted } from "../components/FadeRise";
 import FeelingCloud from "../components/FeelingCloud";
 import IntentionField, { keepIntention } from "../components/IntentionField";
 import IntroSections from "../components/IntroSections";
+import SaveFailed from "../components/SaveFailed";
 import SurahInBrief from "../components/SurahInBrief";
 import SurahReflection from "../components/SurahReflection";
 import TafsirGroup from "../components/TafsirGroup";
@@ -72,44 +73,6 @@ import { usePrefersReducedMotion } from "../lib/usePrefersReducedMotion";
 import "./checkin.css";
 import "./tadabbur.css";
 import "./surah-journal.css";
-
-// Motion helpers — transform + opacity only, under 400ms (same approach as
-// SessionPlayer). Reduced motion: content simply appears.
-
-function FadeRise({
-  show,
-  delay = 0,
-  reduce,
-  children,
-  style,
-}: {
-  show: boolean;
-  delay?: number;
-  reduce: boolean;
-  children: ReactNode;
-  style?: CSSProperties;
-}) {
-  const hidden = !show && !reduce;
-  const motion: CSSProperties = reduce
-    ? {}
-    : {
-        opacity: show ? 1 : 0,
-        transform: hidden ? "translateY(8px)" : "translateY(0)",
-        transition: `opacity .34s var(--ease-out) ${delay}ms, transform .34s var(--ease-out) ${delay}ms`,
-      };
-  return <div style={{ ...motion, ...style }}>{children}</div>;
-}
-
-/** Fires once after mount so a CSS transition has a start and end frame. */
-function useMounted(resetKey: unknown): boolean {
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => {
-    setMounted(false);
-    const raf = requestAnimationFrame(() => setMounted(true));
-    return () => cancelAnimationFrame(raf);
-  }, [resetKey]);
-  return mounted;
-}
 
 // Shared bits
 
@@ -613,12 +576,7 @@ function ReflectionArea({
           </span>
         </div>
       )}
-      {saveFailed && !kept && (
-        <p className="soft" role="alert" style={{ margin: 0 }}>
-          That reflection couldn’t be kept on this device. Your words are still
-          here. Try again.
-        </p>
-      )}
+      {saveFailed && !kept && <SaveFailed />}
     </div>
   );
 }
@@ -765,8 +723,12 @@ function SurahTadabburPage() {
   }
 
   function begin(at: number) {
-    keepIntention(surahNumber, name, intentionDraft);
-    changeIntentionDraft("");
+    try {
+      keepIntention(surahNumber, name, intentionDraft);
+      changeIntentionDraft("");
+    } catch {
+      // Storage is full or blocked: the draft stays, and the surah still opens.
+    }
     if (!started) {
       track({ sessionId: `surah-${surahNumber}`, type: "session_start" });
       setStarted(true);
@@ -938,7 +900,11 @@ function SurahTadabburPage() {
           </FadeRise>
         )}
         <FadeRise show={mounted} reduce={reduce} delay={reduce ? 0 : 45}>
-          <SurahReflection surah={surahNumber} ayahCount={count} />
+          <SurahReflection
+            key={surahNumber}
+            surah={surahNumber}
+            ayahCount={count}
+          />
         </FadeRise>
         <FadeRise show={mounted} reduce={reduce} delay={reduce ? 0 : 60}>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>

@@ -17,7 +17,7 @@ const C = {
   indigoDeep: "#1b2559",
   indigoWash: "#e3e7f4",
   ink: "#161a2e",
-  inkFaint: "#666c85",
+  inkFaint: "#60667f",
   inkSoft: "#474d66",
   line: "#e0e3eb",
 } as const;

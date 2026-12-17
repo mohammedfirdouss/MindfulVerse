@@ -27,6 +27,7 @@ import {
 } from "@mindfulverse/core/circles";
 import type { Circle, CircleDraft } from "@mindfulverse/core/circles";
 import { loadSurahs, loadThemes } from "@mindfulverse/core/data";
+import { passageLine } from "@mindfulverse/core/surahReflection";
 import { useAccount } from "@mindfulverse/core/sync/auth";
 import type { SurahMeta } from "@mindfulverse/core/types";
 import { useEffect, useId, useRef, useState } from "react";
@@ -43,7 +44,6 @@ import {
   circleShareUrl,
   circleSummary,
   FINISHED_SURAH,
-  passageOptionLabel,
   portionValue,
   PRIVACY_LINE,
   whatsappUrl,
@@ -184,7 +184,7 @@ function CircleForm({
                 verseEnd: p.to === p.from ? null : p.to,
               })}
             >
-              {passageOptionLabel(p)}
+              {passageLine(p)}
             </option>
           ))}
         </select>
@@ -410,7 +410,7 @@ function CircleCard({
             {busy ? "Moving…" : "Next week’s verses"}
           </button>
           <span className="soft circle-next">
-            {passageOptionLabel({ ...next, theme: "" })}
+            {passageLine({ ...next, theme: "" })}
           </span>
         </div>
       )}

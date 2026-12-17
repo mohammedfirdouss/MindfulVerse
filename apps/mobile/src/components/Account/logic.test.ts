@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  deletedCircleCodes,
+  circleCodes,
   feedbackMailto,
   formatTime,
   normalizeOtp,
@@ -139,15 +139,15 @@ describe(feedbackMailto, () => {
   });
 });
 
-describe(deletedCircleCodes, () => {
+describe(circleCodes, () => {
   it("lists every deleted circle's code", () => {
-    expect(
-      deletedCircleCodes([{ code: "zzz999" }, { code: "abc234" }])
-    ).toStrictEqual(["zzz999", "abc234"]);
+    expect(circleCodes([{ code: "zzz999" }, { code: "abc234" }])).toStrictEqual(
+      ["zzz999", "abc234"]
+    );
   });
 
   it("skips rows without a code and anything that isn't a list", () => {
-    expect(deletedCircleCodes([null, { code: 4 }, {}])).toStrictEqual([]);
-    expect(deletedCircleCodes(null)).toStrictEqual([]);
+    expect(circleCodes([null, { code: 4 }, {}])).toStrictEqual([]);
+    expect(circleCodes(null)).toStrictEqual([]);
   });
 });

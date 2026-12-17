@@ -124,13 +124,13 @@ export function notificationsBlocked(p: PermissionInfo | null): boolean {
   return !!p && p.status === "denied" && !p.canAskAgain;
 }
 
-/** The codes in the rows a circles delete returned, so this device can
+/** The codes in the rows of this account's circles, so this device can
  *  leave every one it had joined. Empty for anything malformed. */
-export function deletedCircleCodes(deleted: unknown): string[] {
-  if (!Array.isArray(deleted)) {
+export function circleCodes(rows: unknown): string[] {
+  if (!Array.isArray(rows)) {
     return [];
   }
-  return deleted
+  return rows
     .map((row) => (row as { code?: unknown } | null)?.code)
     .filter((code): code is string => typeof code === "string");
 }

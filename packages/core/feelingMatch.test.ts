@@ -101,6 +101,11 @@ describe(matchFeelings, () => {
     expect(ids("I don't feel guilty")).toStrictEqual([]);
     expect(ids("there is no hope")).toStrictEqual([]);
     expect(ids("never lonely")).toStrictEqual([]);
+    expect(ids("no longer angry")).toStrictEqual([]);
+    expect(ids("without hope")).toStrictEqual([]);
+    expect(ids("I am losing hope")).toStrictEqual([]);
+    expect(ids("I lost hope")).not.toContain("hopeful");
+    expect(ids("lost, lonely")).toContain("lonely");
     expect(ids("it isn’t stress")).toStrictEqual([]);
   });
 

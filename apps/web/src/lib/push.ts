@@ -3,6 +3,8 @@
 import { reminderTimeChange } from "@mindfulverse/core/reminderTime";
 import { backend } from "@mindfulverse/core/sync/backend";
 
+import { isIos } from "./isIos";
+
 function urlBase64ToUint8Array(base64: string): Uint8Array {
   const padding = "=".repeat((4 - (base64.length % 4)) % 4);
   const b64 = (base64 + padding).replaceAll("-", "+").replaceAll("_", "/");
@@ -33,8 +35,7 @@ export function pushSupport(): "ok" | "needs-install" | "unsupported" {
     return "ok";
   }
   // iOS Safari exposes push only to installed (home-screen) PWAs.
-  const isIOS = /iPad|iPhone|iPod/u.test(navigator.userAgent);
-  return isIOS ? "needs-install" : "unsupported";
+  return isIos() ? "needs-install" : "unsupported";
 }
 
 async function currentSubscription(): Promise<PushSubscription | null> {
@@ -50,11 +51,14 @@ export async function getReminder(): Promise<{ time: string } | null> {
     return null;
   }
   const db = await backend.database();
-  const { data } = await db
+  const { data, error } = await db
     .from("push_subscriptions")
     .select("reminder_time")
     .eq("endpoint", sub.endpoint)
     .maybeSingle();
+  if (error) {
+    throw new Error(error.message);
+  }
   return data ? { time: data.reminder_time } : null;
 }
 

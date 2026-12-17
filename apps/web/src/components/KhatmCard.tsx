@@ -80,7 +80,7 @@ export default function KhatmCard() {
         ) : (
           <>
             <p className="khatm-line">{`Day ${planDay(plan, day)} of ${length}. Today: ${word} ${n}`}</p>
-            <JuzActions plan={plan} n={n} done={false} onDone={done} />
+            <JuzActions plan={plan} n={n} onDone={done} />
           </>
         )}
         {waiting.length > 0 && (
@@ -90,13 +90,7 @@ export default function KhatmCard() {
               {waiting.slice(0, 3).map((w) => (
                 <li key={w}>
                   <span>{partName(plan, w)}</span>
-                  <JuzActions
-                    plan={plan}
-                    n={w}
-                    done={false}
-                    onDone={done}
-                    compact
-                  />
+                  <JuzActions plan={plan} n={w} onDone={done} compact />
                 </li>
               ))}
             </ul>
@@ -135,13 +129,11 @@ function readPath(plan: KhatmPlan, n: number): string {
 function JuzActions({
   plan,
   n,
-  done,
   onDone,
   compact = false,
 }: {
   plan: KhatmPlan;
   n: number;
-  done: boolean;
   onDone: (n: number) => void;
   compact?: boolean;
 }) {
@@ -150,18 +142,14 @@ function JuzActions({
       <Link to={readPath(plan, n)} className={compact ? "khatm-read" : "btn"}>
         {compact ? "Read" : `Read ${partWord(plan)} ${n}`}
       </Link>
-      {done ? (
-        <span className="soft khatm-done-note">Done ✓</span>
-      ) : (
-        <button
-          type="button"
-          className={compact ? "khatm-read" : "btn secondary"}
-          aria-label={`Mark ${partWord(plan)} ${n} as done`}
-          onClick={() => onDone(n)}
-        >
-          Done
-        </button>
-      )}
+      <button
+        type="button"
+        className={compact ? "khatm-read" : "btn secondary"}
+        aria-label={`Mark ${partWord(plan)} ${n} as done`}
+        onClick={() => onDone(n)}
+      >
+        Done
+      </button>
     </div>
   );
 }

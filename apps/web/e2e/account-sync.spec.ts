@@ -13,14 +13,8 @@ test.skip(!EMAIL || !PASSWORD, "set E2E_EMAIL/E2E_PASSWORD to run");
 async function signIn(page: Page) {
   await page.goto("/account");
   await page.getByLabel("Email").fill(EMAIL!);
-  await page.getByLabel("Password").fill(PASSWORD!);
-  // The mode-toggle button ("Sign in" / "Create account") also has the name
-  // "Sign in" in its default state, so the form's submit button is the last
-  // match, not the first.
-  await page
-    .getByRole("button", { exact: true, name: "Sign in" })
-    .last()
-    .click();
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD!);
+  await page.getByRole("button", { exact: true, name: "Sign in" }).click();
   await expect(page.getByText(/your journal is backed up/iu)).toBeVisible({
     timeout: 15_000,
   });

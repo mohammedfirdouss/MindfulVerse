@@ -1,5 +1,4 @@
 import { portionLabel } from "@mindfulverse/core/circlePortion";
-import type { Passage } from "@mindfulverse/core/circlePortion";
 import { circlePath, normalizeName } from "@mindfulverse/core/circles";
 import type { CircleDraft } from "@mindfulverse/core/circles";
 
@@ -63,13 +62,6 @@ export function portionValue(p: PortionOf): string {
     return "";
   }
   return p.verseEnd === null ? String(p.verse) : `${p.verse}-${p.verseEnd}`;
-}
-
-/** "Verses 7 to 12: Story of the Companions of the Cave". */
-export function passageOptionLabel(p: Passage): string {
-  const range =
-    p.from === p.to ? `Verse ${p.from}` : `Verses ${p.from} to ${p.to}`;
-  return p.theme ? `${range}: ${p.theme}` : range;
 }
 
 const PORTION = /^(\d{1,3})(?:-(\d{1,3}))?$/u;

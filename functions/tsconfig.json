@@ -1,6 +1,4 @@
 {
-  // delete-account runs on Neon (Node). The rest still run on Deno; env.d.ts
-  // declares the parts of it they use.
   "extends": "../packages/core/tsconfig.json",
   "compilerOptions": {
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
@@ -8,6 +6,6 @@
     // On for core only, so far.
     "noUncheckedIndexedAccess": false
   },
-  "include": ["*.ts", "../backup/*.ts"],
+  "include": ["*.ts", "../backup/*.ts", "../neon.ts"],
   "exclude": ["dist", "*.test.ts", "../backup/*.test.ts"]
 }

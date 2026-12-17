@@ -103,7 +103,7 @@ const FOLLOW_PAUSE_MS = 4000;
 const ARABIC_LINE = 48;
 // The sheet slides away in about 300 ms.
 const SHEET_CLOSE_MS = 350;
-// RN 0.86 requires exactly one threshold; 1% keeps the old "any part visible" behaviour.
+// React Native requires exactly one threshold; 1% keeps the old "any part visible" behaviour.
 const VIEWABILITY = {
   itemVisiblePercentThreshold: 1,
   minimumViewTime: 100,

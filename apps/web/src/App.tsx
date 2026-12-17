@@ -31,8 +31,6 @@ const Topics = lazy(() => import("./pages/Topics"));
 const Khatm = lazy(() => import("./pages/Khatm"));
 const FrontPage = lazy(() => import("./pages/FrontPage"));
 
-// All routes are declared here ONCE so feature agents never touch this file —
-// each agent owns its own page component under src/pages.
 /** The topics page was /themes; old links keep their filter (?q=). */
 function ThemesRedirect() {
   const { search } = useLocation();

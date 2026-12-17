@@ -42,9 +42,6 @@
   color: var(--indigo);
   cursor: pointer;
 }
-.khatm-done-note {
-  font-size: 0.9rem;
-}
 .khatm-waiting {
   border-top: 1px solid var(--line);
   padding-top: 8px;
