@@ -262,8 +262,9 @@ export default function Account() {
           <>
             <ClothLead title="Your journal, on every device">
               <ClothText>
-                An account backs up what you write. Everything else works
-                without one.
+                An account backs up what you write. You also need one to start a
+                circle or get a daily reminder. Everything else works without
+                one.
               </ClothText>
             </ClothLead>
             <Text variant="h1">{AUTH_TITLES[mode]}</Text>

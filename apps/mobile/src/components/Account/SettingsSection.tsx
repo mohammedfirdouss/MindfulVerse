@@ -103,8 +103,9 @@ export function MoreRows({
         <Small>No email app found. Write to {FEEDBACK_EMAIL}.</Small>
       ) : null}
       <Small>
-        We anonymously count days the app is opened. Your writing stays on this
-        device unless you sign in to back it up.
+        We anonymously count days the app is opened. If you joined a circle, its
+        code is sent too. Your writing stays on this device unless you sign in
+        to back it up.
         {version ? ` MindfulVerse ${version}.` : ""}
       </Small>
     </>

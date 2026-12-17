@@ -494,8 +494,8 @@ export default function Account() {
         <div>
           <p className="account-welcome-title">Your journal, on every device</p>
           <p className="cloth-soft">
-            An account backs up what you write. Everything else works without
-            one.
+            An account backs up what you write. You also need one to start a
+            circle or get a daily reminder. Everything else works without one.
           </p>
         </div>
       </section>
@@ -686,8 +686,9 @@ export default function Account() {
 function DeviceNote() {
   return (
     <p className="account-note">
-      We anonymously count days the app is opened. Your writing stays on this
-      device unless you sign in to back it up.
+      We anonymously count days the app is opened. If you joined a circle, its
+      code is sent too. Your writing stays on this device unless you sign in to
+      back it up.
     </p>
   );
 }
