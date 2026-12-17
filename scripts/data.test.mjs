@@ -89,7 +89,7 @@ describe("the words are exactly the approved ones", () => {
     [
       "Ibn Kathir",
       () => rows("tafsir"),
-      "eac998d9e8ae55a95a3d122f8daa6010ad9e409c754af252df718a711d282753",
+      "2c20f9591dba23e5da076ac36b80058eb6ef50c5b1f7bfea17c17e5839c8bdca",
     ],
     [
       "Al-Mukhtasar",
@@ -143,6 +143,20 @@ describe("the words are exactly the approved ones", () => {
     ],
   ])("%s", (_, parts, checksum) => {
     expect(sha256(parts())).toBe(checksum);
+  });
+});
+
+describe("the commentary quotes its own edition", () => {
+  it("never opens with the app's translation in place of its own verses", () => {
+    const translations = new Map(ayahs.map((a) => [a.verseKey, a.translation]));
+    const swapped = rows("tafsir").filter((row) => {
+      const [opening] = row[2].split("\n\n");
+      const key = /\((\d{1,3}:\d{1,3})\)$/u.exec(opening)?.[1];
+      return key && opening === `${translations.get(key)?.trim()} (${key})`;
+    });
+    expect(swapped.map(([surah, ayah]) => `${surah}:${ayah}`)).toStrictEqual(
+      []
+    );
   });
 });
 
