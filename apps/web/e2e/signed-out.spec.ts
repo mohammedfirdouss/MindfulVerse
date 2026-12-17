@@ -265,6 +265,26 @@ test("the introduction can't be reached while the app loads", async ({
   await expect(page.locator("#intro a:focus")).toHaveCount(0);
 });
 
+test("the share kit's images save and its messages copy", async ({
+  context,
+  page,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/share");
+  const saves = page.getByRole("link", { name: /^Save /u });
+  await expect(saves).toHaveCount(7);
+  for (const link of await saves.all()) {
+    const href = await link.getAttribute("href");
+    const file = await page.request.get(href ?? "");
+    expect(file.headers()["content-type"]).toBe("image/png");
+  }
+  await page.getByRole("button", { name: "Copy message: For a group" }).click();
+  await expect(page.getByText("Copied", { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
+    "https://mindfulverse.app/circles"
+  );
+});
+
 test("Your surah on Home follows real pondering, and Not now puts it aside", async ({
   page,
 }) => {

@@ -29,6 +29,7 @@ const SessionPlayer = lazy(() => import("./pages/SessionPlayer"));
 const SurahJournal = lazy(() => import("./pages/SurahJournal"));
 const Topics = lazy(() => import("./pages/Topics"));
 const Khatm = lazy(() => import("./pages/Khatm"));
+const Share = lazy(() => import("./pages/Share"));
 const FrontPage = lazy(() => import("./pages/FrontPage"));
 
 /** The topics page was /themes; old links keep their filter (?q=). */
@@ -64,6 +65,14 @@ export default function App() {
     return (
       <Suspense fallback={null}>
         <FrontPage />
+      </Suspense>
+    );
+  }
+
+  if (pathname.replace(/\/$/u, "") === "/share") {
+    return (
+      <Suspense fallback={null}>
+        <Share />
       </Suspense>
     );
   }
