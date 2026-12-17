@@ -16,6 +16,7 @@ import { BrowserRouter } from "react-router-dom";
 
 import App from "./App";
 import ErrorBoundary from "./components/ErrorBoundary";
+import { hideAddressDetails } from "./lib/countedAddress";
 import { moveToNewAddress } from "./lib/move";
 import { applyTheme, getTheme } from "./lib/theme";
 
@@ -78,7 +79,8 @@ function boot() {
       }
     }
   });
-  inject(); // Vercel visit analytics — anonymous page views, no cookies
+  // Vercel visit analytics: anonymous page views, no cookies
+  inject({ beforeSend: hideAddressDetails });
   initSync();
   wireCircleReflections();
 
