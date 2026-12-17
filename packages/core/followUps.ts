@@ -43,6 +43,22 @@ const isFollowUpKind = (kind: string | undefined): kind is FollowUpKind =>
 
 const emptyState = (): FollowUpState => ({ skipped: {}, lastActedDay: null });
 
+/** False once the entry was deleted, answered, or is too old to ask about. */
+export function isFollowUpOpen(
+  entries: JournalEntry[],
+  entryId: string,
+  now: Date
+): boolean {
+  return (
+    entries.some(
+      (e) => e.id === entryId && now.getTime() - e.createdAt <= FOLLOW_UP_MAX_MS
+    ) &&
+    !entries.some(
+      (e) => e.context?.kind === "followup" && e.context.ref === entryId
+    )
+  );
+}
+
 /** The oldest kept tadabbur or session entry whose follow-up is due, or null. */
 export function dueFollowUp(
   entries: JournalEntry[],

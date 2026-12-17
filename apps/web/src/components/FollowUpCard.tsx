@@ -1,10 +1,10 @@
 import { track } from "@mindfulverse/core/analytics";
 import { loadSessions } from "@mindfulverse/core/data";
+import { openFollowUp, writeFollowUpDraft } from "@mindfulverse/core/drafts";
 import {
   FOLLOW_UP_ANSWERS,
   FOLLOW_UP_COPY,
   answerFollowUp,
-  dueFollowUp,
   loadFollowUpState,
   saveFollowUpState,
   skipFollowUp,
@@ -39,15 +39,17 @@ export default function FollowUpCard({
 }: {
   surahNames: Map<number, string>;
 }) {
-  const [due, setDue] = useState<DueFollowUp | null>(() =>
-    dueFollowUp(getEntries(), new Date(), loadFollowUpState())
-  );
-  const [phase, setPhase] = useState<Phase>("ask");
-  const phaseRef = useRef<Phase>("ask");
+  const [opened] = useState(() => openFollowUp());
+  const [due, setDue] = useState<DueFollowUp | null>(opened.due);
+  const firstPhase: Phase = opened.draft ? "note" : "ask";
+  const [phase, setPhase] = useState<Phase>(firstPhase);
+  const phaseRef = useRef<Phase>(firstPhase);
   phaseRef.current = phase;
   const keptRef = useRef<HTMLParagraphElement>(null);
-  const [answer, setAnswer] = useState<FollowUpAnswer | null>(null);
-  const [note, setNote] = useState("");
+  const [answer, setAnswer] = useState<FollowUpAnswer | null>(
+    opened.draft?.answer ?? null
+  );
+  const [note, setNote] = useState(opened.draft?.note ?? "");
   const [saveFailed, setSaveFailed] = useState(false);
   const [fading, setFading] = useState(false);
   const noteId = useId();
@@ -90,8 +92,13 @@ export default function FollowUpCard({
       if (phaseRef.current !== "ask") {
         return;
       }
-      const next = dueFollowUp(getEntries(), new Date(), loadFollowUpState());
+      const { due: next, draft } = openFollowUp();
       setDue((prev) => (prev?.entry.id === next?.entry.id ? prev : next));
+      if (draft) {
+        setAnswer(draft.answer);
+        setNote(draft.note);
+        setPhase("note");
+      }
     }
     const off = onSyncStatus((s) => {
       if (s === "synced") {
@@ -138,8 +145,16 @@ export default function FollowUpCard({
     }
     const now = new Date();
     saveFollowUpState(skipFollowUp(loadFollowUpState(), due.entry.id, now));
+    writeFollowUpDraft(due.entry.id, null);
     track({ type: "followup_skipped" });
     setPhase("gone");
+  }
+
+  function editNote(text: string) {
+    setNote(text);
+    if (due && answer) {
+      writeFollowUpDraft(due.entry.id, { answer, note: text });
+    }
   }
 
   function finish(text: string) {
@@ -154,6 +169,7 @@ export default function FollowUpCard({
         (e) => e.context?.kind === "followup" && e.context.ref === due.entry.id
       );
     if (!stillOpen) {
+      writeFollowUpDraft(due.entry.id, null);
       setPhase("gone");
       return;
     }
@@ -172,6 +188,7 @@ export default function FollowUpCard({
       return;
     }
     saveFollowUpState(next);
+    writeFollowUpDraft(due.entry.id, null);
     track({ type: "followup_answered", answer });
     setPhase("kept");
   }
@@ -242,7 +259,7 @@ export default function FollowUpCard({
                   className="field-input"
                   rows={3}
                   value={note}
-                  onChange={(e) => setNote(e.target.value)}
+                  onChange={(e) => editNote(e.target.value)}
                 />
               </label>
               <div className="followup-actions">

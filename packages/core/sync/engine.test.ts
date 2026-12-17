@@ -126,6 +126,7 @@ vi.mock(import("./backend"), () => ({
   } as never,
 }));
 
+import { readFollowUpDraft, writeFollowUpDraft } from "../drafts";
 import {
   onJoinedCircleChange,
   refreshJoinedCircles,
@@ -297,6 +298,8 @@ describe(resolveOwnerMismatch, () => {
     });
     const skippedAt = new Date(Date.now() + 7 * DAY_MS);
     saveFollowUpState(skipFollowUp(loadFollowUpState(), skipped.id, skippedAt));
+    const draft = { answer: "Yes", note: "I gave a little" } as const;
+    writeFollowUpDraft(skipped.id, draft);
     foreignIds = new Set([action.id, answer.id, skipped.id]);
 
     await resolveOwnerMismatch("merge");
@@ -313,6 +316,7 @@ describe(resolveOwnerMismatch, () => {
     expect(loadFollowUpState().skipped).toStrictEqual({
       [newSkipped?.id ?? ""]: skippedAt.getTime(),
     });
+    expect(readFollowUpDraft(newSkipped?.id ?? "")).toStrictEqual(draft);
     // Nothing is asked again: one is answered, the other is still skipped.
     const state = { ...loadFollowUpState(), lastActedDay: null };
     expect(

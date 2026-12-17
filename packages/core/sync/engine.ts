@@ -1,7 +1,7 @@
 import { clearEvents } from "../analytics";
 import { forgetCircles } from "../circles";
 import { isDuplicateKeyError } from "../dbErrors";
-import { clearDrafts } from "../drafts";
+import { clearDrafts, remapFollowUpDrafts } from "../drafts";
 import { forgetCloudChoice } from "../feelingCloud";
 import {
   clearFollowUpState,
@@ -294,6 +294,7 @@ async function runPass(): Promise<void> {
       replaceAll(localEntries, getTombstones());
       if (adopted.idMap.size > 0) {
         saveFollowUpState(remapFollowUpIds(loadFollowUpState(), adopted.idMap));
+        remapFollowUpDrafts(adopted.idMap);
       }
       clearAdopt();
     }
