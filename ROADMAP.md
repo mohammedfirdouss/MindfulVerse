@@ -13,7 +13,6 @@ Quran.com is where you read. **MindfulVerse is where you sit with one surah, wri
 | Who         | 50 testers from 3 or more Qur'an study circles |
 | Where       | Android app and the web app (for iPhone)       |
 | Pass        | 30% or more come back on day 7, over 4 weeks   |
-| Also watch  | 20% or more answer the week-later question     |
 | Below 15%   | Stop building. Talk to 5 people who left       |
 | Measured by | `scripts/retention.sql`                        |
 
