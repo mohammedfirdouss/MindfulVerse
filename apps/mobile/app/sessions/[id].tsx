@@ -46,12 +46,10 @@ type LoadStatus =
   | { kind: "notfound" }
   | { kind: "ready"; session: TadabburSession };
 
-function leave() {
-  if (router.canGoBack()) {
-    router.back();
-  } else {
-    router.replace("/sessions");
-  }
+/** Back to the list of themes if it is open underneath, else in place of this
+ *  screen, so the list is never on the stack twice. */
+function openTadabbur() {
+  router.dismissTo("/sessions");
 }
 
 /** Keyboard-aware scrolling page shared by every phase. */
@@ -177,7 +175,7 @@ export default function SessionPlayer() {
         </Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.md }}>
           <Button title="Try again" onPress={() => setAttempt((x) => x + 1)} />
-          <Button kind="secondary" title="Tadabbur" onPress={leave} />
+          <Button kind="secondary" title="Tadabbur" onPress={openTadabbur} />
         </View>
       </Card>
     );
@@ -189,7 +187,7 @@ export default function SessionPlayer() {
         <Text variant="h2">This theme isn’t here</Text>
         <Text variant="muted">Choose another one in Tadabbur.</Text>
         <View style={{ alignItems: "flex-start" }}>
-          <Button kind="secondary" title="Tadabbur" onPress={leave} />
+          <Button kind="secondary" title="Tadabbur" onPress={openTadabbur} />
         </View>
       </Card>
     );
@@ -275,7 +273,7 @@ function SessionFlow({ session }: { session: TadabburSession }) {
         session={session}
         reduce={reduce}
         onFocusInput={onFocusInput}
-        onDone={leave}
+        onDone={openTadabbur}
       />
     );
   }

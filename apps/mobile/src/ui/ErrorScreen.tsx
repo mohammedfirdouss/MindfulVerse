@@ -5,7 +5,8 @@ import { useContext, useEffect, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 
-import { errorText, homeIsOpen, openHome } from "../errorRecovery";
+import { errorText, homeIsOpen } from "../errorRecovery";
+import { openTab } from "../openTab";
 import { space, ThemeProvider, useTheme } from "../theme";
 import { Button } from "./Button";
 import { Text } from "./Text";
@@ -54,7 +55,7 @@ export function ScreenError({ retry }: ErrorBoundaryProps) {
           kind="secondary"
           onPress={() => {
             setGoingHome(true);
-            openHome(router);
+            openTab(router, "/");
           }}
         />
       </View>
