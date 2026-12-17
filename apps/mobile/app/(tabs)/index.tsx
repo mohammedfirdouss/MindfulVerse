@@ -208,7 +208,7 @@ export default function Home() {
   const surahName = hero ? surahNames.get(hero.surah) : undefined;
 
   return (
-    <Screen>
+    <Screen avoidKeyboard>
       <View style={{ gap: 4, marginTop: space.xs }}>
         <Text variant="muted" style={{ fontSize: 14.5, lineHeight: 20 }}>
           {todayLabel()}

@@ -183,7 +183,7 @@ function SurahJournalPage({ surah }: { surah: number | null }) {
   }
 
   return (
-    <Screen edges="bottom">
+    <Screen edges="bottom" avoidKeyboard>
       <Stack.Screen options={{ title: name }} />
       <FadeRise reduce={reduce} style={{ gap: space.md }}>
         <View>
