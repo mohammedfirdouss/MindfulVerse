@@ -1,6 +1,5 @@
 import { loadDivisions, loadSurahs } from "@mindfulverse/core/data";
 import {
-  doneCount,
   endKhatm,
   formatStartNote,
   HIJRI_NOTE,
@@ -25,10 +24,11 @@ import {
 import type { KhatmLength, KhatmPlan } from "@mindfulverse/core/khatm";
 import { onSyncStatus } from "@mindfulverse/core/sync/engine";
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 
-import { Diamond } from "../components/Adire";
 import BackLink from "../components/BackLink";
+import Cartouche from "../components/Cartouche";
+import KhatmStars from "../components/KhatmStars";
+import { planHeading, starState, startLine } from "../components/khatmText";
 import { openCell } from "../lib/khatmCell";
 import { onConnectionOrTabBack } from "../lib/retryWhenBack";
 
@@ -47,35 +47,40 @@ const CHOICES: [Choice, string][] = [
   ["other", "Another day"],
 ];
 
-const LENGTHS: [KhatmLength, string][] = [
-  [KHATM_DAYS, "30 days"],
-  [MANZIL_DAYS, "7 days"],
+const LENGTHS: [KhatmLength, string, string][] = [
+  [KHATM_DAYS, "30 days", "A juz a day"],
+  [MANZIL_DAYS, "7 days", "A manzil a day"],
 ];
 
-/** The Islamic date of `day`, with the one note that it may differ by a
- *  day. Left out where the browser can't tell. */
-function HijriLines({ day, live = false }: { day: string; live?: boolean }) {
-  const hijri = hijriDate(day);
-  return hijri ? (
-    <div className="khatm-hijri">
-      <p className="soft" role={live ? "status" : undefined}>
-        {hijri}
-      </p>
-      <p className="muted">{HIJRI_NOTE}</p>
+/** "Al-Fatihah to An-Nisa", the surahs manzil `n` covers. */
+function manzilRange(n: number, names: Map<number, string>): string {
+  const range = manzilSurahs(n);
+  const name = (surah: number) => names.get(surah) ?? `Surah ${surah}`;
+  return range ? `${name(range.first)} to ${name(range.last)}` : "";
+}
+
+function TopRow() {
+  return (
+    <div className="khatm-top">
+      <BackLink to="/read">The Qur’an</BackLink>
+      <span className="khatm-name">Khatm plan</span>
     </div>
-  ) : null;
+  );
 }
 
 /** Picks the length and the first day, and says when the last part would
  *  be. */
 function KhatmStart({
+  names,
   onStart,
 }: {
+  names: Map<number, string>;
   onStart: (day: string, length: KhatmLength) => void;
 }) {
   const [length, setLength] = useState<KhatmLength>(KHATM_DAYS);
   const [choice, setChoice] = useState<Choice>("today");
   const [picked, setPicked] = useState(today);
+  const [changing, setChanging] = useState(false);
   const word = length === MANZIL_DAYS ? "manzil" : "juz";
   const Word = length === MANZIL_DAYS ? "Manzil" : "Juz";
   const min = addDays(today(), 1 - length);
@@ -86,22 +91,14 @@ function KhatmStart({
     today: today(),
     tomorrow: addDays(today(), 1),
   }[choice];
+  const isWeek = length === MANZIL_DAYS;
+  const hijri = hijriDate(day);
   return (
     <div className="khatm-start">
-      <ol
-        className={`cloth khatm-preview${length === MANZIL_DAYS ? " is-week" : ""}`}
-        aria-hidden="true"
-      >
-        {Array.from({ length }, (_, i) => (
-          <li key={i}>
-            <Diamond n={i + 1} />
-          </li>
-        ))}
-      </ol>
-      <fieldset className="khatm-when">
-        <legend>How long</legend>
-        <div className="segments">
-          {LENGTHS.map(([value, text]) => (
+      <fieldset className="khatm-tabs">
+        <legend className="sr-only">How long</legend>
+        <div>
+          {LENGTHS.map(([value, text, note]) => (
             <label key={value}>
               <input
                 type="radio"
@@ -109,49 +106,82 @@ function KhatmStart({
                 checked={length === value}
                 onChange={() => setLength(value)}
               />
-              <span>{text}</span>
+              <span>
+                <b>{text}</b> {note}
+              </span>
             </label>
           ))}
         </div>
       </fieldset>
-      <fieldset className="khatm-when">
-        <legend>First day</legend>
-        <div className="segments">
-          {CHOICES.map(([value, text]) => (
-            <label key={value}>
-              <input
-                type="radio"
-                name="khatm-start"
-                checked={choice === value}
-                onChange={() => setChoice(value)}
-              />
-              <span>{text}</span>
-            </label>
-          ))}
-        </div>
-        {choice === "other" && (
-          <input
-            type="date"
-            aria-label="First day"
-            className="field-input khatm-date"
-            value={other}
-            min={min}
-            max={max}
-            onChange={(e) => setPicked(e.target.value || today())}
-          />
-        )}
-      </fieldset>
-      <p className="soft khatm-start-note" role="status">
-        {`${Word} 1 on ${shortDate(day)}, ${word} ${length} on ${shortDate(addDays(day, length - 1))}.`}
+      <KhatmStars
+        length={length}
+        label={`The ${length} ${word}`}
+        word={Word}
+        stateOf={() => "todo"}
+        rangeOf={isWeek ? (n) => manzilRange(n, names) : undefined}
+      />
+      <p className="soft khatm-intro">
+        {`Each ${word} lights up when you finish it, here or in your own mushaf.`}
       </p>
-      <HijriLines day={day} live />
-      <button
-        type="button"
-        className="btn"
-        onClick={() => onStart(day, length)}
-      >
+      <div className="khatm-when">
+        <div className="khatm-when-row">
+          <div role="status">
+            <p className="khatm-when-day">
+              {startLine(day, addDays(today(), 1))}
+            </p>
+            {hijri && <p className="muted khatm-small">{hijri}</p>}
+          </div>
+          <button
+            type="button"
+            className="khatm-text-btn"
+            aria-label={
+              changing ? "Close the first day" : "Change the first day"
+            }
+            aria-expanded={changing}
+            onClick={() => setChanging(!changing)}
+          >
+            {changing ? "Close" : "Change"}
+          </button>
+        </div>
+        {changing && (
+          <div className="khatm-change">
+            <fieldset className="khatm-days">
+              <legend className="sr-only">First day</legend>
+              <div>
+                {CHOICES.map(([value, text]) => (
+                  <label key={value}>
+                    <input
+                      type="radio"
+                      name="khatm-start"
+                      checked={choice === value}
+                      onChange={() => setChoice(value)}
+                    />
+                    <span>{text}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            {choice === "other" && (
+              <input
+                type="date"
+                aria-label="First day"
+                className="field-input khatm-date"
+                value={other}
+                min={min}
+                max={max}
+                onChange={(e) => setPicked(e.target.value || today())}
+              />
+            )}
+            <p className="soft khatm-small" role="status">
+              {`${Word} 1 on ${shortDate(day)}, ${word} ${length} on ${shortDate(addDays(day, length - 1))}.`}
+            </p>
+          </div>
+        )}
+        {hijri && <p className="muted khatm-small">{HIJRI_NOTE}</p>}
+      </div>
+      <Cartouche onClick={() => onStart(day, length)}>
         Start a Khatm plan
-      </button>
+      </Cartouche>
     </div>
   );
 }
@@ -211,32 +241,28 @@ export default function Khatm() {
   if (!plan) {
     return (
       <div className="stack">
-        <BackLink to="/read">The Qur’an</BackLink>
-        <header>
-          <h1>Khatm plan</h1>
-          <p className="soft khatm-intro">
-            Read the whole Qur’an in 30 days, a juz a day, or in 7 days, a
-            manzil a day. Tap Done when you’ve read it, here or from your own
-            mushaf.
-          </p>
-        </header>
+        <TopRow />
+        <h1 className="khatm-title">Read the whole Qur’an</h1>
         <KhatmStart
+          names={names}
           onStart={(start, length) => setPlan(startKhatm(start, length))}
         />
       </div>
     );
   }
 
-  const current = todayJuz(plan, day);
-  const notStarted = planDay(plan, day) === 0;
   const finished = isFinished(plan);
-  const todayCell = finished ? null : current;
-  const picked = openCell(chosen, todayCell);
+  const notStarted = planDay(plan, day) === 0 && !finished;
+  const picked = openCell(chosen, finished ? null : todayJuz(plan, day));
   const length = planLength(plan);
   const word = partWord(plan);
   const manzil = isManzilPlan(plan);
-  const surahName = (n: number) => names.get(n) ?? `Surah ${n}`;
+  const heading = notStarted
+    ? { line: formatStartNote(plan.startDay), title: "Khatm plan" }
+    : planHeading(plan, day);
+  const hijri = notStarted ? hijriDate(plan.startDay) : null;
   const range = picked === null ? null : manzilSurahs(picked);
+  const opening = picked === null || manzil ? null : openings.get(picked);
 
   function toggle(n: number) {
     setPlan(markJuz(n, !isDone(plan as KhatmPlan, n)));
@@ -244,80 +270,62 @@ export default function Khatm() {
 
   return (
     <div className="stack">
-      <BackLink to="/read">The Qur’an</BackLink>
+      <TopRow />
       <header>
-        <h1>Khatm plan</h1>
-        <p className="soft khatm-intro">
-          {finished
-            ? "You’ve completed the Qur’an. May Allah accept it."
-            : notStarted
-              ? formatStartNote(plan.startDay)
-              : current === null
-                ? `${doneCount(plan)} of ${length} ${word} read.`
-                : `Day ${planDay(plan, day)} of ${length}. ${doneCount(plan)} ${word} read.`}
+        <h1 className="khatm-title">{heading.title}</h1>
+        <p className="soft khatm-intro" role="status">
+          {heading.line}
         </p>
-        {notStarted && !finished && <HijriLines day={plan.startDay} />}
+        {hijri && (
+          <>
+            <p className="soft khatm-intro">{hijri}</p>
+            <p className="muted khatm-intro khatm-small">{HIJRI_NOTE}</p>
+          </>
+        )}
       </header>
 
-      <ol
-        className={`khatm-grid${manzil ? " is-week" : ""}`}
-        aria-label={`The ${length} ${word}`}
-      >
-        {Array.from({ length }, (_, i) => i + 1).map((n) => {
-          const done = isDone(plan, n);
-          const label = `${partName(plan, n)}${done ? ", done" : ""}${n === todayCell ? ", today" : ""}`;
-          return (
-            <li key={n}>
-              <button
-                type="button"
-                className={`khatm-cell${done ? " is-done" : ""}${n === todayCell ? " is-today" : ""}`}
-                aria-label={label}
-                aria-expanded={picked === n}
-                onClick={() => setPicked(picked === n ? null : n)}
-              >
-                <span className="khatm-num">{n}</span>
-              </button>
-            </li>
-          );
-        })}
-      </ol>
+      <KhatmStars
+        length={length}
+        label={`The ${length} ${word}`}
+        word={manzil ? "Manzil" : "Juz"}
+        stateOf={(n) => starState(plan, n, day)}
+        rangeOf={manzil ? (n) => manzilRange(n, names) : undefined}
+        picked={picked}
+        onPick={(n) => setPicked(picked === n ? null : n)}
+      />
 
       {picked !== null && (
         <div
-          className="card khatm-picked"
+          className="khatm-picked"
           role="group"
           aria-label={partName(plan, picked)}
         >
-          <p className="khatm-line">{partName(plan, picked)}</p>
-          {manzil && range && (
-            <p className="soft khatm-range">
-              {`${surahName(range.first)} to ${surahName(range.last)}`}
-            </p>
-          )}
-          {!manzil && openings.get(picked) && (
-            <p className="khatm-opening">
-              <span className="soft">Begins </span>
-              <span className="arabic khatm-opening-ar" lang="ar" dir="rtl">
-                {openings.get(picked)}
-              </span>
-            </p>
-          )}
-          <div className="khatm-actions">
-            <Link
+          <div className="khatm-picked-top">
+            <div>
+              <h2>
+                {manzil
+                  ? `${partName(plan, picked)}, ${manzilRange(picked, names)}`
+                  : partName(plan, picked)}
+              </h2>
+              {opening && <p className="soft khatm-small">Opens with</p>}
+            </div>
+            {opening && (
+              <p className="arabic khatm-opening-ar" lang="ar" dir="rtl">
+                {opening}
+              </p>
+            )}
+          </div>
+          <div className="khatm-picked-actions">
+            <Cartouche
               to={
                 manzil && range ? `/read/${range.first}` : `/read/juz/${picked}`
               }
-              className="btn"
             >
               {`Read ${word} ${picked}`}
-            </Link>
-            <button
-              type="button"
-              className="btn secondary"
-              onClick={() => toggle(picked)}
-            >
-              {isDone(plan, picked) ? "Not done" : "Done"}
-            </button>
+            </Cartouche>
+            <Cartouche second onClick={() => toggle(picked)}>
+              {isDone(plan, picked) ? "Mark as not done" : "Mark as done"}
+            </Cartouche>
           </div>
         </div>
       )}
@@ -325,35 +333,33 @@ export default function Khatm() {
       <div className="khatm-end">
         {confirmEnd ? (
           <>
-            <p className="soft" style={{ margin: 0 }}>
+            <p className="soft">
               End this plan? You can start a new one any time.
             </p>
-            <div className="khatm-actions">
-              <button
-                type="button"
-                className="btn secondary"
-                onClick={() => {
-                  endKhatm();
-                  setPlan(null);
-                  setConfirmEnd(false);
-                  setPicked(undefined);
-                }}
-              >
-                End plan
-              </button>
-              <button
-                type="button"
-                className="btn ghost"
-                onClick={() => setConfirmEnd(false)}
-              >
-                Keep it
-              </button>
-            </div>
+            <button
+              type="button"
+              className="khatm-text-btn is-end"
+              onClick={() => {
+                endKhatm();
+                setPlan(null);
+                setConfirmEnd(false);
+                setPicked(undefined);
+              }}
+            >
+              End plan
+            </button>
+            <button
+              type="button"
+              className="khatm-text-btn"
+              onClick={() => setConfirmEnd(false)}
+            >
+              Keep it
+            </button>
           </>
         ) : (
           <button
             type="button"
-            className="commentary-open"
+            className="khatm-text-btn"
             onClick={() => setConfirmEnd(true)}
           >
             End plan

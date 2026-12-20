@@ -13,23 +13,14 @@ import { NETWORK_ERROR } from "@mindfulverse/core/sync/neonErrors";
 // whole app works signed-out; an account only backs up the journal and
 // progress across devices, and enables the daily verse reminder.
 import { useEffect, useState } from "react";
-import {
-  Alert,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  View,
-} from "react-native";
+import { Alert, Pressable, View } from "react-native";
 
 import { AuthForm } from "../../src/components/Account/AuthForm";
 import type { AuthMode } from "../../src/components/Account/AuthForm";
 import { circleCodes } from "../../src/components/Account/logic";
 import { FormError, Notice } from "../../src/components/Account/parts";
 import { ReminderSection } from "../../src/components/Account/ReminderSection";
-import {
-  AppearanceRow,
-  MoreRows,
-} from "../../src/components/Account/SettingsSection";
+import { MoreRows } from "../../src/components/Account/SettingsSection";
 import {
   AccountPlate,
   SwitchedAccount,
@@ -42,14 +33,7 @@ import {
 } from "../../src/push";
 import { signOut as endSession } from "../../src/session";
 import { fonts, space, useTheme } from "../../src/theme";
-import {
-  Button,
-  ClothLead,
-  ClothText,
-  Screen,
-  SettingGroup,
-  Text,
-} from "../../src/ui";
+import { Button, Screen, StarPattern, Text, useBleedWidth } from "../../src/ui";
 
 function confirm(
   title: string,
@@ -74,6 +58,22 @@ const AUTH_TITLES: Record<AuthMode, string> = {
   signin: "Sign in",
   signup: "Create account",
 };
+
+const PATTERN_PITCH = 78;
+
+/** Pale stars from edge to edge above the heading. */
+function PatternRow() {
+  const { width, onLayout } = useBleedWidth();
+  const columns = Math.max(6, Math.round(width / PATTERN_PITCH));
+  return (
+    <View
+      onLayout={onLayout}
+      style={{ marginHorizontal: -space.lg, overflow: "hidden" }}
+    >
+      <StarPattern columns={columns} pitch={width / columns} rows={1} />
+    </View>
+  );
+}
 
 export default function Account() {
   const { colors } = useTheme();
@@ -180,15 +180,18 @@ export default function Account() {
     <View
       style={{
         alignItems: "center",
+        borderTopColor: colors.line,
+        borderTopWidth: 1,
+        columnGap: space.md,
         flexDirection: "row",
         flexWrap: "wrap",
-        gap: space.md,
         justifyContent: "space-between",
+        paddingTop: space.sm,
       }}
     >
       <Button
         title="Sign out"
-        kind="secondary"
+        kind="ghost"
         disabled={busy}
         busy={busy}
         onPress={() => void signOut()}
@@ -206,7 +209,14 @@ export default function Account() {
           paddingHorizontal: 4,
         })}
       >
-        <Text style={{ color: colors.kola, fontFamily: fonts.readMedium }}>
+        <Text
+          style={{
+            color: colors.kola,
+            fontFamily: fonts.readMedium,
+            fontSize: 16,
+            lineHeight: 24,
+          }}
+        >
           Delete account
         </Text>
       </Pressable>
@@ -214,62 +224,58 @@ export default function Account() {
   ) : null;
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1 }}
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
-    >
-      <Screen>
-        {loading ? (
-          <Text variant="soft" accessibilityLiveRegion="polite">
-            Loading…
+    <Screen avoidKeyboard>
+      {loading ? (
+        <Text variant="soft" accessibilityLiveRegion="polite">
+          Loading…
+        </Text>
+      ) : user ? (
+        <>
+          <AccountPlate
+            name={user.name ?? null}
+            email={user.email}
+            status={status}
+          />
+          {notice ? <Notice>{notice}</Notice> : null}
+          <FormError message={error} />
+          <SwitchedAccount status={status} setNotice={setNotice} />
+          <MoreRows withExport feedbackSubject="About my MindfulVerse account">
+            <ReminderSection />
+          </MoreRows>
+          {leave}
+        </>
+      ) : (
+        <>
+          <PatternRow />
+          <View style={{ gap: space.sm }}>
+            <Text
+              variant="h1"
+              maxFontSizeMultiplier={1.6}
+              style={{ fontSize: 30, lineHeight: 36 }}
+            >
+              {"Your journal,\non every device"}
+            </Text>
+            <Text variant="soft" style={{ fontSize: 16, lineHeight: 25 }}>
+              An account backs up what you write. You also need one to start a
+              circle or get a daily reminder. Everything else works without one.
+            </Text>
+          </View>
+          <Text variant="h2" style={{ marginTop: space.sm }}>
+            {AUTH_TITLES[mode]}
           </Text>
-        ) : user ? (
-          <>
-            <AccountPlate
-              name={user.name ?? null}
-              email={user.email}
-              status={status}
-            />
-            {notice ? <Notice>{notice}</Notice> : null}
-            <FormError message={error} />
-            <SwitchedAccount status={status} setNotice={setNotice} />
-            <SettingGroup>
-              <ReminderSection />
-              <AppearanceRow />
-            </SettingGroup>
-            <MoreRows
-              withExport
-              feedbackSubject="About my MindfulVerse account"
-            />
-            {leave}
-          </>
-        ) : (
-          <>
-            <ClothLead title="Your journal, on every device">
-              <ClothText>
-                An account backs up what you write. You also need one to start a
-                circle or get a daily reminder. Everything else works without
-                one.
-              </ClothText>
-            </ClothLead>
-            <Text variant="h1">{AUTH_TITLES[mode]}</Text>
-            {notice ? <Notice>{notice}</Notice> : null}
-            <AuthForm
-              mode={mode}
-              onModeChange={setMode}
-              onSignedIn={onSignedIn}
-              setNotice={setNotice}
-            />
-            <SettingGroup>
-              <AppearanceRow />
-            </SettingGroup>
-            <MoreRows
-              withExport={false}
-              feedbackSubject="Feedback on MindfulVerse"
-            />
-          </>
-        )}
-      </Screen>
-    </KeyboardAvoidingView>
+          {notice ? <Notice>{notice}</Notice> : null}
+          <AuthForm
+            mode={mode}
+            onModeChange={setMode}
+            onSignedIn={onSignedIn}
+            setNotice={setNotice}
+          />
+          <MoreRows
+            withExport={false}
+            feedbackSubject="Feedback on MindfulVerse"
+          />
+        </>
+      )}
+    </Screen>
   );
 }

@@ -77,5 +77,7 @@ Quran.com is where you read. **MindfulVerse is where you sit with one surah, wri
 | 13 December | Reflections from others (QuranReflect) in Deeper look, Google sign-in on Android, listening with the screen locked, Islamic dates in the Khatm plan |
 | 14 December | Faster start on web; Android catches up on check-in, kept reflections and following the recitation |
 | 16 December | Verses Ibn Kathir explains together, tidier Arabic spacing, Light and Night beside sign-in |
+| 17 December | Share kit, new look for journal downloads, the place in a page kept on Back, many fixes from a full check |
+| 20 December | New look on web and in the app: stars for progress, pointed buttons, no boxes. Android needs a new build |
 | Dropped | Subscriptions. MindfulVerse stays free |
 | Dropped | Mushaf page view. Built and tried on 16 December, then left out |

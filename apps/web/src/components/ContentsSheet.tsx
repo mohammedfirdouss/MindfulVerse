@@ -54,15 +54,16 @@ export default function ContentsSheet({
           <label htmlFor="contents-surah" className="contents-head">
             Surahs
           </label>
-          <input
-            id="contents-surah"
-            type="search"
-            className="contents-search"
-            placeholder="Name or number"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            autoComplete="off"
-          />
+          <div className="read-field contents-search">
+            <input
+              id="contents-surah"
+              type="search"
+              placeholder="Name or number"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              autoComplete="off"
+            />
+          </div>
           <ul className="contents-list" aria-label="Surahs">
             {shownSurahs.map((s) => (
               <li key={s.number}>

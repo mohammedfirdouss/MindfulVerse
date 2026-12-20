@@ -23,19 +23,21 @@ Live at [mindfulverse.app](https://mindfulverse.app)
 - **Share kit.** Images, messages and logos to tell others about the app, at `/share`.
 - **For developers.** A free daily verse API for your own site, at `/developers`.
 
+Eight-pointed stars show where you are, and mean the same on every screen. A blue star is finished, a gold one is where you are now, a gold outline is begun or still waiting, and a pale outline is not started yet.
+
 All Qur'an text, translation, and commentary are shown exactly as they are. The app never rewrites or generates religious content.
 
 ## Screenshots
 
 ![Home on a desktop: your surah beside today's verse](docs/screenshots/desktop.png)
 
-| Home | A surah, verse by verse | Deeper look |
-| --- | --- | --- |
-| ![Home](docs/screenshots/home.png) | ![A surah, verse by verse](docs/screenshots/surah.png) | ![Deeper look](docs/screenshots/deeper.png) |
+| Home | Khatm plan | A surah, verse by verse | Deeper look |
+| --- | --- | --- | --- |
+| ![Home](docs/screenshots/home.png) | ![Khatm plan](docs/screenshots/khatm.png) | ![A surah, verse by verse](docs/screenshots/surah.png) | ![Deeper look](docs/screenshots/deeper.png) |
 
-| Circles | Your reflections | Reader |
-| --- | --- | --- |
-| ![Circles](docs/screenshots/circles.png) | ![Your reflections](docs/screenshots/journal.png) | ![Reader](docs/screenshots/reader.png) |
+| Tadabbur | Circles | Your reflections | Reader |
+| --- | --- | --- | --- |
+| ![Tadabbur](docs/screenshots/tadabbur.png) | ![Circles](docs/screenshots/circles.png) | ![Your reflections](docs/screenshots/journal.png) | ![Reader](docs/screenshots/reader.png) |
 
 The screenshots use invented test data. To take them again, follow the steps at the top of `scripts/capture-readme.mjs`.
 

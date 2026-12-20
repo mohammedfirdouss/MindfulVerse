@@ -86,6 +86,8 @@ function RootNavigator() {
         screenOptions={{
           headerStyle: { backgroundColor: colors.cotton },
           headerTintColor: colors.indigo,
+          // The glass behind the back button follows this, not our colours.
+          headerUserInterfaceStyle: scheme,
           headerTitleStyle: {
             color: colors.indigoDeep,
             fontFamily: fonts.readSemiBold,

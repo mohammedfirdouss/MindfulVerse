@@ -4,7 +4,14 @@ import type { PressableProps } from "react-native";
 import { fonts, useTheme } from "../../theme";
 import { Text } from "../../ui";
 
-/** Web's `.commentary-open`: a bare kola-coloured text action under a verse. */
+/** Makes a link a full touch target by itself, for rows that wrap. */
+export const tallLink = {
+  alignSelf: "flex-start",
+  justifyContent: "center",
+  minHeight: 44,
+} as const;
+
+/** Web's `.commentary-open`: a bare indigo text action under a verse. */
 export function ActionLink({
   title,
   disabled,

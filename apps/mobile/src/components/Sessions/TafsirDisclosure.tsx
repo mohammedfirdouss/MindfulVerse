@@ -13,8 +13,8 @@ import type { Ayah } from "@mindfulverse/core/types";
 import { useState } from "react";
 import { View } from "react-native";
 
-import { radius, space, useTheme } from "../../theme";
-import { Diamond, Text } from "../../ui";
+import { space, useTheme } from "../../theme";
+import { Star, Text } from "../../ui";
 import { ActionLink } from "../Reader/ActionLink";
 import { TafsirGroup } from "../Reader/TafsirGroup";
 import { excerptCount } from "./logic";
@@ -120,14 +120,11 @@ export function TafsirDisclosure({
         <View
           style={{
             alignSelf: "stretch",
-            backgroundColor: colors.cottonRaised,
+            borderBottomWidth: 1,
             borderColor: colors.line,
-            borderLeftColor: colors.indigo,
-            borderLeftWidth: 3,
-            borderRadius: radius.md,
-            borderWidth: 1,
+            borderTopWidth: 1,
             gap: space.lg,
-            padding: space.lg,
+            paddingVertical: space.md,
           }}
         >
           {status.kind === "loading" || status.kind === "idle" ? (
@@ -161,13 +158,13 @@ export function TafsirDisclosure({
                         importantForAccessibility="no-hide-descendants"
                         accessibilityElementsHidden
                       >
-                        <Diamond
+                        <Star
                           label={parseVerseKey(e.verseKey).ayah}
-                          size={28}
-                          tone="outline"
+                          size={36}
+                          tone="plain"
                         />
                       </View>
-                      <Text variant="eyebrow">
+                      <Text variant="eyebrow" style={{ flex: 1 }}>
                         {name ? `${name}, ` : ""}
                         {tafsirHeading(e.group)}
                       </Text>

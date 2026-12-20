@@ -14,7 +14,8 @@ import {
 import type { ExportInput } from "@mindfulverse/core/journalExport";
 import { groupEntries } from "@mindfulverse/core/journalGroups";
 import type { JournalGroup } from "@mindfulverse/core/journalGroups";
-import { latestSurahTadabbur } from "@mindfulverse/core/progress";
+import { latestSurahTadabbur, surahMarks } from "@mindfulverse/core/progress";
+import type { SurahMark } from "@mindfulverse/core/progress";
 import {
   feelingOnlyDraft,
   shownPrompt,
@@ -36,10 +37,18 @@ import DownloadMenu from "../components/DownloadMenu";
 import type { DownloadKind } from "../components/DownloadMenu";
 import EntryBody from "../components/EntryBody";
 import { SettingRow } from "../components/SettingRow";
+import { StarMark, surahTone } from "../components/Star";
 import { makeJournalPdf } from "../lib/makePdf";
 import { saveFile } from "../lib/saveFile";
 
+import "../components/line-rows.css";
 import "./surah-journal.css";
+
+const MARK_TEXT: Record<SurahMark, string> = {
+  current: ", the surah you’re on",
+  done: ", surah finished",
+  started: ", surah begun",
+};
 
 /** Nothing written yet: what the journal is for, and two ways to begin. */
 function EmptyJournal() {
@@ -49,7 +58,7 @@ function EmptyJournal() {
       <p className="soft journal-empty">
         When a verse stops you, write it down. It will be kept here.
       </p>
-      <div className="set-group">
+      <div className="line-rows">
         <SettingRow
           icon={<HeartIcon />}
           title="Reflect on today’s verse"
@@ -74,7 +83,7 @@ function EmptyJournal() {
 }
 
 /** The verse a reflection was written about; tapping it opens the reader. */
-function EntryVerse({ verseKey, lead }: { verseKey: string; lead: boolean }) {
+function EntryVerse({ verseKey }: { verseKey: string }) {
   const [ayah, setAyah] = useState<Ayah | null>(null);
 
   useEffect(() => {
@@ -92,10 +101,7 @@ function EntryVerse({ verseKey, lead }: { verseKey: string; lead: boolean }) {
   }
   const { surah, ayah: n } = parseVerseKey(verseKey);
   return (
-    <Link
-      to={`/read/${surah}?v=${n}`}
-      className={`entry-verse${lead ? " is-lead" : ""}`}
-    >
+    <Link to={`/read/${surah}?v=${n}`} className="entry-verse">
       <span className="arabic" lang="ar" dir="rtl">
         {ayah.arabic}
       </span>
@@ -129,27 +135,26 @@ function EntryCard({
   const addWordsTo =
     verseRef && feelingOnlyDraft(entry) ? parseVerseKey(verseRef) : null;
   return (
-    <article className="reflection-card">
-      <div className="reflection-head">
+    <article className="jr-entry">
+      <div className="jr-entry-head">
+        {verseRef && <StarMark n={parseVerseKey(verseRef).ayah} size={38} />}
         <span className="muted">{formatDate(entry.createdAt)}</span>
-        {verseRef && <span className="eyebrow">{verseRef}</span>}
+        {verseRef && <span className="jr-ref">{verseRef}</span>}
       </div>
       {sessionRef && (
-        <Link to={`/sessions/${sessionRef}`} className="eyebrow">
+        <Link to={`/sessions/${sessionRef}`} className="link-btn jr-session">
           From the session “{sessionTitles.get(sessionRef) ?? sessionRef}”
         </Link>
       )}
-      {prompt && <p className="muted reflection-prompt">{prompt}</p>}
-      {verseRef && addWordsTo && <EntryVerse verseKey={verseRef} lead />}
+      {prompt && <p className="muted jr-prompt">{prompt}</p>}
+      {verseRef && addWordsTo && <EntryVerse verseKey={verseRef} />}
       <EntryBody body={entry.body} />
-      {verseRef && !addWordsTo && (
-        <EntryVerse verseKey={verseRef} lead={false} />
-      )}
-      <div className="reflection-actions">
+      {verseRef && !addWordsTo && <EntryVerse verseKey={verseRef} />}
+      <div className="jr-actions">
         {addWordsTo && !confirming && (
           <Link
             to={`/tadabbur/${addWordsTo.surah}?v=${addWordsTo.ayah}&edit=${encodeURIComponent(entry.id)}`}
-            className="sj-link reflection-add"
+            className="link-btn jr-add"
           >
             Add a few words
           </Link>
@@ -244,6 +249,7 @@ export default function Journal() {
   const [exportError, setExportError] = useState<string | null>(null);
 
   const groups = groupEntries(entries);
+  const marks = surahMarks();
   const syncLabel = statusLabel(status);
 
   function remove(id: string) {
@@ -309,7 +315,7 @@ export default function Journal() {
   const syncProblem = backupNeedsAttention(status);
 
   return (
-    <div className="stack">
+    <div className="stack journal-page">
       <header className="journal-head">
         <h1>Your reflections</h1>
         {entries.length > 0 && (
@@ -340,6 +346,7 @@ export default function Journal() {
 
       {groups.map((g) => {
         const title = groupTitle(g, surahNames, sessionTitles);
+        const mark = g.surah ? marks.get(g.surah) : undefined;
         return (
           <section
             key={g.key}
@@ -347,7 +354,12 @@ export default function Journal() {
             aria-label={title}
           >
             <header className="journal-group-head">
-              <div>
+              <StarMark
+                n={g.surah ?? ""}
+                tone={g.surah ? surahTone(mark) : "plain"}
+                size={52}
+              />
+              <div className="journal-group-name">
                 <h2>
                   {g.surah ? (
                     <Link
@@ -364,12 +376,13 @@ export default function Journal() {
                   {g.entries.length === 1
                     ? "1 reflection"
                     : `${g.entries.length} reflections`}
+                  {mark && <span className="sr-only">{MARK_TEXT[mark]}</span>}
                 </p>
               </div>
               {g.surah && (
                 <Link
                   to={`/tadabbur/${g.surah}`}
-                  className="sj-link"
+                  className="link-btn"
                   aria-label={`Continue ${title}`}
                 >
                   Continue

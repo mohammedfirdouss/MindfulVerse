@@ -6,6 +6,7 @@ import {
   circleFocus,
   starterLabel,
   surahLabel,
+  surahNote,
 } from "./home-lead";
 
 const asr = { ayahCount: 3, name: "Al-'Asr", number: 103 };
@@ -22,6 +23,15 @@ describe("home lead labels", () => {
 
   it("shows only the name on a starter surah", () => {
     expect(starterLabel(103, asr)).toBe("Al-'Asr");
+  });
+});
+
+describe("surah row note", () => {
+  it("says in words what the star's colour means", () => {
+    expect(surahNote(110, undefined, undefined)).toBe("110 verses");
+    expect(surahNote(110, "current", 10)).toBe("110 verses, now at verse 10");
+    expect(surahNote(110, "started", 10)).toBe("110 verses, at verse 10");
+    expect(surahNote(110, "done", 110)).toBe("110 verses, finished");
   });
 });
 

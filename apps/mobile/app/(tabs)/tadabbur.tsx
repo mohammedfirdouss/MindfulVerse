@@ -1,54 +1,84 @@
 // The Tadabbur tab: the surah picker (web: the "By surah" half of
 // pages/Sessions.tsx). Home's "Choose another surah" lands here too.
 import { loadSurahs } from "@mindfulverse/core/data";
-import { getLocalProgress } from "@mindfulverse/core/progress";
+import { surahMarks, surahVerses } from "@mindfulverse/core/progress";
+import type { SurahMark } from "@mindfulverse/core/progress";
 import type { SurahMeta } from "@mindfulverse/core/types";
 import { useFocusEffect } from "expo-router";
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactElement } from "react";
-import { ActivityIndicator, FlatList, TextInput, View } from "react-native";
+import { ActivityIndicator, FlatList, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { IndexDivider } from "../../src/components/Reader/IndexRows";
-import { fonts, radius, space, useTheme } from "../../src/theme";
+import { SearchIcon } from "../../src/components/Search/SearchIcon";
+import {
+  HEADING_MAX_SCALE,
+  pageHeading,
+  wordActions,
+} from "../../src/components/Tadabbur/layout";
+import { LineField } from "../../src/components/Tadabbur/LineField";
+import { fonts, space, useTheme } from "../../src/theme";
 import {
   Button,
-  Card,
-  Diamond,
   LinkPressable,
+  Star,
+  surahTone,
   Text,
-  TopBand,
+  StatusBarSpace,
 } from "../../src/ui";
 import { ChevronIcon } from "../../src/ui/icons";
 
 type Status = "loading" | "ready" | "error";
 
-const readPondered = () => getLocalProgress().surahTadabbur;
+const readProgress = () => ({
+  marks: surahMarks(),
+  verses: surahVerses(),
+});
+
+/** What a row's star shows, in words. */
+const SPOKEN = {
+  current: ", in progress",
+  done: "",
+  started: ", begun",
+} as const;
 
 const PickerRow = memo(
-  ({ surah, pondered }: { surah: SurahMeta; pondered: number | null }) => {
+  ({
+    surah,
+    pondered,
+    mark,
+  }: {
+    surah: SurahMeta;
+    pondered: number | null;
+    mark: SurahMark | undefined;
+  }) => {
     const { colors } = useTheme();
-    const detail = `${surah.ayahCount} verses${pondered === null ? "" : `, at verse ${pondered}`}`;
+    let place = "";
+    if (mark === "done") {
+      place = ", finished";
+    } else if (pondered !== null) {
+      place = `, at verse ${pondered}`;
+    }
+    const detail = `${surah.ayahCount} verses${place}`;
     return (
       <LinkPressable
         href={{
           params: { surah: String(surah.number) },
           pathname: "/tadabbur/[surah]",
         }}
-        accessibilityLabel={`Surah ${surah.number}, ${surah.name}, ${detail}`}
+        accessibilityLabel={`Surah ${surah.number}, ${surah.name}, ${detail}${mark ? SPOKEN[mark] : ""}`}
         style={({ pressed }) => ({
           alignItems: "center",
           backgroundColor: pressed ? colors.indigoWash : "transparent",
-          borderRadius: radius.md,
+          borderBottomColor: colors.line,
+          borderBottomWidth: 1,
           flexDirection: "row",
           gap: 14,
-          marginHorizontal: -space.sm,
-          minHeight: 56,
-          paddingHorizontal: space.sm,
+          minHeight: 68,
           paddingVertical: 10,
         })}
       >
-        <Diamond label={surah.number} size={40} tone="outline" />
+        <Star label={surah.number} size={42} tone={surahTone(mark)} />
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text
             style={{
@@ -76,11 +106,11 @@ export default function TadabburPicker() {
   const [status, setStatus] = useState<Status>("loading");
   const [attempt, setAttempt] = useState(0);
   const [query, setQuery] = useState("");
-  const [pondered, setPondered] = useState(readPondered);
+  const [progress, setProgress] = useState(readProgress);
 
   // Progress changes inside the tadabbur screen; re-read it on return. One
-  // read of the whole map per visit, not one per row.
-  useFocusEffect(useCallback(() => setPondered(readPondered()), []));
+  // read per visit, not one per row.
+  useFocusEffect(useCallback(() => setProgress(readProgress()), []));
 
   useEffect(() => {
     let active = true;
@@ -109,34 +139,31 @@ export default function TadabburPicker() {
   }, [surahs, query]);
 
   const header = (
-    <View style={{ gap: space.md, paddingBottom: space.md }}>
+    <View style={{ gap: space.md }}>
       <View>
-        <Text variant="h1">Tadabbur</Text>
-        <Text variant="muted">Its background, then verse by verse.</Text>
+        <Text
+          variant="h1"
+          maxFontSizeMultiplier={HEADING_MAX_SCALE}
+          style={pageHeading}
+        >
+          Tadabbur
+        </Text>
+        <Text variant="soft" style={{ fontSize: 16, lineHeight: 24 }}>
+          Its background, then verse by verse.
+        </Text>
       </View>
       {status === "ready" ? (
-        <TextInput
+        <LineField
+          icon={<SearchIcon color={colors.inkFaint} size={20} />}
+          minHeight={48}
           value={query}
           onChangeText={setQuery}
           placeholder="Find a surah by name or number"
-          placeholderTextColor={colors.inkFaint}
           accessibilityLabel="Find a surah by name or number"
           autoCorrect={false}
           autoCapitalize="none"
           returnKeyType="search"
           clearButtonMode="while-editing"
-          style={{
-            backgroundColor: colors.cottonRaised,
-            borderColor: colors.line,
-            borderRadius: radius.md,
-            borderWidth: 1,
-            color: colors.ink,
-            fontFamily: fonts.read,
-            fontSize: 17,
-            minHeight: 48,
-            paddingHorizontal: 14,
-            paddingVertical: 12,
-          }}
         />
       ) : null}
     </View>
@@ -146,7 +173,12 @@ export default function TadabburPicker() {
   if (status === "loading") {
     empty = (
       <View
-        style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}
+        style={{
+          alignItems: "center",
+          flexDirection: "row",
+          gap: space.sm,
+          paddingTop: space.md,
+        }}
         accessible
         accessibilityLabel="Gathering the surahs"
         accessibilityLiveRegion="polite"
@@ -157,35 +189,39 @@ export default function TadabburPicker() {
     );
   } else if (status === "error") {
     empty = (
-      <Card>
-        <View style={{ alignItems: "flex-start", gap: space.md }}>
-          <Text variant="soft">The surahs aren’t available right now.</Text>
+      <View style={{ gap: space.sm, paddingTop: space.md }}>
+        <Text variant="soft">The surahs aren’t available right now.</Text>
+        <View style={wordActions}>
           <Button
-            kind="secondary"
+            kind="ghost"
             title="Try again"
             onPress={() => setAttempt((n) => n + 1)}
           />
         </View>
-      </Card>
+      </View>
     );
   } else {
-    empty = <Text variant="muted">No surah matches that.</Text>;
+    empty = (
+      <Text variant="muted" style={{ paddingTop: space.md }}>
+        No surah matches that.
+      </Text>
+    );
   }
 
   return (
     <View style={{ backgroundColor: colors.cotton, flex: 1 }}>
-      <TopBand />
+      <StatusBarSpace />
       <FlatList
         data={status === "ready" ? filtered : []}
-        extraData={pondered}
+        extraData={progress}
         keyExtractor={(s) => String(s.number)}
         renderItem={({ item }) => (
           <PickerRow
             surah={item}
-            pondered={pondered[String(item.number)]?.ayah ?? null}
+            mark={progress.marks.get(item.number)}
+            pondered={progress.verses.get(item.number) ?? null}
           />
         )}
-        ItemSeparatorComponent={IndexDivider}
         ListHeaderComponent={header}
         ListEmptyComponent={empty}
         initialNumToRender={12}

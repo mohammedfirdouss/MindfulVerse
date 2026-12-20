@@ -16,7 +16,7 @@ import { followUpLine } from "./sections";
 
 const DATE_STYLE = { fontSize: 14.5, lineHeight: 22 } as const;
 
-/** One written entry inside a card: a hairline above, then its date. */
+/** One written entry: a thin line above, then its date. */
 function ItemFrame({ date, children }: { date: string; children: ReactNode }) {
   const { colors } = useTheme();
   return (
@@ -116,9 +116,8 @@ export function LookIntoItem({
           style={{
             color: colors.indigo,
             fontFamily: fonts.readSemiBold,
-            fontSize: 14.5,
+            fontSize: 16,
             lineHeight: 22,
-            textDecorationLine: "underline",
           }}
         >
           {note.verseKey}

@@ -27,16 +27,19 @@ import type {
   TadabburSession,
 } from "@mindfulverse/core/types";
 import { useEffect, useId, useMemo, useState } from "react";
-import type { CSSProperties } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import BackLink from "../components/BackLink";
+import Cartouche from "../components/Cartouche";
 import { FadeRise, useMounted } from "../components/FadeRise";
 import FeedbackLink from "../components/FeedbackLink";
 import SaveFailed from "../components/SaveFailed";
+import { StarMark } from "../components/Star";
 import TafsirGroup from "../components/TafsirGroup";
 import { usePrefersReducedMotion } from "../lib/usePrefersReducedMotion";
 import { scrollToTop } from "../lib/useScrollPlace";
+
+import "./tadabbur.css";
 
 // Session loading
 
@@ -88,10 +91,10 @@ export default function SessionPlayer() {
   if (status.kind === "error") {
     return (
       <div>
-        <div className="card stack">
+        <div className="stack">
           <h2>We couldn’t open this session</h2>
           <p className="muted">Check your connection and try again.</p>
-          <Link to="/sessions" className="btn secondary">
+          <Link to="/sessions" className="link-btn tad-word">
             Tadabbur
           </Link>
         </div>
@@ -102,10 +105,10 @@ export default function SessionPlayer() {
   if (status.kind === "notfound") {
     return (
       <div>
-        <div className="card stack">
+        <div className="stack">
           <h2>This theme isn’t here</h2>
           <p className="muted">Choose another one in Tadabbur.</p>
-          <Link to="/sessions" className="btn secondary">
+          <Link to="/sessions" className="link-btn tad-word">
             Tadabbur
           </Link>
         </div>
@@ -171,31 +174,17 @@ function SessionFlow({ session }: { session: TadabburSession }) {
               </p>
             )}
             {resumeStep === null || resumeStep === undefined ? (
-              <div>
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() => setPhase(0)}
-                >
-                  Begin
-                </button>
-              </div>
+              <Cartouche onClick={() => setPhase(0)}>Begin</Cartouche>
             ) : (
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() => setPhase(resumeStep)}
-                >
-                  Continue from step {resumeStep + 1}
-                </button>
-                <button
-                  type="button"
-                  className="btn secondary"
-                  onClick={() => setPhase(0)}
-                >
-                  Start from the beginning
-                </button>
+              <div className="tad-nav">
+                <Cartouche onClick={() => setPhase(resumeStep)}>
+                  {`Continue from step ${resumeStep + 1}`}
+                </Cartouche>
+                {resumeStep > 0 && (
+                  <Cartouche second onClick={() => setPhase(0)}>
+                    Start from the beginning
+                  </Cartouche>
+                )}
               </div>
             )}
           </div>
@@ -224,21 +213,13 @@ function SessionFlow({ session }: { session: TadabburSession }) {
         <StepView step={step} reduce={reduce} />
       </FadeRise>
 
-      <div style={{ display: "flex", gap: 12 }}>
-        <button
-          type="button"
-          className="btn secondary"
-          onClick={() => setPhase((p) => Math.max(-1, p - 1))}
-        >
-          Back
-        </button>
-        <button
-          type="button"
-          className="btn"
-          onClick={() => setPhase((p) => p + 1)}
-        >
+      <div className="tad-nav">
+        <Cartouche onClick={() => setPhase((p) => p + 1)}>
           {phase + 1 === stepCount ? "Finish" : "Next"}
-        </button>
+        </Cartouche>
+        <Cartouche second onClick={() => setPhase((p) => Math.max(-1, p - 1))}>
+          Back
+        </Cartouche>
       </div>
     </div>
   );
@@ -306,9 +287,7 @@ function StepView({ step, reduce }: { step: SessionStep; reduce: boolean }) {
         <p className="muted">Bringing the verses in…</p>
       )}
       {status.kind === "error" && (
-        <div className="card">
-          <p className="muted">Couldn’t load these verses. Try again.</p>
-        </div>
+        <p className="muted">Couldn’t load these verses. Try again.</p>
       )}
       {status.kind === "ready" &&
         status.ayahs.map((a, i) => {
@@ -322,11 +301,11 @@ function StepView({ step, reduce }: { step: SessionStep; reduce: boolean }) {
               delay={i * 50}
             >
               <div
-                className="verse"
+                className="verse tad-step-verse"
                 style={{ paddingTop: i === 0 ? 0 : undefined }}
               >
                 <div className="verse-head">
-                  <span className="roundel">{ayah}</span>
+                  <StarMark n={ayah} />
                   <span className="eyebrow">
                     {surahName ? `${surahName} ` : ""}
                     {a.verseKey}
@@ -345,13 +324,7 @@ function StepView({ step, reduce }: { step: SessionStep; reduce: boolean }) {
         })}
 
       {step.reflection && (
-        <div
-          className="card stack"
-          style={{
-            background: "var(--surface-2)",
-            borderColor: "var(--line-strong)",
-          }}
-        >
+        <div className="stack tad-section">
           <p className="eyebrow" style={{ margin: 0 }}>
             Sit with this
           </p>
@@ -466,14 +439,14 @@ function TafsirDisclosure({ verseKeys }: { verseKeys: string[] }) {
     <div className="stack">
       <button
         type="button"
-        className="commentary-open"
+        className="commentary-open tad-word"
         onClick={toggle}
         aria-expanded={open}
       >
         {open ? "Hide the commentary" : "Read the commentary"}
       </button>
       {open && (
-        <div className="card tafsir stack">
+        <div className="tafsir stack">
           {status.kind === "loading" && (
             <p className="muted">Fetching the commentary…</p>
           )}
@@ -490,7 +463,7 @@ function TafsirDisclosure({ verseKeys }: { verseKeys: string[] }) {
               return (
                 <div key={e.verseKey} className="stack">
                   <div className="verse-head" style={{ marginBottom: 4 }}>
-                    <span className="roundel">{ayah}</span>
+                    <StarMark n={ayah} />
                     <span className="eyebrow">
                       {surahName ? `${surahName}, ` : ""}
                       {tafsirHeading(e.group)}
@@ -516,17 +489,6 @@ function TafsirDisclosure({ verseKeys }: { verseKeys: string[] }) {
 }
 
 // Final screen: journal entry
-
-const textareaStyle: CSSProperties = {
-  background: "var(--surface)",
-  border: "1px solid var(--line)",
-  borderRadius: "var(--radius)",
-  color: "var(--ink)",
-  font: "inherit",
-  padding: 12,
-  resize: "vertical",
-  width: "100%",
-};
 
 function FinalScreen({
   session,
@@ -581,7 +543,7 @@ function FinalScreen({
       </FadeRise>
 
       <FadeRise show={mounted} reduce={reduce} delay={reduce ? 0 : 60}>
-        <div className="card stack">
+        <div className="stack">
           <p className="soft" style={{ margin: 0 }}>
             {session.journalPrompt}
           </p>
@@ -591,7 +553,7 @@ function FinalScreen({
                 Kept in your journal.
               </p>
               <div>
-                <Link to="/journal" className="btn secondary">
+                <Link to="/journal" className="link-btn tad-word">
                   Go to journal
                 </Link>
               </div>
@@ -610,7 +572,7 @@ function FinalScreen({
                 }}
                 placeholder="Write what stayed with you…"
                 rows={6}
-                style={textareaStyle}
+                className="tad-input"
               />
               <label htmlFor={actionId} style={{ display: "block" }}>
                 <span
@@ -630,19 +592,16 @@ function FinalScreen({
                     });
                   }}
                   rows={2}
-                  style={textareaStyle}
+                  className="tad-input"
                 />
               </label>
-              <div>
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={save}
-                  disabled={!canSave}
-                >
+              {canSave ? (
+                <Cartouche onClick={save}>Save reflection</Cartouche>
+              ) : (
+                <button type="button" className="link-btn tad-word" disabled>
                   Save reflection
                 </button>
-              </div>
+              )}
               {saveFailed && <SaveFailed />}
             </div>
           )}

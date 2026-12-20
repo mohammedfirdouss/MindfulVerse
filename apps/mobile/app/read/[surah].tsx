@@ -41,7 +41,7 @@ import type {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { ActionLink } from "../../src/components/Reader/ActionLink";
+import { ActionLink, tallLink } from "../../src/components/Reader/ActionLink";
 import { chunkAyahs, rowIndexFor } from "../../src/components/Reader/chunks";
 import type { ReadingChunk } from "../../src/components/Reader/chunks";
 import {
@@ -76,7 +76,7 @@ import {
 import { useTafsir } from "../../src/components/Reader/useTafsir";
 import { VerseRow } from "../../src/components/Reader/VerseRow";
 import { space, useTheme } from "../../src/theme";
-import { ArabicText, Button, Card, DyeRule, Text } from "../../src/ui";
+import { ArabicText, Button, Text } from "../../src/ui";
 import { useReducedMotion } from "../../src/ui/FadeRise";
 
 type Status = "loading" | "ready" | "error";
@@ -92,8 +92,6 @@ type Row =
     };
 
 const FLASH_MS = 1600;
-// Room under the last verse for the recitation dock, until it is measured.
-const DOCK_ROOM = 120;
 // Space kept clear above the recited verse or word.
 const FOLLOW_TOP = 16;
 // After the reader scrolls by hand, the recitation waits this long (or for
@@ -439,8 +437,8 @@ function SurahReader({ surah }: { surah: string }) {
     [scrollToAyah, surahNumber, scheduler, flash]
   );
 
-  // Where the Arabic sits in each row, the list's height and the dock's:
-  // enough to keep the recitation in the band between.
+  // Where the Arabic sits in each row and the list's height: enough to keep
+  // the recitation on screen. The list ends where the recitation bar begins.
   const arabicLayouts = useRef(new Map<string, Span>());
   const recordArabic = useCallback(
     (key: string, top: number, bottom: number) => {
@@ -452,8 +450,7 @@ function SurahReader({ surah }: { surah: string }) {
     rowLayouts.current.clear();
     arabicLayouts.current.clear();
   }, [view, scale]);
-  const listHeight = useRef(0);
-  const [dockHeight, setDockHeight] = useState(DOCK_ROOM);
+  const [listHeight, setListHeight] = useState(0);
   const handScrollAt = useRef(0);
   const markHandScroll = useCallback(() => {
     handScrollAt.current = Date.now();
@@ -463,8 +460,8 @@ function SurahReader({ surah }: { surah: string }) {
     handScrollAt.current = 0;
   }, [recitingAyah]);
 
-  // Keep the verse being recited, or in a long verse the word, on screen and
-  // clear of the dock, moving only when it leaves.
+  // Keep the verse being recited, or in a long verse the word, on screen,
+  // moving only when it leaves.
   const recitingWords = reciting?.words;
   useEffect(() => {
     if (recitingAyah === null) {
@@ -475,7 +472,7 @@ function SurahReader({ surah }: { surah: string }) {
     }
     const row = rowsRef.current[rowIndexFor(rowsRef.current, recitingAyah)];
     const laid = row ? rowLayouts.current.get(row.key) : undefined;
-    if (!(row && laid && listHeight.current > 0)) {
+    if (!(row && laid && listHeight > 0)) {
       scrollToAyah(recitingAyah, !reduceMotion);
       return;
     }
@@ -484,10 +481,10 @@ function SurahReader({ surah }: { surah: string }) {
       top: laid.top - scrollY.current,
     };
     const count = wordCounts[recitingAyah - 1] ?? 0;
-    const band = { bottom: listHeight.current - dockHeight, top: FOLLOW_TOP };
+    const band = { bottom: listHeight, top: FOLLOW_TOP };
     let verse = onScreen;
-    // A row that fits stays whole above the dock; a taller one follows the
-    // word through its Arabic.
+    // A row that fits stays whole; a taller one follows the word through its
+    // Arabic.
     const fits = onScreen.bottom - onScreen.top <= band.bottom - band.top;
     const arabic =
       row.kind === "verse" && !fits
@@ -524,7 +521,7 @@ function SurahReader({ surah }: { surah: string }) {
     scrollToAyah,
     wordCounts,
     scale,
-    dockHeight,
+    listHeight,
   ]);
 
   // Swapping views keeps your place (web re-runs the ?v= jump instead).
@@ -632,8 +629,9 @@ function SurahReader({ surah }: { surah: string }) {
         />
         <ReaderToolbar onOpen={setPanel} view={view} onView={chooseView} />
         {allSurahs.length > 0 ? (
-          <View style={{ alignItems: "flex-start", paddingVertical: 6 }}>
+          <View style={{ alignItems: "flex-start" }}>
             <ActionLink
+              style={tallLink}
               title="Contents"
               accessibilityLabel="Contents: go to a surah or passage"
               onPress={() => setPanel("contents")}
@@ -642,7 +640,6 @@ function SurahReader({ surah }: { surah: string }) {
         ) : null}
         {showsBasmalah(surahNumber) ? (
           <View style={{ paddingTop: 6 }}>
-            <DyeRule />
             <ArabicText
               scale={scale * (view === "reading" ? 1.7 / 1.9 : 1)}
               style={{ paddingBottom: 4, paddingTop: 10, textAlign: "center" }}
@@ -660,11 +657,15 @@ function SurahReader({ surah }: { surah: string }) {
     () =>
       surahNumber < 114 ? (
         <View
-          style={{ alignItems: "flex-start", paddingBottom: 8, paddingTop: 28 }}
+          style={{
+            alignItems: "flex-start",
+            marginLeft: -5,
+            paddingVertical: space.sm,
+          }}
         >
           <Button
             title="Next surah"
-            kind="secondary"
+            kind="ghost"
             onPress={() =>
               router.replace({
                 params: { surah: String(surahNumber + 1) },
@@ -703,11 +704,9 @@ function SurahReader({ surah }: { surah: string }) {
 
       {status === "error" ? (
         <View style={{ padding: space.lg }}>
-          <Card>
-            <Text variant="soft">
-              This surah isn’t ready to read yet. Please check back soon.
-            </Text>
-          </Card>
+          <Text variant="soft">
+            This surah isn’t ready to read yet. Please check back soon.
+          </Text>
         </View>
       ) : null}
 
@@ -730,9 +729,8 @@ function SurahReader({ surah }: { surah: string }) {
             windowSize={9}
             keyboardShouldPersistTaps="handled"
             CellRendererComponent={RowCell}
-            onLayout={(e) => {
-              listHeight.current = e.nativeEvent.layout.height;
-            }}
+            style={{ flex: 1 }}
+            onLayout={(e) => setListHeight(e.nativeEvent.layout.height)}
             onScroll={(e) => {
               scrollY.current = e.nativeEvent.contentOffset.y;
             }}
@@ -743,8 +741,7 @@ function SurahReader({ surah }: { surah: string }) {
               scrollY.current = e.nativeEvent.contentOffset.y;
             }}
             contentContainerStyle={{
-              paddingBottom:
-                space.xxl + (canListen ? dockHeight : insets.bottom),
+              paddingBottom: space.xxl + (canListen ? 0 : insets.bottom),
               paddingHorizontal: space.lg,
             }}
           />
@@ -772,7 +769,6 @@ function SurahReader({ surah }: { surah: string }) {
         <RecitationDock
           recitation={recitation}
           onListen={() => recitation.play(topRef.current ?? 1)}
-          onHeight={setDockHeight}
         />
       ) : null}
       {panel === "display" ? (

@@ -16,6 +16,8 @@ import {
   daysAway,
   getLastRead,
   putSurahAside,
+  surahMarks,
+  surahVerses,
   yourSurah,
 } from "@mindfulverse/core/progress";
 import { streakLine } from "@mindfulverse/core/streakLine";
@@ -30,15 +32,12 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
-import {
-  ChevronIcon,
-  DyeRule,
-  ReadIcon,
-  TadabburIcon,
-} from "../components/Adire";
+import { ChevronIcon } from "../components/Adire";
+import Cartouche from "../components/Cartouche";
 import CircleCount from "../components/CircleCount";
 import FollowUpCard from "../components/FollowUpCard";
 import KhatmCard from "../components/KhatmCard";
+import { StarMark, StarPattern, surahTone } from "../components/Star";
 import WeekRhythm from "../components/WeekRhythm";
 import { onConnectionOrTabBack, retryWhenBack } from "../lib/retryWhenBack";
 import { usePrefersReducedMotion } from "../lib/usePrefersReducedMotion";
@@ -49,6 +48,7 @@ import {
   circleFocus,
   starterLabel,
   surahLabel,
+  surahNote,
 } from "./home-lead";
 
 import "./home.css";
@@ -72,51 +72,20 @@ interface Entry {
   to: string;
   title: string;
   desc: string;
-  Icon: () => JSX.Element;
-}
-
-/** Circles: three readers around one centre. */
-function CirclesIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      focusable="false"
-      width={22}
-      height={22}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path
-        d="M12 10.4 13.6 12 12 13.6 10.4 12Z"
-        fill="currentColor"
-        stroke="none"
-      />
-      <circle cx="12" cy="4.6" r="2.2" />
-      <circle cx="5.6" cy="16.4" r="2.2" />
-      <circle cx="18.4" cy="16.4" r="2.2" />
-    </svg>
-  );
 }
 
 const entries: Entry[] = [
   {
-    Icon: TadabburIcon,
     desc: "Ponder the Qur’an, surah by surah.",
     title: "Tadabbur",
     to: "/sessions",
   },
   {
-    Icon: ReadIcon,
     desc: "The Qur’an, with translation and commentary.",
     title: "Read",
     to: "/read",
   },
   {
-    Icon: CirclesIcon,
     desc: "Read a surah together with friends.",
     title: "Circles",
     to: "/circles",
@@ -144,6 +113,7 @@ function SurahLead({
 }): JSX.Element {
   const current = yourSurah();
   const circle = getCircleSurah();
+  const marks = surahMarks();
   const lead = chooseLead({
     circleSurah: circle !== null,
     inProgress: current !== null,
@@ -155,36 +125,34 @@ function SurahLead({
     return (
       <section
         aria-label="Your surah"
-        className="cloth home-lead home-lead-continue fade-rise"
+        className="home-section home-lead fade-rise"
       >
-        <p className="cloth-eyebrow">Your surah</p>
-        <h2 className="home-lead-title">Continue {name}</h2>
-        <p className="cloth-soft home-lead-line">
-          {whereYouAre(current.ayah, meta)}
-        </p>
-        <div className="home-lead-actions">
-          <Link
-            to={`/tadabbur/${current.surah}?v=${current.ayah}`}
-            className="btn cloth-btn"
-          >
+        <p className="home-small">Your surah</p>
+        <LeadSurah
+          surah={current.surah}
+          tone={surahTone(marks.get(current.surah))}
+          name={name}
+          line={whereYouAre(current.ayah, meta)}
+        />
+        <div className="home-actions">
+          <Cartouche to={`/tadabbur/${current.surah}?v=${current.ayah}`}>
             Continue
+          </Cartouche>
+          <Cartouche
+            second
+            label={`Not now, take ${name} off Home`}
+            onClick={() => onNotNow(current.surah)}
+          >
+            Not now
+          </Cartouche>
+        </div>
+        <div className="home-words">
+          <Link
+            to={`/tadabbur/${current.surah}/journal`}
+            className="link-btn home-word"
+          >
+            Your page on {name}
           </Link>
-          <div className="home-lead-links">
-            <Link
-              to={`/tadabbur/${current.surah}/journal`}
-              className="home-lead-quiet"
-            >
-              Your page on {name}
-            </Link>
-            <button
-              type="button"
-              className="home-lead-quiet"
-              aria-label={`Not now, take ${name} off Home`}
-              onClick={() => onNotNow(current.surah)}
-            >
-              Not now
-            </button>
-          </div>
         </div>
       </section>
     );
@@ -196,22 +164,27 @@ function SurahLead({
     const begin = circleBeginAction(focus, name);
     const eyebrow = `${joined.name} is reading`;
     return (
-      <section aria-label={eyebrow} className="cloth home-lead fade-rise">
-        <p className="cloth-eyebrow">{eyebrow}</p>
-        <h2 className="home-lead-title">{name}</h2>
-        <p className="cloth-soft home-lead-line">
-          {focus.verse === null
-            ? LEAD_LINE
-            : `This week: ${portionLabel({ ...joined, verse: focus.verse })}`}
-        </p>
-        <div className="home-lead-actions">
-          <Link to={begin.to} className="btn cloth-btn">
-            {begin.label}
-          </Link>
-          <Link to="/sessions" className="home-lead-quiet">
+      <section
+        aria-label={eyebrow}
+        className="home-section home-lead fade-rise"
+      >
+        <p className="home-small">{eyebrow}</p>
+        <LeadSurah
+          surah={joined.surah}
+          tone={surahTone(marks.get(joined.surah))}
+          name={name}
+          line={
+            focus.verse === null
+              ? LEAD_LINE
+              : `This week: ${portionLabel({ ...joined, verse: focus.verse })}`
+          }
+        />
+        <Cartouche to={begin.to}>{begin.label}</Cartouche>
+        <div className="home-words">
+          <Link to="/sessions" className="link-btn home-word">
             Choose another surah
           </Link>
-          <Link to="/circles" className="home-lead-quiet">
+          <Link to="/circles" className="link-btn home-word">
             {getJoinedCircles().length > 1 ? "Your circles" : "Your circle"}
           </Link>
         </div>
@@ -223,44 +196,105 @@ function SurahLead({
     return (
       <section
         aria-label="Your circle is reading"
-        className="cloth home-lead fade-rise"
+        className="home-section home-lead fade-rise"
       >
-        <p className="cloth-eyebrow">Your circle is reading</p>
-        <h2 className="home-lead-title">{name}</h2>
-        <p className="cloth-soft home-lead-line">{LEAD_LINE}</p>
-        <div className="home-lead-actions">
-          <Link to={`/tadabbur/${circle.surah}`} className="btn cloth-btn">
-            Begin {name}
-          </Link>
-          <Link to="/sessions" className="home-lead-quiet">
+        <p className="home-small">Your circle is reading</p>
+        <LeadSurah
+          surah={circle.surah}
+          tone={surahTone(marks.get(circle.surah))}
+          name={name}
+          line={LEAD_LINE}
+        />
+        <Cartouche
+          to={`/tadabbur/${circle.surah}`}
+        >{`Begin ${name}`}</Cartouche>
+        <div className="home-words">
+          <Link to="/sessions" className="link-btn home-word">
             Choose another surah
           </Link>
         </div>
       </section>
     );
   }
+  const verses = surahVerses();
   return (
     <section
       aria-label="Begin with a surah"
-      className="cloth home-lead fade-rise"
+      className="home-section home-lead is-starters fade-rise"
     >
       <h2 className="home-lead-title">Begin with a surah</h2>
-      <p className="cloth-soft home-lead-line">{LEAD_LINE}</p>
-      <ul aria-label="Short surahs" className="home-lead-suggestions">
-        {STARTER_SURAHS.map((n) => (
-          <li key={n}>
-            <Link to={`/tadabbur/${n}`} className="btn cloth-quiet">
-              {starterLabel(n, surahs.get(n))}
-            </Link>
-          </li>
-        ))}
+      <p className="soft home-line">{LEAD_LINE}</p>
+      <ul aria-label="Short surahs" className="home-starters">
+        {STARTER_SURAHS.map((n) => {
+          const meta = surahs.get(n);
+          const mark = marks.get(n);
+          return (
+            <li key={n}>
+              <Link to={`/tadabbur/${n}`} className="home-starter">
+                <StarMark n={n} tone={surahTone(mark)} />
+                <span className="home-starter-name">
+                  {starterLabel(n, meta)}
+                </span>
+                {meta && (
+                  <span className="muted home-starter-note">
+                    {surahNote(meta.ayahCount, mark, verses.get(n))}
+                  </span>
+                )}
+              </Link>
+            </li>
+          );
+        })}
       </ul>
-      <Link to="/sessions" className="home-lead-quiet">
+      <Link to="/sessions" className="link-btn home-word">
         Choose another surah
       </Link>
     </section>
   );
 }
+
+/** The surah Home leads with: its star, name and where you are. */
+function LeadSurah({
+  surah,
+  tone,
+  name,
+  line,
+}: {
+  surah: number;
+  tone: ReturnType<typeof surahTone>;
+  name: string;
+  line: string;
+}): JSX.Element {
+  return (
+    <div className="home-lead-surah">
+      <StarMark n={surah} tone={tone} />
+      <div>
+        <h2 className="home-lead-title">{name}</h2>
+        <p className="soft home-line">{line}</p>
+      </div>
+    </div>
+  );
+}
+
+const STREAK_STARS = 7;
+
+/** One star a day, up to a week. The last one lit is today. */
+function StreakStars({ days }: { days: number }): JSX.Element {
+  const lit = Math.min(days, STREAK_STARS);
+  return (
+    <span className="home-stars" aria-hidden="true">
+      {Array.from({ length: STREAK_STARS }, (_, i) => i + 1).map((n) => (
+        <StarMark
+          key={n}
+          n=""
+          size={24}
+          tone={n < lit ? "done" : n === lit ? "today" : "todo"}
+        />
+      ))}
+    </span>
+  );
+}
+
+const PATTERN_FADE = [0.25, 0.55, 1, 1];
 
 export default function Home() {
   const verseKey = useVerseOfTheDay();
@@ -386,26 +420,24 @@ export default function Home() {
 
   return (
     <div className="home">
-      <header style={reveal(0)}>
+      <header className="home-head" style={reveal(0)}>
+        <div className="home-pattern">
+          <StarPattern
+            columns={4}
+            rows={2}
+            pitch={65}
+            opacity={(column) => PATTERN_FADE[column] ?? 1}
+          />
+        </div>
         <p className="home-date">{todayLabel()}</p>
         <h1 className="home-greeting">{greeting(hours)}</h1>
+        {returning && (
+          <p className="home-returning">
+            {streak >= 2 && <StreakStars days={streak} />}
+            {returning}
+          </p>
+        )}
       </header>
-
-      {returning && (
-        <p className="home-streak soft" style={reveal(60)}>
-          {streak >= 2 && (
-            <span className="home-beads" aria-hidden="true">
-              {Array.from({ length: 7 }, (_, i) => (
-                <i
-                  key={i}
-                  className={i < Math.min(streak, 7) ? "on" : undefined}
-                />
-              ))}
-            </span>
-          )}
-          {returning}
-        </p>
-      )}
 
       <div ref={leadRef} tabIndex={-1} className="home-lead-slot">
         <SurahLead surahs={surahs} joined={joined} onNotNow={notNow} />
@@ -419,15 +451,9 @@ export default function Home() {
         />
       )}
 
-      <FollowUpCard surahNames={surahNames} />
-
-      <KhatmCard />
-
-      <WeekRhythm />
-
-      <section aria-label="Today’s verse" className="card home-verse">
+      <section aria-label="Today’s verse" className="home-section home-verse">
         <div className="home-verse-head">
-          <p className="eyebrow">Today’s verse</p>
+          <h2 className="home-title">Today’s verse</h2>
           {hero ? (
             <p className="muted home-verse-ref">
               {surahName ? `${surahName} ` : ""}
@@ -461,24 +487,27 @@ export default function Home() {
               <p className="soft" style={{ margin: 0 }}>
                 Today’s reflection is saved.
               </p>
-              <Link to="/checkin" className="link-btn home-verse-link">
+              <Link to="/checkin" className="link-btn home-word">
                 Open today’s check-in
               </Link>
             </>
           ) : (
-            <Link to="/checkin" className="link-btn home-verse-link">
+            <Link to="/checkin" className="link-btn home-word">
               Reflect on today’s verse
             </Link>
           )}
         </div>
       </section>
 
+      <KhatmCard />
+
+      <FollowUpCard surahNames={surahNames} />
+
+      <WeekRhythm />
+
       <nav aria-label="Sections" className="home-entries" style={reveal(260)}>
         {navEntries.map((e) => (
           <Link key={e.to} to={e.to} className="home-entry">
-            <span className="home-entry-well" aria-hidden="true">
-              <e.Icon />
-            </span>
             <span className="home-entry-text">
               <span className="home-entry-title">{e.title}</span>
               <span className="home-entry-desc">{e.desc}</span>
@@ -490,8 +519,7 @@ export default function Home() {
         ))}
       </nav>
 
-      <footer style={reveal(320)}>
-        <DyeRule />
+      <footer className="home-foot" style={reveal(320)}>
         {/* Required attribution — the translation is CC BY-NC-ND. */}
         <p className="muted home-attribution">
           English translation by{" "}

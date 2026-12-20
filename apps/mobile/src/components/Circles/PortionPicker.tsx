@@ -2,7 +2,7 @@
 // passages, in a sheet (web: the "This week" select).
 import { FlatList, Pressable } from "react-native";
 
-import { radius, space, useTheme } from "../../theme";
+import { fonts, space, useTheme } from "../../theme";
 import { Sheet, Text } from "../../ui";
 import { IndexDivider } from "../Reader/IndexRows";
 import type { PortionChoice } from "./circleModel";
@@ -43,17 +43,20 @@ export function PortionPicker({
               accessibilityLabel={item.label}
               onPress={() => onPick(item.value)}
               style={({ pressed }) => ({
-                backgroundColor:
-                  pressed || chosen ? colors.indigoWash : "transparent",
-                borderRadius: radius.md,
                 justifyContent: "center",
-                marginHorizontal: -space.sm,
                 minHeight: 56,
-                paddingHorizontal: space.sm,
+                opacity: pressed ? 0.6 : 1,
                 paddingVertical: 10,
               })}
             >
-              <Text style={{ fontSize: 16.5, lineHeight: 24 }}>
+              <Text
+                style={{
+                  color: chosen ? colors.indigo : colors.ink,
+                  fontFamily: chosen ? fonts.readSemiBold : fonts.read,
+                  fontSize: 16.5,
+                  lineHeight: 24,
+                }}
+              >
                 {item.label}
               </Text>
             </Pressable>

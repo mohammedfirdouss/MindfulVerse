@@ -1,13 +1,10 @@
 /* Daily check-in (mobile: apps/mobile/app/checkin.tsx + components/CheckIn/*).
-   One thing at a time: the heart picker first, then the verse of the day on
-   dyed cloth, then an optional reflection on cotton. */
+   One thing at a time: the heart first, then the verse of the day, then an
+   optional reflection. */
 
 /* Each step arrives softly: opacity and a 6px rise, 220ms. */
 .ci-reveal {
   animation: ci-in 220ms var(--ease-out) both;
-}
-.ci-reveal > * + * {
-  margin-top: 20px;
 }
 @keyframes ci-in {
   from {
@@ -19,17 +16,12 @@
     transform: none;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .ci-reveal {
-    animation-name: ci-fade;
+@keyframes ci-fade {
+  from {
+    opacity: 0;
   }
-  @keyframes ci-fade {
-    from {
-      opacity: 0;
-    }
-    to {
-      opacity: 1;
-    }
+  to {
+    opacity: 1;
   }
 }
 
@@ -38,52 +30,141 @@
   font-size: 1.05rem;
 }
 
-/* The heart. On arrival it is the page; once the verse is open it folds into
-   a compact row at the top so the feeling can still be changed. */
-.ci-feel > * + * {
-  margin-top: 14px;
+/* The feelings as plain words; a chosen one is bold and underlined. */
+.ci-words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
 }
-.ci-page:not(.at-verse) .ci-feel {
-  margin-top: 28px;
+.ci-word {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 1.0625rem;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
 }
-.ci-page.at-verse .ci-feel > * + * {
-  margin-top: 8px;
+.ci-word[aria-pressed="true"] {
+  color: var(--indigo-deep);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--indigo);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 7px;
 }
-.ci-page.at-verse .ci-chips {
-  gap: 6px;
+.ci-word:disabled {
+  opacity: 0.55;
+  cursor: default;
 }
-.ci-page.at-verse .ci-chip {
-  padding: 0 12px;
-  font-size: 0.92rem;
+@media (hover: hover) {
+  .ci-word:hover:not(:disabled) {
+    color: var(--indigo);
+  }
 }
 
-/* "Show 2 more verses": quiet, but a full 44px target. */
-.ci-skip {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 2px;
-  margin-top: 18px !important;
-  background: none;
-  border: none;
-  cursor: pointer;
-  font-family: var(--font-read);
+/* An action as plain indigo words. */
+.link-btn.ci-plain {
+  min-width: 44px;
   font-size: 1rem;
-  color: var(--indigo);
-  text-decoration: underline;
+  font-weight: 500;
+  line-height: 1.35;
+  text-align: left;
   text-underline-offset: 3px;
-  text-decoration-thickness: 1px;
 }
-.ci-skip:hover {
-  text-decoration-thickness: 2px;
+.link-btn.ci-plain:disabled {
+  color: var(--ink-faint);
+  cursor: default;
+  text-decoration: none;
 }
-.btn.ci-today {
-  min-height: 44px;
-  margin-top: 18px !important;
-  border-color: var(--line-strong);
+
+.ci-page:not(.at-verse) .ci-feel {
+  margin-top: 22px;
 }
-.ci-framed + .ci-verse {
+.ci-page.at-verse .ci-word {
+  font-size: 1rem;
+}
+.ci-today {
+  margin-top: 14px;
+}
+
+/* A feeling in the reader's own words, matched on the device. */
+.ci-own {
+  margin-top: 16px;
+}
+.ci-own-label {
+  display: block;
+  line-height: 1.4;
+  font-weight: 600;
+  color: var(--indigo-deep);
+}
+.ci-own-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+  max-width: 28rem;
+}
+.ci-own-input {
+  flex: 1 1 10rem;
+  min-width: 0;
+  min-height: 48px;
+}
+.ci-own-input,
+.ci-textarea {
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 1px solid var(--line-strong);
+  border-radius: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+  line-height: 1.6;
+}
+.ci-own-input::placeholder,
+.ci-textarea::placeholder {
+  color: var(--ink-faint);
+}
+.ci-own-input:focus,
+.ci-textarea:focus {
+  outline: none;
+  border-color: var(--indigo);
+  box-shadow: 0 1px 0 var(--indigo);
+}
+.ci-own-results:not(:empty) {
+  margin-top: 8px;
+}
+.ci-own-none {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.stack > .ci-reveal {
   margin-top: 28px;
+}
+/* The feeling's verses, today's verse, then the reflection. */
+.ci-framed,
+.ci-verse,
+.ci-section {
+  padding: 22px 0;
+  border-top: 1px solid var(--line);
+}
+.ci-framed {
+  animation: ci-in 220ms var(--ease-out) both;
+}
+.ci-framing {
+  margin: 0 0 14px;
+  font-size: 1.15rem;
+  line-height: 1.45;
+}
+.ci-item + .ci-item {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
 }
 .ci-verse:focus {
   outline: none;
@@ -92,261 +173,70 @@
   outline: 2px solid var(--indigo);
   outline-offset: 3px;
 }
-
-.ci-page .ci-verse {
-  padding: 22px 22px 14px;
-}
 .ci-note {
   margin: 10px 0 8px;
 }
-
-/* A verse: Arabic, translation, then the reference row. */
 .ci-ayah > * + * {
-  margin-top: 14px;
-}
-.ci-ayah.on-cloth > * + * {
-  margin-top: 10px;
-}
-.ci-ayah .arabic {
-  margin: 0;
-}
-.ci-ayah.on-cloth .arabic {
-  color: var(--on-cloth);
-}
-.ci-ayah.on-cloth .translation {
-  color: var(--on-cloth);
-  font-size: calc(1.2rem * var(--read-scale, 1));
-  line-height: 1.55;
+  margin-top: 12px;
 }
 .ci-ref-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  column-gap: 16px;
-  row-gap: 4px;
-}
-.ci-ayah.on-cloth .ci-ref-row {
-  margin-top: 6px;
+  gap: 4px 16px;
 }
 .ci-ref {
-  font-size: 0.85rem;
+  font-size: 0.9rem;
   line-height: 1.4;
 }
-.ci-ayah.on-cloth .ci-ref {
-  font-size: 0.9rem;
-}
-
-/* "Share this verse": a small underlined cotton text button on the cloth. */
 .ci-share {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  margin-left: auto;
+  gap: 0 12px;
 }
 .ci-share-status {
   font-size: 0.85rem;
 }
-.ci-share-btn {
-  min-height: 44px;
-  padding: 0 2px;
-  background: none;
-  border: none;
-  cursor: pointer;
-  font-family: var(--font-read);
-  font-size: 0.95rem;
-  font-weight: 600;
-  color: var(--on-cloth);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  text-decoration-thickness: 1px;
-  transition: opacity 0.15s ease;
-}
-.ci-share-btn:hover {
-  text-decoration-thickness: 2px;
-}
-.ci-share-btn:active {
-  opacity: 0.6;
-}
-
-.ci-reveal > .dye-rule.ci-rule {
-  margin: 30px 0;
-}
-
-/* Open sections on the cotton ground. */
-.ci-section > * + * {
-  margin-top: 16px;
-}
-.ci-section > .ci-hint {
-  margin-top: 6px;
-  font-size: 0.95rem;
-}
 .ci-heading {
   display: block;
   margin: 0;
-  font-family: var(--font-read);
   font-size: 1.25rem;
   line-height: 1.35;
   font-weight: 600;
   color: var(--indigo-deep);
   letter-spacing: -0.01em;
 }
-
+.ci-hint {
+  margin: 4px 0 8px;
+  font-size: 0.95rem;
+}
 .ci-textarea {
   display: block;
   width: 100%;
-  box-sizing: border-box;
-  min-height: 11.5rem;
-  padding: 14px 16px;
-  font-family: var(--font-read);
-  font-size: 1rem;
-  line-height: 1.6;
-  color: var(--ink);
-  background: var(--cotton-raised);
-  border: 1px solid var(--line-strong);
-  border-radius: 6px;
+  min-height: 7.5rem;
   resize: vertical;
-  transition: border-color 0.15s ease;
+  field-sizing: content;
 }
-.ci-textarea::placeholder {
-  color: var(--ink-faint);
+@supports (field-sizing: content) {
+  .ci-textarea {
+    resize: none;
+  }
 }
-.ci-textarea:focus {
-  outline: none;
-  border-color: var(--indigo);
-  box-shadow: 0 0 0 1px var(--indigo);
-}
-
 .ci-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px 16px;
-}
-.ci-save {
-  min-width: 112px;
+  gap: 4px 16px;
+  margin-top: 16px;
 }
 .ci-draft {
   font-size: 0.9rem;
 }
-
-/* The heart chips: tactile, outlined; the chosen one solid indigo. */
-.ci-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.ci-chip {
-  min-height: 44px;
-  padding: 0 16px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--font-read);
-  font-size: 1rem;
-  line-height: 1.3;
-  color: var(--ink-soft);
-  background: var(--cotton-raised);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
-  cursor: pointer;
-  transition:
-    background 0.15s ease,
-    border-color 0.15s ease,
-    color 0.15s ease,
-    transform 0.14s var(--ease-out);
-}
-@media (hover: hover) {
-  .ci-chip:hover {
-    background: var(--indigo-wash);
-  }
-}
-.ci-chip:active {
-  transform: scale(0.97);
-}
-.ci-chip[aria-pressed="true"] {
-  background: var(--indigo);
-  border-color: var(--indigo);
-  color: var(--cotton);
-  font-weight: 600;
-}
 @media (prefers-reduced-motion: reduce) {
-  .ci-chip:active {
-    transform: none;
-  }
-}
-
-/* A feeling in the reader's own words, matched on the device to a chip. */
-.ci-own-label {
-  display: block;
-  margin: 0 0 6px;
-  font-family: var(--font-read);
-  font-size: 0.95rem;
-  line-height: 1.4;
-  font-weight: 600;
-  color: var(--ink-soft);
-}
-.ci-own-row {
-  display: flex;
-  gap: 8px;
-  max-width: 28rem;
-}
-.ci-own-find {
-  flex: none;
-  min-height: 44px;
-}
-.ci-own-input {
-  display: block;
-  flex: 1;
-  min-width: 0;
-  width: 100%;
-  box-sizing: border-box;
-  min-height: 44px;
-  padding: 0 14px;
-  font-family: var(--font-read);
-  font-size: 1rem;
-  color: var(--ink);
-  background: var(--cotton-raised);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
-  transition: border-color 0.15s ease;
-}
-.ci-own-input::placeholder {
-  color: var(--ink-faint);
-}
-.ci-own-input:focus {
-  outline: none;
-  border-color: var(--indigo);
-  box-shadow: 0 0 0 1px var(--indigo);
-}
-.ci-own-results:not(:empty) {
-  margin-top: 10px;
-}
-.ci-own-none {
-  margin: 0;
-  font-size: 0.95rem;
-}
-
-.ci-framed {
-  animation: ci-in 220ms var(--ease-out) both;
-}
-.ci-framed > * + * {
-  margin-top: 16px;
-}
-@media (prefers-reduced-motion: reduce) {
+  .ci-reveal,
   .ci-framed {
     animation-name: ci-fade;
   }
-}
-.ci-framing {
-  margin: 0;
-  font-size: 1.15rem;
-  line-height: 1.45;
-  font-weight: 600;
-  color: var(--ink);
-}
-
-/* "Show 2 more verses": sits right under the third verse. */
-.ci-more {
-  margin-top: 2px !important;
 }

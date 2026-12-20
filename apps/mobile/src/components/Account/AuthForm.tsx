@@ -17,8 +17,8 @@ import {
   startGoogleSignIn,
 } from "../../session";
 import type { SignInOutcome } from "../../session";
-import { space } from "../../theme";
-import { Button, Text } from "../../ui";
+import { space, useTheme } from "../../theme";
+import { Button, CartoucheButton, Text } from "../../ui";
 import {
   MIN_PASSWORD_LENGTH,
   normalizeOtp,
@@ -103,6 +103,7 @@ export function AuthForm({
   onSignedIn: () => Promise<void>;
   setNotice: (n: string | null) => void;
 }) {
+  const { colors } = useTheme();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [otp, setOtp] = useState("");
@@ -277,7 +278,7 @@ export function AuthForm({
           editable={!busy}
         />
         <FormError message={error} />
-        <Button
+        <CartoucheButton
           title={busy ? "Verifying…" : "Verify & sign in"}
           busy={busy}
           onPress={submitCode}
@@ -320,14 +321,23 @@ export function AuthForm({
     <View style={{ gap: space.md }}>
       {mode === "reset" ? null : (
         <>
-          <Button
-            title="Continue with Google"
-            kind="secondary"
-            icon={<GoogleMark />}
-            busy={busyWith === "google"}
-            disabled={busy}
-            onPress={google}
-          />
+          <View
+            style={{
+              borderBottomWidth: 1,
+              borderColor: colors.line,
+              borderTopWidth: 1,
+              paddingVertical: 4,
+            }}
+          >
+            <Button
+              title="Continue with Google"
+              kind="ghost"
+              icon={<GoogleMark />}
+              busy={busyWith === "google"}
+              disabled={busy}
+              onPress={google}
+            />
+          </View>
           <OrDivider>or use your email</OrDivider>
         </>
       )}
@@ -379,7 +389,7 @@ export function AuthForm({
         />
       ) : null}
       <FormError message={error} />
-      <Button
+      <CartoucheButton
         title={busyWith === "form" ? "Please wait…" : submitTitle}
         busy={busyWith === "form"}
         disabled={busy}

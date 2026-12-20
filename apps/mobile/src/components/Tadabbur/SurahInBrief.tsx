@@ -20,7 +20,7 @@ import { passageRange } from "@mindfulverse/core/surahReflection";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 
-import { radius, space, useTheme } from "../../theme";
+import { space, useTheme } from "../../theme";
 import { Text } from "../../ui";
 import { Fold } from "./Fold";
 
@@ -64,18 +64,8 @@ export function SurahInBrief({
   }
 
   return (
-    <View
-      style={{
-        backgroundColor: colors.cottonRaised,
-        borderColor: colors.line,
-        borderRadius: radius.md,
-        borderWidth: 1,
-        paddingHorizontal: space.lg,
-        paddingVertical: space.xs,
-      }}
-    >
+    <View style={{ borderBottomColor: colors.line, borderBottomWidth: 1 }}>
       <Fold
-        bare
         title={IN_BRIEF_HEADING}
         detail={`${passages.length} ${passages.length === 1 ? "passage" : "passages"}`}
         hint="Shows the surah passage by passage in short explanations"

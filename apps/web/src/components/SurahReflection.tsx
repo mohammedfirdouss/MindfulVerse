@@ -86,10 +86,8 @@ export default function SurahReflection({
   }
 
   return (
-    <section className="card stack" aria-labelledby={`${id}-h`}>
-      <h2 id={`${id}-h`} style={{ fontSize: "1.15rem" }}>
-        {P.heading}
-      </h2>
+    <section className="stack tad-section" aria-labelledby={`${id}-h`}>
+      <h2 id={`${id}-h`}>{P.heading}</h2>
       {passages.length > 0 && (
         <>
           <label htmlFor={`${id}-passage`} className="tad-prompt">
@@ -137,7 +135,7 @@ export default function SurahReflection({
       <div className="tad-keep">
         <button
           type="button"
-          className="btn secondary"
+          className="link-btn tad-word"
           onClick={keep}
           disabled={!hasSurahReflection(draft)}
         >

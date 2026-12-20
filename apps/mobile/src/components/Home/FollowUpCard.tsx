@@ -19,16 +19,16 @@ import {
   AccessibilityInfo,
   Animated,
   Easing,
-  Pressable,
   TextInput,
   View,
 } from "react-native";
 
 import { tapSuccess, tickSelection } from "../../platform/haptics";
-import { fonts, radius, space, useTheme } from "../../theme";
-import { Button, Card, SaveFailed, Text } from "../../ui";
+import { fonts, space, useTheme } from "../../theme";
+import { Button, SaveFailed, Text } from "../../ui";
 import { FadeRise } from "../../ui/FadeRise";
 import { ACK_TEXT, followUpHeading, followUpStillOpen } from "./followUpModel";
+import { HomeSection, WORD_INSET } from "./HomeSection";
 
 const ACK_HOLD_MS = 2400;
 const ACK_FADE_MS = 600;
@@ -216,16 +216,16 @@ export function FollowUpCard({
   if (phase === "kept") {
     return (
       <Animated.View style={{ opacity: fade }}>
-        <Card accessibilityLabel="Follow-up">
+        <HomeSection accessibilityLabel="Follow-up">
           <Text variant="soft">{ACK_TEXT}</Text>
-        </Card>
+        </HomeSection>
       </Animated.View>
     );
   }
 
   return (
     <FadeRise reduce={reduce}>
-      <Card accessibilityLabel="Follow-up" style={{ gap: 0 }}>
+      <HomeSection accessibilityLabel="Follow-up">
         <Text variant="eyebrow">A week on</Text>
         <Text
           accessibilityRole="header"
@@ -260,33 +260,29 @@ export function FollowUpCard({
             >
               {FOLLOW_UP_COPY.question}
             </Text>
-            <View style={{ flexDirection: "row", gap: space.sm }}>
+            <View
+              style={{
+                columnGap: space.lg,
+                flexDirection: "row",
+                flexWrap: "wrap",
+                marginHorizontal: WORD_INSET,
+              }}
+            >
               {FOLLOW_UP_ANSWERS.map((a) => (
                 <Button
                   key={a}
-                  kind="secondary"
+                  kind="ghost"
                   title={a}
                   onPress={() => choose(a)}
-                  style={{ flex: 1, paddingHorizontal: space.sm }}
                 />
               ))}
             </View>
-            <View style={{ alignItems: "flex-start", marginTop: space.sm }}>
-              <Pressable
-                accessibilityRole="button"
+            <View style={{ alignItems: "flex-start", marginLeft: WORD_INSET }}>
+              <Button
+                kind="ghost"
+                title={FOLLOW_UP_COPY.later}
                 onPress={skip}
-                hitSlop={4}
-                style={({ pressed }) => ({
-                  justifyContent: "center",
-                  minHeight: 44,
-                  opacity: pressed ? 0.6 : 1,
-                  paddingHorizontal: 4,
-                })}
-              >
-                <Text variant="soft" style={{ fontSize: 15.5 }}>
-                  {FOLLOW_UP_COPY.later}
-                </Text>
-              </Pressable>
+              />
             </View>
           </>
         ) : (
@@ -318,28 +314,26 @@ export function FollowUpCard({
               placeholderTextColor={colors.inkFaint}
               selectionColor={colors.indigo}
               style={{
-                backgroundColor: colors.cottonRaised,
-                borderColor: focused ? colors.indigo : colors.lineStrong,
-                borderRadius: radius.md,
-                borderWidth: 1,
+                borderBottomColor: focused ? colors.indigo : colors.lineStrong,
+                borderBottomWidth: 1,
                 color: colors.ink,
                 fontFamily: fonts.read,
                 fontSize: 17,
                 lineHeight: 26,
                 minHeight: 88,
-                paddingHorizontal: space.md,
-                paddingVertical: space.sm + 4,
+                paddingHorizontal: 0,
+                paddingVertical: space.sm,
               }}
             />
             <View
               style={{
-                alignItems: "center",
-                flexDirection: "row",
-                gap: 12,
-                marginTop: 12,
+                alignItems: "flex-start",
+                marginLeft: WORD_INSET,
+                marginTop: space.xs,
               }}
             >
               <Button
+                kind="ghost"
                 title={FOLLOW_UP_COPY.keep}
                 onPress={() => finish(note)}
               />
@@ -347,7 +341,7 @@ export function FollowUpCard({
             {saveFailed ? <SaveFailed /> : null}
           </>
         )}
-      </Card>
+      </HomeSection>
     </FadeRise>
   );
 }

@@ -179,13 +179,12 @@ export default function FrontPage() {
           <figure className="front-stage">
             <div className="front-phone">
               <picture>
-                <source srcSet="/front/home.avif" type="image/avif" />
                 <source srcSet="/front/home.webp" type="image/webp" />
                 <img
                   src="/front/home.png"
                   width={640}
                   height={1385}
-                  alt="The MindfulVerse Home screen: begin with a surah, the Khatm plan and today’s verse."
+                  alt="The MindfulVerse Home screen: days of returning as stars, your surah and today’s verse."
                 />
               </picture>
             </div>

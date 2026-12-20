@@ -19,7 +19,7 @@ import { Text as RNText, View } from "react-native";
 
 import { space, useTheme } from "../../theme";
 import { ArabicText, Text } from "../../ui";
-import { ActionLink } from "./ActionLink";
+import { ActionLink, tallLink } from "./ActionLink";
 import { SectionHeading } from "./RelatedVerses";
 
 type Verses =
@@ -76,11 +76,7 @@ function MatchRow({
         accessibilityRole="link"
         accessibilityLabel={`Open ${reference}`}
         onPress={() => onOpenVerse(ayah)}
-        style={{
-          alignSelf: "flex-start",
-          justifyContent: "center",
-          minHeight: 44,
-        }}
+        style={tallLink}
         title={reference}
       />
     </View>
@@ -193,11 +189,7 @@ export function SimilarWording({
         <ActionLink
           title={similarShowAll(matches.length)}
           onPress={() => setAll(true)}
-          style={{
-            alignSelf: "flex-start",
-            justifyContent: "center",
-            minHeight: 44,
-          }}
+          style={tallLink}
         />
       ) : null}
       <Text variant="muted" style={{ fontSize: 13, lineHeight: 19 }}>

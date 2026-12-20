@@ -11,14 +11,16 @@ import type { Ayah, JournalEntry } from "@mindfulverse/core/types";
 // instead of web's inline "Yes, delete / Keep".
 import { Alert, Pressable, View } from "react-native";
 
-import { space, useTheme } from "../../theme";
-import { ArabicText, LinkPressable, Text } from "../../ui";
+import { fonts, space, useTheme } from "../../theme";
+import { ArabicText, LinkPressable, Star, Text } from "../../ui";
 import { entryVerseKey } from "./journalText";
 import { ReflectionCard, ReflectionText } from "./ReflectionText";
 
 // Web's 1.25rem, or 1.5rem when the verse leads, against .arabic's 1.9rem.
 const VERSE_ARABIC = 1.25 / 1.9;
 const LEAD_ARABIC = 1.5 / 1.9;
+
+const VERSE_STAR = 38;
 
 function EntryVerse({
   verseKey,
@@ -29,7 +31,6 @@ function EntryVerse({
   ayah: Ayah;
   lead: boolean;
 }) {
-  const { colors } = useTheme();
   const { surah, ayah: n } = parseVerseKey(verseKey);
   return (
     <LinkPressable
@@ -39,10 +40,7 @@ function EntryVerse({
       }}
       accessibilityLabel={`Verse ${verseKey}: ${ayah.translation}. Open in the reader.`}
       style={({ pressed }) => ({
-        borderTopColor: colors.line,
-        borderTopWidth: lead ? 0 : 1,
         opacity: pressed ? 0.7 : 1,
-        paddingTop: lead ? 0 : 12,
       })}
     >
       <ArabicText scale={lead ? LEAD_ARABIC : VERSE_ARABIC}>
@@ -101,16 +99,48 @@ export function EntryCard({
     <ReflectionCard>
       <View
         style={{
-          columnGap: space.md,
+          alignItems: "center",
+          columnGap: 12,
           flexDirection: "row",
           flexWrap: "wrap",
-          justifyContent: "space-between",
         }}
       >
-        <Text variant="muted" style={{ fontSize: 13.6, lineHeight: 20 }}>
+        {verseRef ? (
+          // The verse is read out beside the date.
+          <View
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          >
+            <Star
+              label={parseVerseKey(verseRef).ayah}
+              size={VERSE_STAR}
+              tone="plain"
+            />
+          </View>
+        ) : null}
+        <Text
+          variant="muted"
+          style={{
+            flexGrow: 1,
+            flexShrink: 1,
+            fontSize: 14.5,
+            lineHeight: 21,
+          }}
+        >
           {formatDate(entry.createdAt)}
         </Text>
-        {verseRef ? <Text variant="eyebrow">{verseRef}</Text> : null}
+        {verseRef ? (
+          <Text
+            variant="soft"
+            style={{
+              fontFamily: fonts.readMedium,
+              fontSize: 14.5,
+              lineHeight: 21,
+            }}
+          >
+            {verseRef}
+          </Text>
+        ) : null}
       </View>
       {sessionRef ? (
         <LinkPressable
@@ -133,7 +163,9 @@ export function EntryCard({
       <View
         style={{
           alignItems: "center",
+          columnGap: space.md,
           flexDirection: "row",
+          flexWrap: "wrap",
           justifyContent: "space-between",
         }}
       >
@@ -153,7 +185,14 @@ export function EntryCard({
               opacity: pressed ? 0.6 : 1,
             })}
           >
-            <Text style={{ color: colors.indigo, fontSize: 16 }}>
+            <Text
+              style={{
+                color: colors.indigo,
+                fontFamily: fonts.readMedium,
+                fontSize: 16,
+                lineHeight: 24,
+              }}
+            >
               Add a few words
             </Text>
           </LinkPressable>
@@ -171,7 +210,7 @@ export function EntryCard({
             opacity: pressed ? 0.6 : 1,
           })}
         >
-          <Text style={{ color: colors.kola, fontSize: 14.5, lineHeight: 22 }}>
+          <Text style={{ color: colors.kola, fontSize: 15, lineHeight: 22 }}>
             Delete
           </Text>
         </Pressable>

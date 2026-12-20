@@ -4,51 +4,17 @@ import { memo } from "react";
 import { View } from "react-native";
 
 import { useShareVerse } from "../../share";
-import { fonts, space, useTheme } from "../../theme";
-import { ArabicText, Text } from "../../ui";
-import { ActionLink } from "./ActionLink";
+import { space, useTheme } from "../../theme";
+import { ArabicText, Star, Text } from "../../ui";
+import { ActionLink, tallLink } from "./ActionLink";
 import { commentaryLabel, coveringFor } from "./commentary";
 import type { TafsirIndex } from "./commentary";
 import { RecitedWords } from "./RecitedWords";
 
-/** Web's `.roundel`: the verse number on an indigo diamond. */
-function Roundel({ n }: { n: number }) {
-  const { colors } = useTheme();
-  return (
-    <View
-      style={{
-        alignItems: "center",
-        height: 34,
-        justifyContent: "center",
-        width: 34,
-      }}
-    >
-      <View
-        style={{
-          backgroundColor: colors.indigo,
-          height: 24,
-          position: "absolute",
-          transform: [{ rotate: "45deg" }],
-          width: 24,
-        }}
-      />
-      <Text
-        style={{
-          color: colors.cottonRaised,
-          fontFamily: fonts.readSemiBold,
-          fontSize: 13,
-          lineHeight: 16,
-        }}
-      >
-        {n}
-      </Text>
-    </View>
-  );
-}
-
-/** Translation view row (web VerseBlock): roundel + dye-line, the Arabic, the
- *  translation, then Commentary / Share. Memoised: a FlatList re-render only
- *  repaints rows whose props changed (size, flash, tafsir index). */
+/** Translation view row (web VerseBlock): its number in a star and a thin
+ *  line, the Arabic, the translation, then Commentary / Share. Memoised: a
+ *  FlatList re-render only repaints rows whose props changed (size, flash,
+ *  tafsir index). */
 export const VerseRow = memo(
   ({
     ayah,
@@ -93,10 +59,8 @@ export const VerseRow = memo(
             marginBottom: 12,
           }}
         >
-          <Roundel n={ayah.ayah} />
-          <View
-            style={{ backgroundColor: colors.indigoWash, flex: 1, height: 2 }}
-          />
+          <Star label={ayah.ayah} size={42} tone="plain" />
+          <View style={{ backgroundColor: colors.line, flex: 1, height: 1 }} />
         </View>
         <ArabicText
           scale={scale}
@@ -120,11 +84,12 @@ export const VerseRow = memo(
             columnGap: space.lg,
             flexDirection: "row",
             flexWrap: "wrap",
-            marginTop: 12,
-            rowGap: space.sm,
+            marginTop: 2,
           }}
         >
           <ActionLink
+            hitSlop={0}
+            style={tallLink}
             title={commentaryLabel(index, ayah)}
             accessibilityLabel={
               covering === null
@@ -135,12 +100,16 @@ export const VerseRow = memo(
             onPress={() => onCommentary(ayah)}
           />
           <ActionLink
+            hitSlop={0}
+            style={tallLink}
             title={share.label ?? "Share"}
             accessibilityLabel={`Share verse ${ayah.verseKey}`}
             onPress={() => void share.share(ayah)}
           />
           {onListen ? (
             <ActionLink
+              hitSlop={0}
+              style={tallLink}
               title="Listen"
               accessibilityLabel={listenFromLabel(ayah.verseKey)}
               onPress={() => onListen(ayah.ayah)}

@@ -12,8 +12,9 @@ import type { SurahMeta } from "@mindfulverse/core/types";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 
-import { fonts, radius, space, useTheme } from "../../theme";
-import { Button, Text } from "../../ui";
+import { fonts, space, useTheme } from "../../theme";
+import { Button, CartoucheButton, Text } from "../../ui";
+import { ChevronIcon } from "../../ui/icons";
 import { Field, FormError } from "../Account/parts";
 import {
   checkPortion,
@@ -30,6 +31,7 @@ export function CircleForm({
   surahs,
   passages,
   initial,
+  main = true,
   submitTitle,
   onSubmit,
   onCancel,
@@ -37,6 +39,8 @@ export function CircleForm({
   surahs: SurahMeta[];
   passages: Map<number, Passage[]>;
   initial?: Pick<Circle, "name" | "surah" | "verse" | "verseEnd">;
+  /** Off when another button on the page is the main one. */
+  main?: boolean;
   submitTitle: string;
   onSubmit: (draft: CircleDraft) => Promise<CircleResult<Circle>>;
   onCancel?: () => void;
@@ -56,6 +60,7 @@ export function CircleForm({
   } else if (surahs.length === 0) {
     surahText = "Gathering the surahs…";
   }
+  const SubmitButton = main ? CartoucheButton : Button;
   const portionText = portionChoiceLabel(surahPassages, portion);
 
   async function submit() {
@@ -121,10 +126,27 @@ export function CircleForm({
 
       <FormError message={error} />
 
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
-        <Button title={submitTitle} busy={busy} onPress={() => void submit()} />
+      <View
+        style={{
+          alignItems: "center",
+          columnGap: space.md,
+          flexDirection: "row",
+          flexWrap: "wrap",
+          rowGap: space.sm,
+        }}
+      >
+        <SubmitButton
+          kind={main ? undefined : "ghost"}
+          title={submitTitle}
+          busy={busy}
+          onPress={() => void submit()}
+        />
         {onCancel ? (
-          <Button kind="ghost" title="Cancel" onPress={onCancel} />
+          main ? (
+            <CartoucheButton second title="Cancel" onPress={onCancel} />
+          ) : (
+            <Button kind="ghost" title="Cancel" onPress={onCancel} />
+          )
         ) : null}
       </View>
 
@@ -189,24 +211,29 @@ function ChoiceField({
         disabled={disabled}
         onPress={onPress}
         style={({ pressed }) => ({
-          backgroundColor: pressed ? colors.indigoWash : colors.cottonRaised,
-          borderColor: colors.lineStrong,
-          borderRadius: radius.sm,
-          borderWidth: 1,
-          justifyContent: "center",
+          alignItems: "center",
+          borderBottomColor: colors.lineStrong,
+          borderBottomWidth: 1,
+          flexDirection: "row",
+          gap: space.md,
+          justifyContent: "space-between",
           minHeight: 48,
-          paddingHorizontal: 14,
-          paddingVertical: 10,
+          opacity: pressed ? 0.6 : 1,
+          paddingVertical: space.sm,
         })}
       >
         <Text
           style={{
             color: chosen ? colors.ink : colors.inkFaint,
+            flexShrink: 1,
             fontFamily: fonts.read,
           }}
         >
           {text}
         </Text>
+        <View style={{ transform: [{ rotate: "90deg" }] }}>
+          <ChevronIcon color={colors.inkFaint} />
+        </View>
       </Pressable>
     </View>
   );

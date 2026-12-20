@@ -1,7 +1,12 @@
 // Pure logic for the Circles screen and the circle link route (web:
 // apps/web/src/pages/circles-view.ts). No React Native imports, so vitest
 // runs it.
-import { portionLabel } from "@mindfulverse/core/circlePortion";
+import {
+  coveredPassages,
+  currentPassage,
+  nextPassage,
+  portionLabel,
+} from "@mindfulverse/core/circlePortion";
 import type { Passage } from "@mindfulverse/core/circlePortion";
 import {
   circlePath,
@@ -18,6 +23,8 @@ import type {
 import { SITE_ORIGIN } from "@mindfulverse/core/shareText";
 import { passageLine } from "@mindfulverse/core/surahReflection";
 import type { SurahMeta } from "@mindfulverse/core/types";
+
+import { partRows } from "../Khatm/khatmModel";
 
 export const PRIVACY_LINE = "Your reflections stay private.";
 /** For someone signed out, before "Sign in to start one". */
@@ -119,6 +126,66 @@ export function circleEntries(
     }
   }
   return entries;
+}
+
+export interface PassagePlace {
+  /** The passage the circle has reached, counted from 1. */
+  number: number;
+  total: number;
+}
+
+type Portion = Pick<Circle, "surah" | "verse" | "verseEnd">;
+
+/** Where the circle is among the surah's passages. Null for a whole-surah
+ *  circle, or when the surah's passages aren't known or there is only one. */
+export function passagePlace(
+  passages: Passage[],
+  circle: Portion,
+  ayahCount: number | undefined
+): PassagePlace | null {
+  const reached = circle.verseEnd ?? circle.verse;
+  if (reached === null || ayahCount === undefined) {
+    return null;
+  }
+  const all = coveredPassages(passages, ayahCount);
+  const at =
+    currentPassage(all, circle) ??
+    all.findLast((p) => p.from <= reached && p.to >= reached);
+  return at && all.length > 1
+    ? { number: all.indexOf(at) + 1, total: all.length }
+    : null;
+}
+
+/** Above this many passages, only the row around the current one is shown. */
+const MAX_STARS = 30;
+
+export function passageRows(
+  { number, total }: PassagePlace,
+  perRow: number
+): number[][] {
+  const rows = partRows(total, perRow);
+  return total > MAX_STARS
+    ? rows.slice(Math.floor((number - 1) / perRow)).slice(0, 1)
+    : rows;
+}
+
+/** The first circle with a next week to move to: its button is the page's
+ *  main one, the others are plain words. */
+export function leadCircle(
+  entries: CircleEntry[],
+  passages: Map<number, Passage[]>,
+  surahs: Map<number, SurahMeta>
+): string | null {
+  const lead = entries.find(
+    ({ circle, owned }) =>
+      owned &&
+      nextPassage(
+        passages.get(circle.surah) ?? [],
+        circle,
+        surahs.get(circle.surah)?.ayahCount
+      )
+  );
+  return lead?.circle.code ?? null;
 }
 
 export type StartView = "none" | "signed-out" | "form" | "button";

@@ -50,13 +50,11 @@ export function useKhatm(): {
   return { day, plan, refresh };
 }
 
-/** A link for "Read juz n" or "Read manzil n": the reader at the part's first
- *  verse, or for a juz the Read tab's juz list until divisions load. */
-export function usePartHref(plan: KhatmPlan | null) {
-  const manzil = plan !== null && isManzilPlan(plan);
+/** The juz list from divisions.json, empty until it loads or when not wanted. */
+function useJuzList(wanted: boolean): Division[] {
   const [juz, setJuz] = useState<Division[]>([]);
   useEffect(() => {
-    if (manzil) {
+    if (!wanted) {
       return;
     }
     let active = true;
@@ -70,7 +68,26 @@ export function usePartHref(plan: KhatmPlan | null) {
     return () => {
       active = false;
     };
-  }, [manzil]);
+  }, [wanted]);
+  return juz;
+}
+
+/** The first words of juz `n` as the bundled data has them, or null for a
+ *  manzil or until the data loads. */
+export function useJuzOpening(
+  plan: KhatmPlan | null,
+  n: number | null
+): string | null {
+  const wanted = plan !== null && !isManzilPlan(plan);
+  const juz = useJuzList(wanted);
+  return wanted ? (juz.find((j) => j.n === n)?.opening ?? null) : null;
+}
+
+/** A link for "Read juz n" or "Read manzil n": the reader at the part's first
+ *  verse, or for a juz the Read tab's juz list until divisions load. */
+export function usePartHref(plan: KhatmPlan | null) {
+  const manzil = plan !== null && isManzilPlan(plan);
+  const juz = useJuzList(!manzil);
   return useCallback(
     (n: number) => {
       if (manzil) {

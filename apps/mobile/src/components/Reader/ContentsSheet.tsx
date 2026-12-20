@@ -8,22 +8,20 @@ import { PASSAGE_CREDIT } from "@mindfulverse/core/surahInBrief";
 import { passageRange } from "@mindfulverse/core/surahReflection";
 import type { SurahMeta, Theme } from "@mindfulverse/core/types";
 import { useMemo, useState } from "react";
-import {
-  FlatList,
-  Pressable,
-  TextInput,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { FlatList, Pressable, useWindowDimensions, View } from "react-native";
 
-import { fonts, radius, space, useTheme } from "../../theme";
+import { fonts, space, useTheme } from "../../theme";
 import { Sheet, Text } from "../../ui";
+import { LineInput } from "./LineInput";
 
 export type ContentsTarget =
   | { kind: "intro"; surah: number }
   | { kind: "verse"; surah: number; verse: number };
 
 const SURAH_ROW = 44;
+// Two narrow columns: larger text than this would break inside words.
+const MAX_TEXT_SCALE = 1.6;
+const NAME_LINE = 20;
 // Rows shown above the current surah when the sheet opens.
 const ROWS_ABOVE = 3;
 
@@ -43,7 +41,14 @@ export function ContentsSheet({
   onClose: () => void;
 }) {
   const { colors } = useTheme();
-  const { height } = useWindowDimensions();
+  const { fontScale, height } = useWindowDimensions();
+  const scale = Math.min(fontScale, MAX_TEXT_SCALE);
+  // At larger text a long name takes a second line, and every row makes room.
+  const nameLines = scale > 1.1 ? 2 : 1;
+  const rowHeight = Math.max(
+    SURAH_ROW,
+    Math.ceil(NAME_LINE * nameLines * scale) + 8
+  );
   const [chosen, setChosen] = useState(current);
   const [query, setQuery] = useState("");
 
@@ -78,7 +83,7 @@ export function ContentsSheet({
     borderRadius: 6,
     justifyContent: "center" as const,
     minHeight: SURAH_ROW,
-    paddingHorizontal: 10,
+    paddingHorizontal: 6,
     paddingVertical: 8,
   });
 
@@ -94,6 +99,7 @@ export function ContentsSheet({
       >
         <View style={{ flex: 1.1, minWidth: 0 }}>
           <Text
+            maxFontSizeMultiplier={MAX_TEXT_SCALE}
             style={{
               color: colors.inkSoft,
               fontFamily: fonts.readSemiBold,
@@ -103,27 +109,16 @@ export function ContentsSheet({
           >
             Surahs
           </Text>
-          <TextInput
+          <LineInput
             value={query}
             onChangeText={setQuery}
             placeholder="Name or number"
-            placeholderTextColor={colors.inkFaint}
             accessibilityLabel="Find a surah by name or number"
             autoCorrect={false}
             autoCapitalize="none"
-            style={{
-              backgroundColor: colors.cotton,
-              borderColor: colors.lineStrong,
-              borderRadius: radius.md,
-              borderWidth: 1,
-              color: colors.ink,
-              fontFamily: fonts.read,
-              fontSize: 16,
-              marginBottom: 6,
-              minHeight: 44,
-              paddingHorizontal: 10,
-              paddingVertical: 8,
-            }}
+            maxFontSizeMultiplier={MAX_TEXT_SCALE}
+            boxStyle={{ marginBottom: 6 }}
+            style={{ fontSize: 16 }}
           />
           <FlatList
             style={{ height: listHeight }}
@@ -132,8 +127,8 @@ export function ContentsSheet({
             initialScrollIndex={query ? undefined : startIndex}
             getItemLayout={(_, index) => ({
               index,
-              length: SURAH_ROW,
-              offset: SURAH_ROW * index,
+              length: rowHeight,
+              offset: rowHeight * index,
             })}
             keyboardShouldPersistTaps="handled"
             ListEmptyComponent={
@@ -150,16 +145,18 @@ export function ContentsSheet({
                   accessibilityState={{ selected }}
                   style={({ pressed }) => ({
                     ...itemStyle(pressed, selected),
-                    height: SURAH_ROW,
+                    height: rowHeight,
                     paddingVertical: 0,
                   })}
                 >
                   <Text
-                    numberOfLines={1}
+                    maxFontSizeMultiplier={MAX_TEXT_SCALE}
+                    numberOfLines={nameLines}
                     style={{
                       color: selected ? colors.indigoDeep : colors.ink,
                       fontFamily: selected ? fonts.readSemiBold : fonts.read,
                       fontSize: 15,
+                      lineHeight: NAME_LINE,
                     }}
                   >
                     {`${item.number}. ${item.name}`}
@@ -179,12 +176,13 @@ export function ContentsSheet({
           }}
         >
           <Text
+            maxFontSizeMultiplier={MAX_TEXT_SCALE}
             style={{
               color: colors.inkSoft,
               fontFamily: fonts.readSemiBold,
               fontSize: 14,
               marginBottom: 6,
-              minHeight: 44 + 6 + 20,
+              minHeight: 48 + 6 + 28,
             }}
           >
             {surah ? `Sections of ${surah.name}` : "Sections"}
@@ -217,18 +215,23 @@ export function ContentsSheet({
                 style={({ pressed }) => itemStyle(pressed)}
               >
                 {item.kind === "intro" ? (
-                  <Text style={{ fontFamily: fonts.read, fontSize: 15 }}>
+                  <Text
+                    maxFontSizeMultiplier={MAX_TEXT_SCALE}
+                    style={{ fontFamily: fonts.read, fontSize: 15 }}
+                  >
                     Introduction
                   </Text>
                 ) : (
                   <>
                     <Text
+                      maxFontSizeMultiplier={MAX_TEXT_SCALE}
                       style={{ fontFamily: fonts.readSemiBold, fontSize: 15 }}
                     >
                       {passageRange(item.passage)}
                     </Text>
                     {item.passage.theme ? (
                       <Text
+                        maxFontSizeMultiplier={MAX_TEXT_SCALE}
                         style={{
                           color: colors.inkSoft,
                           fontFamily: fonts.read,

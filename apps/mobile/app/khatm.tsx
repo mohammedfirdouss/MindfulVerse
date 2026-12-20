@@ -1,14 +1,11 @@
 // The Khatm plan (web: apps/web/src/pages/Khatm.tsx): start one on a chosen
-// day for 30 days (a juz a day) or 7 (a manzil a day), then a diamond per
-// part, each marked done by the reader.
+// day for 30 days (a juz a day) or 7 (a manzil a day), then a star per part,
+// each lit by the reader when it is done.
 import {
-  doneCount,
   endKhatm,
-  formatStartNote,
   HIJRI_NOTE,
   hijriDate,
   isDone,
-  isFinished,
   KHATM_DAYS,
   MANZIL_DAYS,
   markJuz,
@@ -20,37 +17,41 @@ import {
   startKhatm,
   todayJuz,
 } from "@mindfulverse/core/khatm";
-import type { KhatmLength } from "@mindfulverse/core/khatm";
-import { Stack } from "expo-router";
+import type { KhatmLength, KhatmPlan } from "@mindfulverse/core/khatm";
+import { Stack, useRouter } from "expo-router";
 import { useState } from "react";
-import { Alert, Pressable, View } from "react-native";
-import Svg, { Path } from "react-native-svg";
+import { Alert, useWindowDimensions, View } from "react-native";
 
 import {
   addDays,
+  cardState,
   clampStart,
   earliestStart,
   LATEST_START_NOTE,
   latestStart,
   manzilRange,
+  partState,
+  planSummary,
+  startLine,
 } from "../src/components/Khatm/khatmModel";
-import { usePartHref, useKhatm } from "../src/components/Khatm/useKhatm";
+import type { PartState } from "../src/components/Khatm/khatmModel";
+import { KhatmStars } from "../src/components/Khatm/KhatmStars";
+import {
+  useJuzOpening,
+  useKhatm,
+  usePartHref,
+} from "../src/components/Khatm/useKhatm";
 import { useSurahNames } from "../src/components/Sessions/useSurahNames";
 import { tapSuccess, tickSelection } from "../src/platform/haptics";
-import { fonts, radius, space, useTheme } from "../src/theme";
+import { fonts, space, useTheme } from "../src/theme";
 import {
-  AdireCloth,
+  ArabicText,
   Button,
-  Card,
-  Diamond,
-  LinkPressable,
+  CartoucheButton,
   Screen,
-  Segments,
   Text,
-  useOnCloth,
+  UnderlineTabs,
 } from "../src/ui";
-
-const parts = (length: number) => Array.from({ length }, (_, i) => i + 1);
 
 type Choice = "today" | "tomorrow" | "other";
 const CHOICES = [
@@ -59,178 +60,313 @@ const CHOICES = [
   { label: "Another day", value: "other" },
 ] as const;
 
-type LengthChoice = "30" | "7";
 const LENGTHS = [
-  { label: "30 days", value: "30" },
-  { label: "7 days", value: "7" },
+  { label: "30 days", note: "A juz a day", value: KHATM_DAYS },
+  { label: "7 days", note: "A manzil a day", value: MANZIL_DAYS },
 ] as const;
 
-/** The plan's parts as small cotton diamonds on dyed cloth: what the plan is. */
-function PlanPreview({ length }: { length: KhatmLength }) {
-  const cloth = useOnCloth();
-  return (
-    <AdireCloth style={{ flexDirection: "row", flexWrap: "wrap", padding: 10 }}>
-      {parts(length).map((n) => (
-        <View
-          key={n}
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-          style={{
-            alignItems: "center",
-            aspectRatio: 1,
-            justifyContent: "center",
-            // Ten to a row for 30; all 7 on one row.
-            width: length === MANZIL_DAYS ? "14.28%" : "10%",
-          }}
-        >
-          <Svg
-            width="86%"
-            height="86%"
-            viewBox="0 0 24 24"
-            style={{ position: "absolute" }}
-          >
-            <Path d="M12 1 L23 12 L12 23 L1 12Z" fill={cloth.strong} />
-          </Svg>
-          <Text
-            style={{
-              color: cloth.ground,
-              fontFamily: fonts.readSemiBold,
-              fontSize: 9,
-              lineHeight: 11,
-            }}
-          >
-            {n}
-          </Text>
-        </View>
-      ))}
-    </AdireCloth>
-  );
-}
+const heading = { fontSize: 30, letterSpacing: -0.6, lineHeight: 36 } as const;
+const small = { fontSize: 14.5, lineHeight: 21 } as const;
+const allTodo = (): PartState => "todo";
 
 /** The Islamic date of `day`, with the one note that it may differ by a
  *  day. Left out where the phone can't tell. */
-function HijriLines({ day, live = false }: { day: string; live?: boolean }) {
+function HijriLines({ day }: { day: string }) {
   const hijri = hijriDate(day);
   if (!hijri) {
     return null;
   }
   return (
     <View style={{ gap: space.xs }}>
-      <Text variant="soft" accessibilityLiveRegion={live ? "polite" : "none"}>
-        {hijri}
-      </Text>
+      <Text variant="soft">{hijri}</Text>
       <Text variant="muted">{HIJRI_NOTE}</Text>
     </View>
   );
 }
 
-function StartForm({ today, onStart }: { today: string; onStart: () => void }) {
+/** Today, tomorrow or another day, stepped one day at a time. */
+function DayChoice({
+  choice,
+  other,
+  today,
+  length,
+  onChoice,
+  onStep,
+}: {
+  choice: Choice;
+  other: string;
+  today: string;
+  length: KhatmLength;
+  onChoice: (c: Choice) => void;
+  onStep: (delta: number) => void;
+}) {
   const { colors } = useTheme();
-  const [lengthChoice, setLengthChoice] = useState<LengthChoice>("30");
-  const length: KhatmLength = lengthChoice === "7" ? MANZIL_DAYS : KHATM_DAYS;
+  const atLatest = other >= latestStart(today);
+  return (
+    <View style={{ gap: space.sm }}>
+      <UnderlineTabs
+        label="First day"
+        options={CHOICES}
+        value={choice}
+        onChange={onChoice}
+      />
+      {choice === "other" ? (
+        <View
+          style={{
+            alignItems: "center",
+            flexDirection: "row",
+            gap: space.sm,
+          }}
+        >
+          <Button
+            kind="ghost"
+            title="Earlier"
+            accessibilityLabel="One day earlier"
+            disabled={other <= earliestStart(today, length)}
+            onPress={() => onStep(-1)}
+          />
+          <Text
+            accessibilityLiveRegion="polite"
+            style={{
+              color: colors.ink,
+              flex: 1,
+              fontFamily: fonts.readSemiBold,
+              textAlign: "center",
+            }}
+          >
+            {shortDate(other)}
+          </Text>
+          <Button
+            kind="ghost"
+            title="Later"
+            accessibilityLabel="One day later"
+            accessibilityHint={atLatest ? LATEST_START_NOTE : undefined}
+            disabled={atLatest}
+            onPress={() => onStep(1)}
+          />
+        </View>
+      ) : null}
+      {choice === "other" && atLatest ? (
+        <Text variant="muted" accessibilityLiveRegion="polite">
+          {LATEST_START_NOTE}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+function StartForm({
+  today,
+  names,
+  onStart,
+}: {
+  today: string;
+  names: Map<number, string>;
+  onStart: () => void;
+}) {
+  const { colors } = useTheme();
+  const [length, setLength] = useState<KhatmLength>(KHATM_DAYS);
   const [choice, setChoice] = useState<Choice>("today");
   const [other, setOther] = useState(addDays(today, 2));
-  const step = (delta: number) => {
-    tickSelection();
-    setOther((d) => clampStart(addDays(d, delta), today, length));
-  };
+  const [choosing, setChoosing] = useState(false);
+  const { fontScale } = useWindowDimensions();
   const word = length === MANZIL_DAYS ? "manzil" : "juz";
-  const atLatest = other >= latestStart(today);
   const startDay = {
     other,
     today,
     tomorrow: addDays(today, 1),
   }[choice];
+  const hijri = hijriDate(startDay);
   return (
-    <View style={{ gap: space.md }}>
-      <Text variant="soft">
-        Read the whole Qur’an in 30 days, a juz a day, or in 7 days, a manzil a
-        day. Tap Done when you’ve read it, here or from your own mushaf.
+    <>
+      <Text variant="h1" maxFontSizeMultiplier={1.6} style={heading}>
+        Read the whole Qur’an
       </Text>
-      <View style={{ gap: space.sm }}>
-        <Text style={{ fontFamily: fonts.readSemiBold }}>How long</Text>
-        <Segments
-          label="How long"
-          options={LENGTHS}
-          value={lengthChoice}
-          onChange={(c) => {
-            tickSelection();
-            setLengthChoice(c);
-            // A shorter plan can't start as far back.
-            const next = c === "7" ? MANZIL_DAYS : KHATM_DAYS;
-            setOther((d) => clampStart(d, today, next));
+      <UnderlineTabs
+        label="How long"
+        options={LENGTHS}
+        value={length}
+        onChange={(next) => {
+          tickSelection();
+          setLength(next);
+          // A shorter plan can't start as far back.
+          setOther((d) => clampStart(d, today, next));
+        }}
+      />
+      <KhatmStars length={length} names={names} stateOf={allTodo} />
+      <Text variant="soft">{`Each ${word} lights up when you finish it, here or in your own mushaf.`}</Text>
+      <View
+        style={{
+          borderColor: colors.line,
+          borderBottomWidth: 1,
+          borderTopWidth: 1,
+          gap: space.md,
+          paddingVertical: 12,
+        }}
+      >
+        <View
+          style={{
+            alignItems: "center",
+            columnGap: space.md,
+            flexDirection: "row",
+            flexWrap: "wrap",
           }}
-        />
-      </View>
-      <PlanPreview length={length} />
-      <View style={{ gap: space.sm }}>
-        <Text style={{ fontFamily: fonts.readSemiBold }}>First day</Text>
-        <Segments
-          label="First day"
-          options={CHOICES}
-          value={choice}
-          onChange={(c) => {
-            tickSelection();
-            setChoice(c);
-          }}
-        />
-        {choice === "other" ? (
+        >
           <View
             style={{
-              alignItems: "center",
-              flexDirection: "row",
-              gap: space.sm,
+              flexBasis: 210 * Math.min(fontScale, 1.6),
+              flexGrow: 1,
+              flexShrink: 1,
             }}
           >
-            <Button
-              kind="secondary"
-              title="Earlier"
-              accessibilityLabel="One day earlier"
-              disabled={other <= earliestStart(today, length)}
-              onPress={() => step(-1)}
-            />
             <Text
-              accessibilityLiveRegion="polite"
+              // The stepper reads out its own day.
+              accessibilityLiveRegion={choice === "other" ? "none" : "polite"}
               style={{
-                color: colors.ink,
-                flex: 1,
                 fontFamily: fonts.readSemiBold,
-                textAlign: "center",
+                fontSize: 16.5,
+                lineHeight: 23,
               }}
             >
-              {shortDate(other)}
+              {startLine(startDay, today)}
             </Text>
-            <Button
-              kind="secondary"
-              title="Later"
-              accessibilityLabel="One day later"
-              accessibilityHint={atLatest ? LATEST_START_NOTE : undefined}
-              disabled={atLatest}
-              onPress={() => step(1)}
-            />
+            {hijri ? (
+              <Text
+                variant="muted"
+                accessibilityLiveRegion="polite"
+                style={small}
+              >
+                {hijri}
+              </Text>
+            ) : null}
           </View>
+          <Button
+            kind="ghost"
+            title={choosing ? "Close" : "Change"}
+            accessibilityLabel={
+              choosing ? "Close first day choice" : "Change the first day"
+            }
+            accessibilityState={{ expanded: choosing }}
+            onPress={() => setChoosing(!choosing)}
+          />
+        </View>
+        {choosing ? (
+          <>
+            <DayChoice
+              choice={choice}
+              length={length}
+              other={other}
+              today={today}
+              onChoice={(c) => {
+                tickSelection();
+                setChoice(c);
+              }}
+              onStep={(delta) => {
+                tickSelection();
+                setOther((d) => clampStart(addDays(d, delta), today, length));
+              }}
+            />
+            <Text variant="soft" style={small}>
+              {`The last ${word} is on ${shortDate(addDays(startDay, length - 1))}.`}
+            </Text>
+          </>
         ) : null}
-        {choice === "other" && atLatest ? (
-          <Text variant="muted" accessibilityLiveRegion="polite">
-            {LATEST_START_NOTE}
+        {hijri ? (
+          <Text variant="muted" style={small}>
+            {HIJRI_NOTE}
           </Text>
         ) : null}
       </View>
-      <Text
-        variant="soft"
-        accessibilityLiveRegion="polite"
-        style={{ fontSize: 15, lineHeight: 22 }}
+      <CartoucheButton
+        title="Start a Khatm plan"
+        onPress={() => {
+          startKhatm(startDay, length);
+          tapSuccess();
+          onStart();
+        }}
+      />
+    </>
+  );
+}
+
+/** The tapped part: what it opens with or covers, reading it, marking it. */
+function ChosenPart({
+  plan,
+  n,
+  names,
+  onChange,
+}: {
+  plan: KhatmPlan;
+  n: number;
+  names: Map<number, string>;
+  onChange: () => void;
+}) {
+  const { colors } = useTheme();
+  const router = useRouter();
+  const partHref = usePartHref(plan);
+  const opening = useJuzOpening(plan, n);
+  const word = partWord(plan);
+  const done = isDone(plan, n);
+  const range = word === "manzil" ? manzilRange(n, names) : null;
+  const name = partName(plan, n);
+  return (
+    <View style={{ gap: space.md }}>
+      <View
+        style={{
+          alignItems: "center",
+          columnGap: space.md,
+          flexDirection: "row",
+          flexWrap: "wrap",
+          justifyContent: "space-between",
+        }}
       >
-        {`${word === "juz" ? "Juz" : "Manzil"} 1 on ${shortDate(startDay)}, ${word} ${length} on ${shortDate(addDays(startDay, length - 1))}.`}
-      </Text>
-      <HijriLines day={startDay} live />
-      <View style={{ alignItems: "flex-start" }}>
-        <Button
-          title="Start a Khatm plan"
+        <View style={{ flexShrink: 1 }}>
+          <Text
+            accessibilityRole="header"
+            style={{
+              color: colors.indigoDeep,
+              fontFamily: fonts.readSemiBold,
+              fontSize: 19,
+              lineHeight: 25,
+            }}
+          >
+            {range ? `${name}, ${range}` : name}
+          </Text>
+          {opening ? (
+            <Text variant="soft" style={small}>
+              Opens with
+            </Text>
+          ) : null}
+        </View>
+        {opening ? (
+          <ArabicText scale={0.85} style={{ flexShrink: 1 }}>
+            {opening}
+          </ArabicText>
+        ) : null}
+      </View>
+      <View
+        style={{
+          alignItems: "center",
+          columnGap: 10,
+          flexDirection: "row",
+          flexWrap: "wrap",
+          rowGap: space.sm,
+        }}
+      >
+        <CartoucheButton
+          title={`Read ${word} ${n}`}
+          onPress={() => router.push(partHref(n))}
+        />
+        <CartoucheButton
+          second
+          title={done ? "Mark as not done" : "Mark as done"}
+          accessibilityLabel={`Mark ${word} ${n} as ${done ? "not done" : "done"}`}
           onPress={() => {
-            startKhatm(startDay, length);
-            tapSuccess();
-            onStart();
+            markJuz(n, !done);
+            if (!done) {
+              tapSuccess();
+            }
+            onChange();
           }}
         />
       </View>
@@ -238,10 +374,15 @@ function StartForm({ today, onStart }: { today: string; onStart: () => void }) {
   );
 }
 
+const SPOKEN = {
+  done: ", done",
+  late: ", still waiting",
+  today: ", today",
+  todo: "",
+} as const;
+
 export default function KhatmScreen() {
-  const { colors } = useTheme();
   const { plan, day, refresh } = useKhatm();
-  const partHref = usePartHref(plan);
   const surahNames = useSurahNames();
   // Until a part is tapped, today's is open, so the next step shows.
   const [tapped, setTapped] = useState<number | null | undefined>(undefined);
@@ -262,127 +403,64 @@ export default function KhatmScreen() {
 
   if (!plan) {
     return (
-      <Screen edges="bottom">
+      <Screen key="start" edges="bottom">
         <Stack.Screen options={{ title: "Khatm plan" }} />
-        <StartForm today={day} onStart={refresh} />
+        <StartForm names={surahNames} today={day} onStart={refresh} />
       </Screen>
     );
   }
 
-  const current = planDay(plan, day);
-  const finished = isFinished(plan);
-  const length = planLength(plan);
-  const word = partWord(plan);
-  const todayPart = finished ? null : todayJuz(plan, day);
-  const chosen = tapped === undefined ? todayPart : tapped;
-  const range = chosen === null ? null : manzilRange(chosen, surahNames);
+  const finished = cardState(plan, day).kind === "finished";
+  // A synced plan may be shorter than the one that was tapped.
+  const open = tapped && tapped > planLength(plan) ? undefined : tapped;
+  const chosen =
+    open === undefined && !finished ? todayJuz(plan, day) : (open ?? null);
+  const { line, title } = planSummary(plan, day);
 
   return (
-    <Screen edges="bottom">
+    // Its own key, so a new plan opens at the top, not where the form was.
+    <Screen key="plan" edges="bottom">
       <Stack.Screen options={{ title: "Khatm plan" }} />
-      {finished ? (
-        <Text variant="h2">
-          You’ve completed the Qur’an. May Allah accept it.
+      <View style={{ gap: space.xs }}>
+        <Text variant="h1" maxFontSizeMultiplier={1.6} style={heading}>
+          {title}
         </Text>
-      ) : current === 0 ? (
-        <>
-          <Text variant="soft">{formatStartNote(plan.startDay)}</Text>
-          <HijriLines day={plan.startDay} />
-        </>
-      ) : null}
-      <Text variant="muted">{`${doneCount(plan)} of ${length} done`}</Text>
-
-      <View
-        accessibilityRole="list"
-        style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}
-      >
-        {parts(length).map((n) => {
-          const done = isDone(plan, n);
-          const isToday = n === current;
-          const state = done ? ", done" : isToday ? ", today" : "";
-          return (
-            <Pressable
-              key={n}
-              accessibilityRole="button"
-              accessibilityLabel={`${partName(plan, n)}${state}`}
-              accessibilityState={{ selected: chosen === n }}
-              onPress={() => {
-                tickSelection();
-                setTapped(chosen === n ? null : n);
-              }}
-              style={({ pressed }) => ({
-                alignItems: "center",
-                backgroundColor:
-                  chosen === n || pressed ? colors.indigoWash : "transparent",
-                borderRadius: radius.md,
-                height: 52,
-                justifyContent: "center",
-                opacity: done || isToday ? 1 : 0.55,
-                width: 52,
-              })}
-            >
-              <Diamond
-                label={n}
-                size={isToday ? 44 : 40}
-                tone={done ? "solid" : "outline"}
-              />
-            </Pressable>
-          );
-        })}
+        <Text variant="soft" accessibilityLiveRegion="polite">
+          {line}
+        </Text>
       </View>
-
+      {!finished && planDay(plan, day) === 0 ? (
+        <HijriLines day={plan.startDay} />
+      ) : null}
+      <KhatmStars
+        length={planLength(plan)}
+        names={surahNames}
+        stateOf={(n) => partState(plan, n, day)}
+        pick={{
+          chosen,
+          labelOf: (n) =>
+            `${partName(plan, n)}${SPOKEN[partState(plan, n, day)]}`,
+          onPick: (n) => {
+            tickSelection();
+            setTapped(chosen === n ? null : n);
+          },
+        }}
+      />
       {chosen === null ? null : (
-        <Card style={{ gap: space.sm }}>
-          <Text style={{ fontFamily: fonts.readSemiBold, fontSize: 17 }}>
-            {partName(plan, chosen)}
-          </Text>
-          {word === "manzil" && range ? (
-            <Text variant="soft">{range}</Text>
-          ) : null}
-          <View
-            style={{
-              alignItems: "center",
-              flexDirection: "row",
-              gap: space.md,
-            }}
-          >
-            <LinkPressable
-              href={partHref(chosen)}
-              accessibilityRole="button"
-              style={({ pressed }) => ({
-                justifyContent: "center",
-                minHeight: 44,
-                opacity: pressed ? 0.7 : 1,
-              })}
-            >
-              <Text
-                style={{ color: colors.indigo, fontFamily: fonts.readSemiBold }}
-              >
-                {`Read ${word} ${chosen}`}
-              </Text>
-            </LinkPressable>
-            <Button
-              kind="secondary"
-              title={isDone(plan, chosen) ? "Not done" : "Done"}
-              accessibilityLabel={
-                isDone(plan, chosen)
-                  ? `Mark ${word} ${chosen} as not done`
-                  : `Mark ${word} ${chosen} as done`
-              }
-              onPress={() => {
-                const was = isDone(plan, chosen);
-                markJuz(chosen, !was);
-                if (!was) {
-                  tapSuccess();
-                }
-                refresh();
-              }}
-            />
-          </View>
-        </Card>
+        <ChosenPart
+          n={chosen}
+          names={surahNames}
+          plan={plan}
+          onChange={refresh}
+        />
       )}
-
-      <View style={{ alignItems: "flex-start", marginTop: space.md }}>
+      <View
+        style={{
+          alignItems: "flex-start",
+          marginLeft: -5,
+          marginTop: space.md,
+        }}
+      >
         <Button kind="ghost" title="End plan" onPress={confirmEnd} />
       </View>
     </Screen>

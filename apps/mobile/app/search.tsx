@@ -2,15 +2,10 @@ import { loadSearchIndex, loadSurahs } from "@mindfulverse/core/data";
 import { Stack } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import type { ReactElement } from "react";
-import {
-  ActivityIndicator,
-  FlatList,
-  Pressable,
-  TextInput,
-  View,
-} from "react-native";
+import { ActivityIndicator, FlatList, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { LineInput } from "../src/components/Reader/LineInput";
 import { ResultRow } from "../src/components/Search/ResultRow";
 import {
   alsoLabel,
@@ -24,8 +19,8 @@ import type {
   SearchOutcome,
 } from "../src/components/Search/searchModel";
 import { useDebounced } from "../src/components/Search/useDebounced";
-import { fonts, radius, space, useTheme } from "../src/theme";
-import { Button, Card, Text } from "../src/ui";
+import { fonts, space, useTheme } from "../src/theme";
+import { Button, Text } from "../src/ui";
 
 const DEBOUNCE_MS = 300;
 const WORDS_TO_TRY = [
@@ -105,7 +100,13 @@ export default function Search() {
         >
           Words to try
         </Text>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
+        <View
+          style={{
+            columnGap: space.lg,
+            flexDirection: "row",
+            flexWrap: "wrap",
+          }}
+        >
           {WORDS_TO_TRY.map((word) => (
             <Pressable
               key={word}
@@ -113,22 +114,18 @@ export default function Search() {
               accessibilityHint="Searches for this word"
               onPress={() => setInput(word)}
               style={({ pressed }) => ({
-                backgroundColor: pressed
-                  ? colors.indigoWash
-                  : colors.cottonRaised,
-                borderColor: colors.lineStrong,
-                borderRadius: 22,
-                borderWidth: 1,
                 justifyContent: "center",
                 minHeight: 44,
-                paddingHorizontal: 14,
+                minWidth: 44,
+                opacity: pressed ? 0.7 : 1,
               })}
             >
               <Text
                 style={{
-                  color: colors.inkSoft,
-                  fontSize: 15.5,
-                  lineHeight: 21,
+                  color: colors.indigo,
+                  fontFamily: fonts.readMedium,
+                  fontSize: 16.5,
+                  lineHeight: 23,
                 }}
               >
                 {word}
@@ -140,16 +137,15 @@ export default function Search() {
     );
   } else if (status === "error") {
     empty = (
-      <Card>
-        <View style={{ alignItems: "flex-start", gap: space.md }}>
-          <Text variant="soft">Search isn’t available right now.</Text>
-          <Button
-            kind="secondary"
-            title="Try again"
-            onPress={() => setAttempt((n) => n + 1)}
-          />
-        </View>
-      </Card>
+      <View style={{ alignItems: "flex-start", gap: space.xs }}>
+        <Text variant="soft">Search isn’t available right now.</Text>
+        <Button
+          kind="ghost"
+          title="Try again"
+          onPress={() => setAttempt((n) => n + 1)}
+          style={{ marginLeft: -5 }}
+        />
+      </View>
     );
   } else if (outcome) {
     empty = (
@@ -173,29 +169,17 @@ export default function Search() {
   const header = (
     <View style={{ gap: space.md, paddingBottom: space.md }}>
       <Text variant="h1">Find a verse</Text>
-      <TextInput
+      <LineInput
+        search
         value={input}
         onChangeText={setInput}
         placeholder="e.g. mercy, patience"
-        placeholderTextColor={colors.inkFaint}
         accessibilityLabel="Search the translation"
         autoFocus
         autoCorrect={false}
         autoCapitalize="none"
         returnKeyType="search"
         clearButtonMode="while-editing"
-        style={{
-          backgroundColor: colors.cottonRaised,
-          borderColor: colors.line,
-          borderRadius: radius.md,
-          borderWidth: 1,
-          color: colors.ink,
-          fontFamily: fonts.read,
-          fontSize: 17,
-          minHeight: 48,
-          paddingHorizontal: 14,
-          paddingVertical: 12,
-        }}
       />
       {hasResults ? (
         <Text

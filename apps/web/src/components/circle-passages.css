@@ -1,0 +1,23 @@
+.circle-passages {
+  margin: 12px 0 0;
+}
+.circle-passages .star-panel {
+  max-width: 468px;
+}
+.circle-passages .star-panel ol {
+  --star-columns: 6;
+}
+/* Three digits must fit inside a star, however large the text. */
+.circle-passages .star-num {
+  font-size: clamp(1rem, 1.1875rem, 22px);
+}
+.circle-passage-line {
+  margin: 14px 0 0;
+  color: var(--indigo-deep);
+  font-weight: 600;
+}
+@media (max-width: 719px) {
+  .circle-passages .star-panel {
+    max-width: none;
+  }
+}

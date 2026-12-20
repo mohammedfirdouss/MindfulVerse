@@ -103,11 +103,13 @@ For iOS later: APNs credentials via `eas credentials`, then change `fcmConfigure
 
 ## Design language
 
-The app carries the web's West African indigo identity (see the header of `apps/web/src/index.css`) a little further, using the ornaments in `src/ui/adire.tsx`:
+The app has the same look as the web, with the same colours (`src/theme.ts` mirrors `apps/web/src/index.css`). The pieces are in `src/ui`:
 
-- **Adire band** across the top of every tab screen (`TopBand`), as on the web.
-- **Dyed cloth** (`AdireCloth`) only for the verse that matters: the surah lead card on Home, today's verse on Check-in, Continue reading, and each surah's `TitlePlate`. Text on cloth uses `useOnCloth()`; buttons on it use `Button kind="cloth"`.
-- **Diamond** numerals for surahs, juz and verses; **DyeRule** for section breaks.
-- Icons in `src/ui/icons.tsx` share the band's line weight. Haptics live in `src/platform/haptics.ts` (selection on choices, success on save).
+- **Stars** (`stars.tsx`) show progress, never decoration. Blue is finished, gold is the current one, a gold outline is begun or still waiting, a pale outline is not started. A plain blue outline holds a number that isn't progress, such as a verse. Say the state in words for screen readers too.
+- **Main button** (`CartoucheButton.tsx`): pointed ends, as wide as its words, one per section. The action right beside it uses `second`, the same shape as an outline. Links on their own stay as words. Buttons look 38 high but keep a 44 tap area.
+- **Open sections** with thin lines between them, not boxes or cards. Patterns stay pale and never sit behind words.
+- Icons are in `src/ui/icons.tsx`. Haptics are in `src/platform/haptics.ts` (selection on choices, success on save).
+
+The web versions are `Star.tsx` and `Cartouche.tsx` in `apps/web/src/components`. Change both apps together.
 
 Design review in a browser: `npx expo start --web` (web-only shims: `src/platform/data.web.ts`, and storage/notifications skip themselves on web).

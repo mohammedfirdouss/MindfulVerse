@@ -1,20 +1,45 @@
-// Home's Khatm plan card (web: apps/web/src/components/KhatmCard.tsx): today's
-// juz or manzil with Read and Done, then any still waiting. Nothing without a
-// plan.
+// Home's Khatm plan (web: apps/web/src/components/KhatmCard.tsx): a week of
+// stars, today's juz or manzil to read or mark, then any still waiting.
+// Nothing without a plan.
 import {
   formatStartNote,
   hijriDate,
   markJuz,
   partWord,
+  planDay,
+  planLength,
 } from "@mindfulverse/core/khatm";
-import { View } from "react-native";
+import type { KhatmPlan } from "@mindfulverse/core/khatm";
+import { router } from "expo-router";
+import { useWindowDimensions, View } from "react-native";
 
 import { tapSuccess } from "../../platform/haptics";
-import { fonts, space, useTheme } from "../../theme";
-import { Button, Card, LinkPressable, Text } from "../../ui";
+import { space, useTheme } from "../../theme";
+import { Button, LinkPressable, Star, Text } from "../../ui";
 import { ChevronIcon } from "../../ui/icons";
-import { cardState, dayLine } from "../Khatm/khatmModel";
+import { cardState, dayLine, partState } from "../Khatm/khatmModel";
 import { usePartHref, useKhatm } from "../Khatm/useKhatm";
+import { HomeSection, WORD_INSET } from "./HomeSection";
+import { nearParts, partsLabel } from "./khatmRow";
+
+const MAX_STAR = 56;
+
+function PartStars({ plan, day }: { plan: KhatmPlan; day: string }) {
+  const { width } = useWindowDimensions();
+  const parts = nearParts(planLength(plan), planDay(plan, day));
+  const size = Math.min((width - space.lg * 2) / parts.length, MAX_STAR);
+  return (
+    <View
+      accessible
+      accessibilityLabel={partsLabel(plan, parts, day)}
+      style={{ flexDirection: "row" }}
+    >
+      {parts.map((n) => (
+        <Star key={n} label={n} size={size} tone={partState(plan, n, day)} />
+      ))}
+    </View>
+  );
+}
 
 function PartActions({
   n,
@@ -28,27 +53,24 @@ function PartActions({
   href: ReturnType<ReturnType<typeof usePartHref>>;
   onDone: () => void;
 }) {
-  const { colors } = useTheme();
   return (
-    <View style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}>
-      <LinkPressable
-        href={href}
-        accessibilityRole="button"
-        accessibilityLabel={`Read ${word} ${n}`}
-        style={({ pressed }) => ({
-          justifyContent: "center",
-          minHeight: 44,
-          opacity: pressed ? 0.7 : 1,
-          paddingRight: space.sm,
-        })}
-      >
-        <Text style={{ color: colors.indigo, fontFamily: fonts.readSemiBold }}>
-          {`Read ${word} ${n}`}
-        </Text>
-      </LinkPressable>
+    <View
+      style={{
+        columnGap: space.md,
+        flexDirection: "row",
+        flexWrap: "wrap",
+        justifyContent: "space-between",
+        marginHorizontal: WORD_INSET,
+      }}
+    >
       <Button
-        kind="secondary"
-        title="Done"
+        kind="ghost"
+        title={`Read ${word} ${n}`}
+        onPress={() => router.push(href)}
+      />
+      <Button
+        kind="ghost"
+        title="Mark as done"
         accessibilityLabel={`Mark ${word} ${n} as done`}
         onPress={onDone}
       />
@@ -74,7 +96,10 @@ export function KhatmCard() {
   }
 
   return (
-    <Card accessibilityLabel="Your Khatm plan" style={{ gap: space.sm }}>
+    <HomeSection
+      accessibilityLabel="Your Khatm plan"
+      style={{ paddingTop: 10 }}
+    >
       <LinkPressable
         href="/khatm"
         accessibilityRole="button"
@@ -87,36 +112,38 @@ export function KhatmCard() {
           opacity: pressed ? 0.7 : 1,
         })}
       >
-        <Text
-          style={{
-            color: colors.ink,
-            flex: 1,
-            fontFamily: fonts.readSemiBold,
-            fontSize: 17,
-          }}
-        >
+        <Text variant="h2" style={{ flex: 1 }}>
           Khatm plan
         </Text>
-        <ChevronIcon color={colors.inkFaint} />
+        <ChevronIcon color={colors.indigo} />
       </LinkPressable>
 
-      {state.kind === "upcoming" ? (
-        <Text variant="soft">
-          {[formatStartNote(state.startDay), hijriDate(state.startDay)]
-            .filter(Boolean)
-            .join("\n")}
-        </Text>
-      ) : null}
+      <View style={{ gap: 12 }}>
+        {state.kind === "upcoming" ? (
+          <Text variant="soft" style={{ fontSize: 15.5, lineHeight: 22 }}>
+            {[formatStartNote(state.startDay), hijriDate(state.startDay)]
+              .filter(Boolean)
+              .join("\n")}
+          </Text>
+        ) : null}
 
-      {state.kind === "finished" ? (
-        <Text variant="soft">
-          You’ve completed the Qur’an. May Allah accept it.
-        </Text>
-      ) : null}
+        {state.kind === "finished" ? (
+          <Text variant="soft" style={{ fontSize: 15.5, lineHeight: 22 }}>
+            You’ve completed the Qur’an. May Allah accept it.
+          </Text>
+        ) : null}
+
+        {state.kind === "active" ? (
+          <Text variant="soft" style={{ fontSize: 15.5, lineHeight: 22 }}>
+            {dayLine(plan, state.day, state.today)}
+          </Text>
+        ) : null}
+
+        <PartStars plan={plan} day={day} />
+      </View>
 
       {state.kind === "active" ? (
-        <>
-          <Text variant="soft">{dayLine(plan, state.day, state.today)}</Text>
+        <View style={{ marginTop: space.xs }}>
           {state.today === null ? null : (
             <PartActions
               n={state.today}
@@ -126,8 +153,10 @@ export function KhatmCard() {
             />
           )}
           {state.waiting.length > 0 ? (
-            <View style={{ gap: 2, marginTop: space.xs }}>
-              <Text variant="muted">Also waiting</Text>
+            <View style={{ marginTop: space.sm }}>
+              <Text variant="muted" style={{ fontSize: 15, lineHeight: 21 }}>
+                Also waiting
+              </Text>
               {state.waiting.slice(0, 3).map((n) => (
                 <PartActions
                   key={n}
@@ -138,12 +167,14 @@ export function KhatmCard() {
                 />
               ))}
               {state.waiting.length > 3 ? (
-                <Text variant="muted">{`and ${state.waiting.length - 3} more`}</Text>
+                <Text variant="muted" style={{ fontSize: 15, lineHeight: 21 }}>
+                  {`and ${state.waiting.length - 3} more`}
+                </Text>
               ) : null}
             </View>
           ) : null}
-        </>
+        </View>
       ) : null}
-    </Card>
+    </HomeSection>
   );
 }

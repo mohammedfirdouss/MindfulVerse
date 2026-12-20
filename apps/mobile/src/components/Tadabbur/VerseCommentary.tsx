@@ -4,12 +4,12 @@ import type { Ayah, SurahTafsir } from "@mindfulverse/core/types";
 // Collapsible Ibn Kathir commentary for one verse (web's VerseCommentary):
 // the surah's tafsir file is read on first open; a passage's commentary is
 // stored under its first ayah. Its toggle sits in the verse's
-// action row beside `actions` (Share), as kola text links like the reader's.
+// action row beside `actions` (Share), as text links like the reader's.
 import { memo, useState } from "react";
 import type { ReactNode } from "react";
 import { View } from "react-native";
 
-import { radius, space, useTheme } from "../../theme";
+import { space, useTheme } from "../../theme";
 import { Text } from "../../ui";
 import { ActionLink } from "../Reader/ActionLink";
 import { TafsirGroup } from "../Reader/TafsirGroup";
@@ -83,14 +83,11 @@ export const VerseCommentary = memo(
         {open ? (
           <View
             style={{
-              backgroundColor: colors.cottonRaised,
+              borderBottomWidth: 1,
               borderColor: colors.line,
-              borderLeftColor: colors.indigo,
-              borderLeftWidth: 3,
-              borderRadius: radius.md,
-              borderWidth: 1,
+              borderTopWidth: 1,
               gap: space.md,
-              padding: space.lg,
+              paddingVertical: space.md,
             }}
           >
             <Text variant="eyebrow">{tafsirHeading(group)}</Text>

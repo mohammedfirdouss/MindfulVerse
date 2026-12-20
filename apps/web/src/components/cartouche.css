@@ -1,0 +1,116 @@
+/* A button with curved, pointed ends and a thin inner line. */
+.cartouche {
+  --cartouche-ground: var(--indigo);
+  position: relative;
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 27px;
+  border: 0;
+  background: none;
+  color: var(--cotton-raised);
+  font: 600 0.9375rem/1.25 var(--font-read);
+  cursor: pointer;
+  transition: transform 0.15s var(--ease-out);
+}
+.cartouche-end {
+  position: absolute;
+  /* The shape looks smaller than the area that takes the tap. */
+  top: 3px;
+  left: 0;
+  width: 27px;
+  height: calc(100% - 6px);
+}
+.cartouche-end:last-child {
+  right: 0;
+  left: auto;
+  transform: scaleX(-1);
+}
+.cartouche-fill {
+  fill: var(--cartouche-ground);
+}
+.cartouche-edge {
+  display: none;
+  fill: none;
+  stroke: var(--cartouche-edge);
+  stroke-width: 1.2;
+}
+.cartouche-line {
+  fill: none;
+  stroke: currentColor;
+  stroke-opacity: 0.38;
+}
+.cartouche-text {
+  position: relative;
+  flex: 1;
+  display: grid;
+  place-items: center;
+  margin: 3px 0;
+  padding: 6px 3px;
+  background: var(--cartouche-ground);
+  /* Covers the hairline a browser can leave beside the ends. */
+  box-shadow:
+    -0.5px 0 var(--cartouche-ground),
+    0.5px 0 var(--cartouche-ground);
+  text-align: center;
+}
+.cartouche-text::before {
+  content: "";
+  position: absolute;
+  inset: 5px -0.5px;
+  border: solid currentColor;
+  border-width: 1px 0;
+  opacity: 0.38;
+}
+.cartouche:focus-visible {
+  outline-offset: 3px;
+  border-radius: 27px;
+}
+@media (hover: hover) {
+  .cartouche:hover {
+    --cartouche-ground: var(--indigo-deep);
+  }
+}
+.cartouche:active {
+  transform: scale(0.97);
+}
+@media (prefers-reduced-motion: reduce) {
+  .cartouche {
+    transition: none;
+  }
+  .cartouche:active {
+    transform: none;
+  }
+}
+
+/* The action beside the main one. */
+.cartouche.is-second {
+  --cartouche-ground: transparent;
+  --cartouche-edge: color-mix(in srgb, var(--indigo) 55%, transparent);
+  color: var(--indigo);
+}
+.is-second .cartouche-edge {
+  display: inline;
+}
+.is-second .cartouche-line,
+.is-second .cartouche-text::before,
+.is-second .cartouche-text::after {
+  display: none;
+}
+.is-second .cartouche-text {
+  border: 0 solid var(--cartouche-edge);
+  border-width: 1.2px 0;
+  box-shadow: none;
+}
+.cartouche.is-second:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+@media (hover: hover) {
+  .cartouche.is-second:hover:enabled,
+  a.cartouche.is-second:hover {
+    --cartouche-ground: var(--indigo-wash);
+  }
+}

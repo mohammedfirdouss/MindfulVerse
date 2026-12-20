@@ -19,11 +19,11 @@ import {
 } from "@mindfulverse/core/surahReflection";
 import type { SurahReflectionDraft } from "@mindfulverse/core/surahReflection";
 import { useEffect, useState } from "react";
-import { Pressable, TextInput, View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import { tapSuccess, tickSelection } from "../../platform/haptics";
-import { fonts, radius, space, useTheme } from "../../theme";
-import { Button, Card, SaveFailed, Text } from "../../ui";
+import { fonts, space, useTheme } from "../../theme";
+import { Button, SaveFailed, Text } from "../../ui";
 // A reflection on the whole surah: which passage the reader connected to
 // most (the surah's own titled passages, as the source writes them), why,
 // and anything else. Saved as one journal entry filed under the surah, with
@@ -31,6 +31,8 @@ import { Button, Card, SaveFailed, Text } from "../../ui";
 // on the surah's page. If the passages can't load, only the open question
 // shows.
 import { ChevronIcon } from "../../ui/icons";
+import { wordActions } from "./layout";
+import { LineField } from "./LineField";
 
 const NONE = "none";
 
@@ -53,14 +55,12 @@ function ChooserToggle({
       onPress={onPress}
       style={({ pressed }) => ({
         alignItems: "center",
-        backgroundColor: pressed ? colors.indigoWash : "transparent",
-        borderColor: colors.lineStrong,
-        borderRadius: radius.md,
-        borderWidth: 1,
+        borderBottomColor: colors.lineStrong,
+        borderBottomWidth: 1,
         flexDirection: "row",
         gap: space.sm,
         minHeight: 48,
-        paddingHorizontal: space.md,
+        opacity: pressed ? 0.7 : 1,
         paddingVertical: space.sm,
       })}
     >
@@ -92,18 +92,12 @@ function Choice({
       }}
       style={({ pressed }) => ({
         alignItems: "center",
-        backgroundColor: on
-          ? colors.indigoWash
-          : pressed
-            ? colors.indigoWash
-            : "transparent",
-        borderColor: on ? colors.indigo : colors.line,
-        borderRadius: radius.md,
-        borderWidth: 1,
+        borderBottomColor: colors.line,
+        borderBottomWidth: 1,
         flexDirection: "row",
         gap: space.sm + 2,
         minHeight: 48,
-        paddingHorizontal: space.md,
+        opacity: pressed ? 0.7 : 1,
         paddingVertical: space.sm,
       })}
     >
@@ -129,49 +123,18 @@ function Choice({
           />
         ) : null}
       </View>
-      <Text style={{ color: colors.inkSoft, flex: 1, fontSize: 15.5 }}>
+      <Text
+        style={{
+          color: on ? colors.indigoDeep : colors.inkSoft,
+          flex: 1,
+          fontFamily: on ? fonts.readMedium : fonts.read,
+          fontSize: 15.5,
+          lineHeight: 23,
+        }}
+      >
         {label}
       </Text>
     </Pressable>
-  );
-}
-
-function Box({
-  value,
-  onChange,
-  label,
-}: {
-  value: string;
-  onChange: (text: string) => void;
-  label: string;
-}) {
-  const { colors } = useTheme();
-  const [focused, setFocused] = useState(false);
-  return (
-    <TextInput
-      value={value}
-      onChangeText={onChange}
-      onFocus={() => setFocused(true)}
-      onBlur={() => setFocused(false)}
-      multiline
-      textAlignVertical="top"
-      accessibilityLabel={label}
-      placeholderTextColor={colors.inkFaint}
-      selectionColor={colors.indigo}
-      style={{
-        backgroundColor: colors.cottonRaised,
-        borderColor: focused ? colors.indigo : colors.lineStrong,
-        borderRadius: radius.md,
-        borderWidth: 1,
-        color: colors.ink,
-        fontFamily: fonts.read,
-        fontSize: 17,
-        lineHeight: 26,
-        minHeight: 96,
-        paddingHorizontal: space.md,
-        paddingVertical: space.sm + 4,
-      }}
-    />
   );
 }
 
@@ -200,6 +163,7 @@ export function SurahReflection({
   ayahCount: number;
   onSaved?: () => void;
 }) {
+  const { colors } = useTheme();
   const [passages, setPassages] = useState<Passage[]>([]);
   const [draft, setDraft] = useState<SurahReflectionDraft>(() =>
     readSurahReflectionDraft(surah)
@@ -263,7 +227,14 @@ export function SurahReflection({
   }
 
   return (
-    <Card>
+    <View
+      style={{
+        borderTopColor: colors.line,
+        borderTopWidth: 1,
+        gap: space.md,
+        paddingTop: space.lg,
+      }}
+    >
       <Text variant="h2" style={{ fontSize: 19.5, lineHeight: 26 }}>
         {SURAH_REFLECTION_PROMPTS.heading}
       </Text>
@@ -279,7 +250,6 @@ export function SurahReflection({
             <View
               accessibilityRole="radiogroup"
               accessibilityLabel={SURAH_REFLECTION_PROMPTS.passage}
-              style={{ gap: space.sm }}
             >
               {passages.map((p) => (
                 <Choice
@@ -301,28 +271,32 @@ export function SurahReflection({
       {draft.passage ? (
         <View style={{ gap: space.sm }}>
           <Prompt>{SURAH_REFLECTION_PROMPTS.why}</Prompt>
-          <Box
+          <LineField
             value={draft.why}
-            onChange={(why) => edit({ why })}
-            label={SURAH_REFLECTION_PROMPTS.why}
+            onChangeText={(why) => edit({ why })}
+            multiline
+            accessibilityLabel={SURAH_REFLECTION_PROMPTS.why}
           />
         </View>
       ) : null}
       <View style={{ gap: space.sm }}>
         <Prompt>{SURAH_REFLECTION_PROMPTS.more}</Prompt>
-        <Box
+        <LineField
           value={draft.more}
-          onChange={(more) => edit({ more })}
-          label={SURAH_REFLECTION_PROMPTS.more}
+          onChangeText={(more) => edit({ more })}
+          multiline
+          accessibilityLabel={SURAH_REFLECTION_PROMPTS.more}
         />
       </View>
-      <View style={{ alignItems: "flex-start", gap: space.sm }}>
-        <Button
-          kind="secondary"
-          title="Keep in journal"
-          onPress={keep}
-          disabled={!canKeep}
-        />
+      <View style={{ gap: space.xs }}>
+        <View style={wordActions}>
+          <Button
+            kind="ghost"
+            title="Keep in journal"
+            onPress={keep}
+            disabled={!canKeep}
+          />
+        </View>
         {status === "kept" ? (
           <Text variant="muted" accessibilityLiveRegion="polite">
             Kept in your journal ✓
@@ -330,6 +304,6 @@ export function SurahReflection({
         ) : null}
         {status === "failed" ? <SaveFailed /> : null}
       </View>
-    </Card>
+    </View>
   );
 }

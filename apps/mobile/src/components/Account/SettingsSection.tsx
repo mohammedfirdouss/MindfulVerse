@@ -5,11 +5,12 @@ import { router } from "expo-router";
 // somewhere: export, feedback, privacy. Shown signed in or out; web keeps
 // the same rows on its Account page.
 import { useState } from "react";
+import type { ReactNode } from "react";
 import { Linking } from "react-native";
 
 import { useTheme } from "../../theme";
 import type { ThemePref } from "../../theme";
-import { Segments, SettingGroup, SettingRow } from "../../ui";
+import { SettingGroup, SettingRow, UnderlineTabs } from "../../ui";
 import {
   ExportIcon,
   MailIcon,
@@ -29,7 +30,7 @@ const OPTIONS: { value: ThemePref; label: string }[] = [
 function ThemeChoice() {
   const { pref, setPref } = useTheme();
   return (
-    <Segments
+    <UnderlineTabs
       label="Appearance"
       options={OPTIONS}
       value={pref}
@@ -38,23 +39,28 @@ function ThemeChoice() {
   );
 }
 
-export function AppearanceRow() {
+function AppearanceRow() {
   const { scheme } = useTheme();
   return (
     <SettingRow
       icon={scheme === "dark" ? MoonIcon : SunIcon}
       title="Appearance"
+      wideControl
     >
       <ThemeChoice />
     </SettingRow>
   );
 }
 
-/** Export (signed in only), feedback and privacy, then the version. */
+/** Appearance, export (signed in only), feedback and privacy, then the
+ *  version. */
 export function MoreRows({
+  children,
   feedbackSubject,
   withExport,
 }: {
+  /** A row above Appearance. */
+  children?: ReactNode;
   feedbackSubject: string;
   withExport: boolean;
 }) {
@@ -63,9 +69,12 @@ export function MoreRows({
   return (
     <>
       <SettingGroup>
+        {children}
+        <AppearanceRow />
         {withExport ? (
           <SettingRow
             icon={ExportIcon}
+            rule={false}
             title="Export your journal"
             note="Share it as plain text"
             hint="Opens your journal"
@@ -74,6 +83,7 @@ export function MoreRows({
         ) : null}
         <SettingRow
           icon={MailIcon}
+          rule={withExport}
           title="Send feedback"
           hint="Opens your email app"
           onPress={() =>

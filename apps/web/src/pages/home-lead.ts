@@ -1,3 +1,4 @@
+import type { SurahMark } from "@mindfulverse/core/progress";
 import type { SurahMeta } from "@mindfulverse/core/types";
 
 /** The name Home shows for a surah, before or after the surah list loads. */
@@ -11,6 +12,23 @@ export function starterLabel(
   meta: SurahMeta | undefined
 ): string {
   return surahLabel(surah, meta);
+}
+
+/** What a surah's row says beside its star, so the colour is never alone:
+ *  "110 verses, now at verse 10". */
+export function surahNote(
+  verses: number,
+  mark: SurahMark | undefined,
+  ayah: number | undefined
+): string {
+  const count = `${verses} verses`;
+  if (mark === "done") {
+    return `${count}, finished`;
+  }
+  if (!mark || ayah === undefined) {
+    return count;
+  }
+  return `${count}, ${mark === "current" ? "now at" : "at"} verse ${ayah}`;
 }
 
 export type LeadKind = "continue" | "circle" | "circle-surah" | "starters";

@@ -1,0 +1,48 @@
+/* The Khatm plan on Home. */
+.kc-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.kc-line {
+  margin: 0;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+.kc-stars {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 50px));
+  margin: 12px 0 4px;
+  padding: 0;
+  list-style: none;
+  line-height: 0;
+}
+.kc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+}
+.kc-waiting-head {
+  margin: 6px 0 0;
+  font-size: 0.95rem;
+}
+.kc-waiting ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.kc-waiting li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 16px;
+}
+.kc-waiting .home-word {
+  justify-content: flex-end;
+}
+.kc-more {
+  margin: 2px 0 0;
+  font-size: 0.9rem;
+}

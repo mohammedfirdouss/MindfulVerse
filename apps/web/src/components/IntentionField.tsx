@@ -78,7 +78,7 @@ export default function IntentionField({
         rows={3}
         value={draft}
         onChange={(e) => onDraft(e.target.value)}
-        className="tad-input"
+        className="tad-input tad-input-short"
       />
       {editing && (
         <div className="intention-actions">
