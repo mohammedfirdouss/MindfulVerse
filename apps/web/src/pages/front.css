@@ -99,6 +99,33 @@
   font-weight: 500;
   color: var(--indigo);
 }
+.front-stores {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 22px;
+  margin-top: 24px;
+  font-size: 15px;
+}
+.front-stores p {
+  margin: 0;
+  color: var(--ink-soft);
+}
+.front-stores ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.front-stores li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 500;
+  color: var(--ink);
+}
 
 /* The phone, with pale stars beside it. */
 .front-side {

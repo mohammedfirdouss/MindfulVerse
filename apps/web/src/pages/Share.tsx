@@ -26,15 +26,14 @@ const FLYERS = [
 
 const VIDEOS = [
   {
-    about: "Writing a reflection, finding it again and saving it as a PDF.",
-    file: "video-write-it-keep-it",
-    title: "Write it. Keep it.",
+    about: "Progress in stars, your journal as a PDF, and pictures to share.",
+    file: "video-whats-new",
+    title: "What’s new",
   },
   {
-    about:
-      "Listen, reflections from others, a 7-day Khatm plan and verses worded alike.",
-    file: "video-four-new-things",
-    title: "Four new things",
+    about: "See the verses that Ibn Kathir explains as one passage.",
+    file: "video-verses-explained-together",
+    title: "Verses explained together",
   },
 ];
 

@@ -8,6 +8,7 @@ import { Link } from "react-router-dom";
 import { ClothMark } from "../components/Adire";
 import Cartouche from "../components/Cartouche";
 import { StarMark, StarPattern } from "../components/Star";
+import { AppleLogo, GooglePlayLogo } from "../components/StoreLogos";
 
 import "./front.css";
 
@@ -168,8 +169,20 @@ export default function FrontPage() {
                 <b>Free.</b> No ads.
               </li>
               <li>Every word from a real source.</li>
-              <li>Web and Android.</li>
             </ul>
+            <div className="front-stores">
+              <p id="front-stores">Coming soon to</p>
+              <ul aria-labelledby="front-stores">
+                <li>
+                  <GooglePlayLogo />
+                  Google Play
+                </li>
+                <li>
+                  <AppleLogo />
+                  App Store
+                </li>
+              </ul>
+            </div>
           </div>
         </div>
 
@@ -211,7 +224,7 @@ export default function FrontPage() {
 
       <section className="front-more" aria-labelledby="front-more-title">
         <h2 id="front-more-title">More ways to stay with the Qur’an</h2>
-        <p className="front-more-sub">All free, on the web and Android.</p>
+        <p className="front-more-sub">All free.</p>
         <div className="front-cols">
           <article>
             <div className="front-pic" aria-hidden="true">
