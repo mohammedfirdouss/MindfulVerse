@@ -3,7 +3,9 @@
 import { useEffect } from "react";
 import { Link } from "react-router-dom";
 
+import Cartouche from "../components/Cartouche";
 import CopyButton from "../components/CopyButton";
+import { StarPattern } from "../components/Star";
 
 import "./share.css";
 
@@ -24,21 +26,20 @@ const FLYERS = [
 
 const VIDEOS = [
   {
-    about: "Writing a reflection, finding it again and saving it as a PDF.",
-    file: "video-write-it-keep-it",
-    title: "Write it. Keep it.",
+    about: "Progress in stars, your journal as a PDF, and pictures to share.",
+    file: "video-whats-new",
+    title: "What’s new",
   },
   {
-    about:
-      "Listen, reflections from others, a 7-day Khatm plan and verses worded alike.",
-    file: "video-four-new-things",
-    title: "Four new things",
+    about: "See the verses that Ibn Kathir explains as one passage.",
+    file: "video-verses-explained-together",
+    title: "Verses explained together",
   },
 ];
 
 const MESSAGES = [
   {
-    text: "Let’s read a surah together this month. MindfulVerse gives us one place to read, and to share what each verse says to us. It’s free, with no ads: https://mindfulverse.app/circles",
+    text: "Let’s read a surah together this month. MindfulVerse gives us a few verses each week, and each of us reflects in our own words. It’s free, with no ads: https://mindfulverse.app/circles",
     title: "For a group",
   },
   {
@@ -69,6 +70,10 @@ const LOGOS = [
   { file: "mindfulverse-icon", title: "Icon only" },
 ];
 
+/** Strongest at the top right, gone before the words. */
+const fade = (column: number, row: number) =>
+  Math.max(0, (column + 1) / 4 - row * 0.45);
+
 export default function Share() {
   useEffect(() => {
     document.title = "Share MindfulVerse";
@@ -76,6 +81,12 @@ export default function Share() {
 
   return (
     <main className="share" id="main-content">
+      <StarPattern
+        className="share-stars"
+        columns={4}
+        rows={2}
+        opacity={fade}
+      />
       <header className="share-nav">
         <Link to="/welcome" className="share-logo">
           <img
@@ -110,14 +121,14 @@ export default function Share() {
                 height={800}
                 loading="lazy"
               />
-              <a
-                className="btn secondary"
-                href={`/share/${file}.png`}
+              <Cartouche
+                second
+                to={`/share/${file}.png`}
                 download={`mindfulverse-${file}.png`}
-                aria-label={`Save image: ${title}`}
+                label={`Save image: ${title}`}
               >
                 Save image
-              </a>
+              </Cartouche>
               <a
                 className="share-tall"
                 href={`/share/${file}-tall.png`}
@@ -153,14 +164,14 @@ export default function Share() {
               <div>
                 <h3>{title}</h3>
                 <p>{about}</p>
-                <a
-                  className="btn secondary"
-                  href={`/share/${file}.mp4`}
+                <Cartouche
+                  second
+                  to={`/share/${file}.mp4`}
                   download={`mindfulverse-${file}.mp4`}
-                  aria-label={`Save video: ${title}`}
+                  label={`Save video: ${title}`}
                 >
                   Save video
-                </a>
+                </Cartouche>
               </div>
             </li>
           ))}
@@ -175,7 +186,7 @@ export default function Share() {
             <article key={title}>
               <h3>{title}</h3>
               <p className="share-message">{text}</p>
-              <CopyButton label={`Copy message: ${title}`} text={text}>
+              <CopyButton pointed label={`Copy message: ${title}`} text={text}>
                 Copy message
               </CopyButton>
             </article>
@@ -196,13 +207,13 @@ export default function Share() {
             height={904}
             loading="lazy"
           />
-          <a
-            className="btn secondary"
-            href="/share/mindfulverse-poster-a4.pdf"
+          <Cartouche
+            second
+            to="/share/mindfulverse-poster-a4.pdf"
             download="mindfulverse-poster-a4.pdf"
           >
             Save poster (PDF)
-          </a>
+          </Cartouche>
         </div>
       </section>
 
@@ -215,14 +226,14 @@ export default function Share() {
               <div className={onDark ? "on-dark" : undefined}>
                 <img src={`/share/${file}.png`} alt="" />
               </div>
-              <a
-                className="btn secondary"
-                href={`/share/${file}.png`}
+              <Cartouche
+                second
+                to={`/share/${file}.png`}
                 download={`${file}.png`}
-                aria-label={`Save logo: ${title}`}
+                label={`Save logo: ${title}`}
               >
                 {title}
-              </a>
+              </Cartouche>
             </li>
           ))}
         </ul>

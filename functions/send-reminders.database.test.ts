@@ -147,8 +147,8 @@ describe("a scheduled run", () => {
     await scheduled();
     const claimed = { [web(1)]: TODAY, [web(2)]: TODAY };
     expect(seen).toStrictEqual([claimed, claimed]);
-    // The rows, the progress and the claim.
-    expect(query).toHaveBeenCalledTimes(3);
+    // The rows, the progress, the claim and the clean-up.
+    expect(query).toHaveBeenCalledTimes(4);
   });
 
   it("releases only the failed sends, and a later run retries them", async () => {
@@ -203,6 +203,60 @@ describe("a scheduled run", () => {
       sent: 0,
       writeFailed: 1,
     });
+  });
+
+  it("deletes old addresses and counts, and keeps the rest", async () => {
+    const old = "00000000-0000-4000-8000-000000000001";
+    const recent = "00000000-0000-4000-8000-000000000002";
+    await db.exec(`
+      INSERT INTO api_usage (bucket, day, count) VALUES
+        ('ip:192.0.2.1', current_date - 8, 1),
+        ('ip:192.0.2.2', current_date - 7, 1);
+      INSERT INTO circles (code, name, surah, owner_id)
+        VALUES ('abcdef', 'Made up', 18, '${READER}');
+    `);
+    for (const [id, age] of [
+      [old, "12 months 1 day"],
+      [recent, "12 months"],
+    ]) {
+      const day = `(current_date - interval '${age}')::date`;
+      await db.exec(`
+        INSERT INTO active_days (install_id, day, platform)
+          VALUES ('${id}', ${day}, 'web');
+        INSERT INTO circle_members (install_id, circle_code, last_seen)
+          VALUES ('${id}', 'abcdef', ${day});
+        INSERT INTO circle_reflections (install_id, circle_code, day)
+          VALUES ('${id}', 'abcdef', ${day});
+        INSERT INTO surah_feelings (install_id, surah, feeling, day)
+          VALUES ('${id}', 94, 'Hopeful', ${day});
+      `);
+    }
+    await scheduled();
+    const { rows } = await db.query(`
+      SELECT bucket AS kept FROM api_usage
+      UNION ALL SELECT 'opens ' || install_id FROM active_days
+      UNION ALL SELECT 'members ' || install_id FROM circle_members
+      UNION ALL SELECT 'reflections ' || install_id FROM circle_reflections
+      UNION ALL SELECT 'feelings ' || install_id FROM surah_feelings`);
+    expect(rows.map((r) => (r as { kept: string }).kept)).toStrictEqual([
+      "ip:192.0.2.2",
+      `opens ${recent}`,
+      `members ${recent}`,
+      `reflections ${recent}`,
+      `feelings ${recent}`,
+    ]);
+  });
+
+  it("still sends when the clean-up fails", async () => {
+    await subscribe(web(1));
+    vi.mocked(query).mockImplementation(async (sql, values) => {
+      if (sql.includes("api_usage")) {
+        throw new Error("down");
+      }
+      const { rows } = await db.query(sql, values);
+      return rows as never;
+    });
+    await expect(scheduled()).resolves.toMatchObject({ failed: 0, sent: 1 });
   });
 
   it("sends nothing when the claim fails", async () => {

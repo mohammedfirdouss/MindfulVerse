@@ -1,3 +1,5 @@
+-- Rows are deleted after 12 months, so from November 2027 the oldest group also
+-- holds people who started earlier. Leave it out when reading the results.
 WITH firsts AS (
   SELECT install_id, MIN(day) AS cohort_day
   FROM public.active_days

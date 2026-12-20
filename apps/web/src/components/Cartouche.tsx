@@ -33,6 +33,7 @@ function End() {
 export default function Cartouche({
   children,
   to,
+  download,
   label,
   second = false,
   disabled = false,
@@ -40,6 +41,8 @@ export default function Cartouche({
 }: {
   children: string;
   to?: string;
+  /** Saves the file at `to` under this name. */
+  download?: string;
   /** For screen readers, when the words alone don't say enough. */
   label?: string;
   second?: boolean;
@@ -54,6 +57,13 @@ export default function Cartouche({
       <End />
     </>
   );
+  if (to && download) {
+    return (
+      <a href={to} download={download} className={className} aria-label={label}>
+        {body}
+      </a>
+    );
+  }
   return to ? (
     <Link to={to} className={className} aria-label={label} onClick={onClick}>
       {body}

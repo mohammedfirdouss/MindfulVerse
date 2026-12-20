@@ -16,7 +16,7 @@ export default function Privacy() {
     <article className="stack privacy">
       <header>
         <h1>Privacy</h1>
-        <p className="soft">Last updated 17 December 2026</p>
+        <p className="soft">Last updated 20 December 2026</p>
       </header>
 
       <p>
@@ -37,7 +37,7 @@ export default function Privacy() {
       <ul>
         <li>
           <strong>A daily “opened today” signal.</strong> A random number made
-          on your device, the date, whether it is the web app or the Android
+          on your device, the date, whether it is the web, Android or iPhone
           app, and whether you were signed in. If you joined a circle, it also
           has the code of the circle at the top of your list. It is how we count
           how many people come back. It holds no name, email or writing, and it
@@ -56,7 +56,8 @@ export default function Privacy() {
           number kept only for the cloud, so each reader counts once and the
           cloud can’t be linked to your other counts or your account. Totals
           show only once 10 readers have shared. If you untick the box later,
-          nothing new is sent, but words already counted stay in the totals.
+          nothing new is sent, but words already counted stay in the totals for
+          up to 12 months.
         </li>
       </ul>
       <p>
@@ -79,15 +80,24 @@ export default function Privacy() {
         <li>the IP address and the browser or device of each sign-in</li>
         <li>your journal entries</li>
         <li>
-          your progress: the days you opened the app, where you are in each
-          surah and session, the last verse you read, and your khatm plan
+          your progress: the days you opened the app, the furthest verse you
+          reached in each surah, where you are in each session, the last verse
+          you read, and your khatm plan
         </li>
         <li>
           if you turn on the daily reminder, the time and time zone for it and
           the address your browser or phone gives us to send it
         </li>
-        <li>the circles you start: their name, surah and this week’s verses</li>
+        <li>
+          the circles you start: their name, surah, this week’s verses and the
+          surahs read before
+        </li>
       </ul>
+      <p>
+        Some things stay on your device and are not backed up: the mark that you
+        finished a surah, the circles you joined, and writing you have not kept
+        yet.
+      </p>
       <p>
         Only you can read your journal and progress. The database lets each
         account read and change only its own rows. Your journal is not encrypted
@@ -100,7 +110,7 @@ export default function Privacy() {
         If you ask for a <Link to="/developers">developer key</Link>, we store
         your site’s name and address, and a contact email if you give one. We
         also store your IP address, to limit how many keys one person can ask
-        for.
+        for, and delete it after about a week.
       </p>
 
       <h2>Who helps run the app</h2>
@@ -148,20 +158,24 @@ export default function Privacy() {
           reminders and the circles you started from the app straight away. It
           can’t be undone. Copies in our private backups are deleted within 35
           days. If we ever have to restore a backup, we delete your account
-          again.
+          again. What is saved on your device stays there until you clear it.
         </li>
         <li>
           <strong>This device:</strong> clear the site’s data in your browser,
-          or uninstall the Android app.
+          or uninstall the app.
         </li>
         <li>
-          <strong>Your journal, to keep:</strong> on the Journal page, download
-          it as a PDF or as plain text first.
+          <strong>Your journal, to keep:</strong> first, open the Journal page.
+          On the website, download it as a PDF or as plain text. In the Android
+          app, share it as plain text.
         </li>
       </ul>
       <p>
         The anonymous “opened today”, circle and feelings cloud counts can’t be
-        linked back to you, so they are not deleted with an account.
+        linked back to you, so they are not deleted with an account. Each one is
+        deleted 12 months after it was last updated. Copies of these counts, and
+        of IP addresses from developer key requests, can stay in our private
+        backups for up to 35 days more.
       </p>
 
       <h2>Children</h2>

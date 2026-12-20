@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 
+import Cartouche from "./Cartouche";
+
 const COPIED_MS = 2000;
 
 interface CopyButtonProps {
   className?: string;
+  /** The pointed shape of a page's main buttons. */
+  pointed?: boolean;
   /** What a screen reader hears, when "Copy" alone isn't enough. */
   label: string;
   text: string;
@@ -12,6 +16,7 @@ interface CopyButtonProps {
 
 export default function CopyButton({
   className = "",
+  pointed = false,
   label,
   text,
   children = "Copy",
@@ -32,16 +37,23 @@ export default function CopyButton({
     }
   };
 
+  const words = state === "copied" ? "Copied" : children;
   return (
     <>
-      <button
-        type="button"
-        className={`btn ${className}`}
-        aria-label={label}
-        onClick={copy}
-      >
-        {state === "copied" ? "Copied" : children}
-      </button>
+      {pointed ? (
+        <Cartouche second label={label} onClick={copy}>
+          {words}
+        </Cartouche>
+      ) : (
+        <button
+          type="button"
+          className={`btn ${className}`}
+          aria-label={label}
+          onClick={copy}
+        >
+          {words}
+        </button>
+      )}
       <output className="sr-only">
         {state === "copied" ? "Copied to clipboard" : ""}
       </output>

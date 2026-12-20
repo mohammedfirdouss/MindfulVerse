@@ -6,6 +6,9 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { ClothMark } from "../components/Adire";
+import Cartouche from "../components/Cartouche";
+import { StarMark, StarPattern } from "../components/Star";
+import { AppleLogo, GooglePlayLogo } from "../components/StoreLogos";
 
 import "./front.css";
 
@@ -19,7 +22,18 @@ const SIMILAR_VERSE = "37:182";
 
 const KHATM_DAYS = [1, 2, 3, 4, 5, 6, 7];
 const KHATM_TODAY = 3;
-const CIRCLE_READERS = [true, true, true, false, false];
+
+/** The stars beside the phone: strongest at the top right, gone where the
+ *  words are. */
+const fade = (column: number, row: number) =>
+  Math.max(0, Math.min(1, (column + 1) / 7 - row / 9));
+
+function dayTone(n: number) {
+  if (n === KHATM_TODAY) {
+    return "today";
+  }
+  return n < KHATM_TODAY ? "done" : "todo";
+}
 
 function usePageMeta() {
   useEffect(() => {
@@ -82,14 +96,6 @@ function useWordedAlike(): Worded | null {
   return worded;
 }
 
-function DiamondIcon() {
-  return (
-    <svg aria-hidden="true" focusable="false" viewBox="0 0 10 10">
-      <path d="M5 1.2 8.8 5 5 8.8 1.2 5Z" fill="currentColor" />
-    </svg>
-  );
-}
-
 function SimilarPicture() {
   const worded = useWordedAlike();
   return (
@@ -115,7 +121,6 @@ export default function FrontPage() {
   usePageMeta();
   return (
     <main className="front" id="main-content">
-      <div className="front-band" aria-hidden="true" />
       <div className="front-hero">
         <div className="front-copy">
           <header className="front-nav">
@@ -142,10 +147,7 @@ export default function FrontPage() {
           </header>
 
           <div className="front-main">
-            <p className="front-tag">
-              <DiamondIcon />
-              New for Ramadan: a 7-day Khatm plan
-            </p>
+            <p className="front-tag">New for Ramadan: a 7-day Khatm plan</p>
             <h1>
               Sit with one surah.
               <br />
@@ -157,25 +159,40 @@ export default function FrontPage() {
               you did it.
             </p>
             <div className="front-actions">
-              <Link to="/" className="btn front-btn">
-                Start reading
-              </Link>
-              <Link to="/circles" className="btn secondary front-btn">
+              <Cartouche to="/">Start reading</Cartouche>
+              <Cartouche second to="/circles">
                 Start a circle
-              </Link>
+              </Cartouche>
             </div>
             <ul className="front-facts">
               <li>
                 <b>Free.</b> No ads.
               </li>
               <li>Every word from a real source.</li>
-              <li>Web and Android.</li>
             </ul>
+            <div className="front-stores">
+              <p id="front-stores">Coming soon to</p>
+              <ul aria-labelledby="front-stores">
+                <li>
+                  <GooglePlayLogo />
+                  Google Play
+                </li>
+                <li>
+                  <AppleLogo />
+                  App Store
+                </li>
+              </ul>
+            </div>
           </div>
         </div>
 
-        <div className="front-cloth">
-          <ClothMark />
+        <div className="front-side">
+          <StarPattern
+            className="front-stars"
+            columns={8}
+            rows={9}
+            opacity={fade}
+          />
           <figure className="front-stage">
             <div className="front-phone">
               <picture>
@@ -207,21 +224,19 @@ export default function FrontPage() {
 
       <section className="front-more" aria-labelledby="front-more-title">
         <h2 id="front-more-title">More ways to stay with the Qur’an</h2>
-        <p className="front-more-sub">All free, on the web and Android.</p>
+        <p className="front-more-sub">All free.</p>
         <div className="front-cols">
           <article>
             <div className="front-pic" aria-hidden="true">
               <div className="front-circle">
-                <p className="front-circle-k">Your circle is reading</p>
-                <p className="front-circle-name">Al-Kahf</p>
-                <p className="front-circle-s">This week: verses 1 to 10</p>
-                <div className="front-circle-who">
-                  {CIRCLE_READERS.map((done, i) => (
-                    // oxlint-disable-next-line no-array-index-key -- a fixed row
-                    <i key={i} className={done ? "on" : undefined} />
-                  ))}
+                <StarMark n={18} tone="today" size={56} />
+                <div>
+                  <p className="front-small">Your circle is reading</p>
+                  <p className="front-circle-name">Al-Kahf</p>
+                  <p className="front-small">This week: verses 1 to 10</p>
                 </div>
               </div>
+              <p className="front-small">6 reading, 4 reflected this week.</p>
             </div>
             <h3>Read together in a circle</h3>
             <p>
@@ -231,28 +246,16 @@ export default function FrontPage() {
           </article>
           <article>
             <div className="front-pic" aria-hidden="true">
+              <p className="front-day">Day 3 of 7. Today: manzil 3</p>
               <div className="front-days">
-                <p>Day 3 of 7. Today: manzil 3</p>
-                <div className="front-days-row">
-                  {KHATM_DAYS.map((n) => {
-                    let state = "";
-                    if (n < KHATM_TODAY) {
-                      state = "on";
-                    } else if (n === KHATM_TODAY) {
-                      state = "today";
-                    }
-                    return (
-                      <span key={n} className={state || undefined}>
-                        <em>{n}</em>
-                      </span>
-                    );
-                  })}
-                </div>
+                {KHATM_DAYS.map((n) => (
+                  <StarMark key={n} n={n} tone={dayTone(n)} />
+                ))}
               </div>
             </div>
             <h3>Finish the Qur’an this Ramadan</h3>
             <p>
-              30 days, a juz a day. Or 7 days, a manzil a day. Tap Done when
+              30 days, a juz a day. Or 7 days, a manzil a day. Mark it done when
               you’ve read it.
             </p>
           </article>
