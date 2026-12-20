@@ -103,13 +103,7 @@ export function VerseWords({ ayah }: { ayah: Ayah }) {
             justifyContent: "center",
           }}
         >
-          <Text
-            style={{
-              color: colors.indigo,
-              fontSize: 15,
-              textDecorationLine: "underline",
-            }}
-          >
+          <Text style={{ color: colors.indigo, fontSize: 15 }}>
             Show all {pairs.length} words
           </Text>
         </Pressable>

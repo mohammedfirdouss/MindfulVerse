@@ -32,9 +32,7 @@ export default function IntroSections({ text }: { text: string }) {
           )
         )}
       </div>
-      <p className="muted" style={{ fontSize: "0.8rem", margin: 0 }}>
-        {INTRO_CREDIT}
-      </p>
+      <p className="muted intro-credit">{INTRO_CREDIT}</p>
     </div>
   );
 }

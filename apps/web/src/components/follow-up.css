@@ -1,15 +1,13 @@
-/* Home follow-up: one calm card asking how a week-old tadabbur action went. */
+/* Home follow-up: asks how a week-old tadabbur action went. */
 .followup {
-  margin: 0 0 18px;
-  max-width: none;
   transition: opacity 0.6s ease;
 }
 .followup.leaving {
   opacity: 0;
 }
 .followup-title {
-  margin: 2px 0 10px;
-  font-size: 1.1rem;
+  margin: 0 0 10px;
+  font-size: 1.25rem;
 }
 .followup-quote {
   margin: 0 0 14px;
@@ -18,39 +16,32 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
   overflow-wrap: anywhere;
+  font-family: var(--font-text);
+}
+.followup-question {
+  margin: 0;
+  font-weight: 600;
+  color: var(--indigo-deep);
 }
 .followup-answers {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-}
-.followup-answers .btn,
-.followup-actions .btn {
-  min-height: 44px;
-  padding-left: 8px;
-  padding-right: 8px;
-}
-.followup-actions {
   display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 12px;
+  flex-wrap: wrap;
+  gap: 0 24px;
 }
-.followup-quiet {
-  margin-top: 8px;
+.followup-quiet .link-btn.home-word {
+  color: var(--ink-soft);
 }
-.followup-quiet .btn {
-  min-height: 44px;
-  font-size: 0.92rem;
-  color: var(--ink-soft, var(--ink));
+.followup .field-input {
+  padding: 8px 0;
+  border-width: 0 0 1px;
+  border-radius: 0;
+  background: none;
+}
+.followup .field-input:focus {
+  box-shadow: 0 1px 0 var(--indigo);
 }
 @media (prefers-reduced-motion: reduce) {
   .followup {
     transition: none;
   }
-}
-.followup-question {
-  margin: 0 0 8px;
-  font-weight: 600;
-  color: var(--indigo-deep);
 }

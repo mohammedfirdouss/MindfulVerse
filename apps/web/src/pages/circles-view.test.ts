@@ -5,6 +5,8 @@ import {
   circleShareMessage,
   circleShareUrl,
   circleSummary,
+  passagePlace,
+  passageStars,
   portionValue,
   whatsappUrl,
 } from "./circles-view";
@@ -106,5 +108,34 @@ describe("portion values", () => {
     expect(portionValue({ verse: null, verseEnd: null })).toBe("");
     expect(portionValue({ verse: 7, verseEnd: null })).toBe("7");
     expect(portionValue({ verse: 7, verseEnd: 12 })).toBe("7-12");
+  });
+});
+
+describe("passage stars", () => {
+  const passages = [
+    { from: 1, to: 6 },
+    { from: 7, to: 12 },
+    { from: 13, to: 17 },
+  ];
+
+  it("finds the passage the circle has reached", () => {
+    expect(passagePlace(passages, { verse: 7, verseEnd: 12 })).toBe(2);
+    expect(passagePlace(passages, { verse: 14, verseEnd: null })).toBe(3);
+  });
+
+  it("is unknown for a whole surah, a wider portion or no passages", () => {
+    expect(passagePlace(passages, { verse: null, verseEnd: null })).toBeNull();
+    expect(passagePlace(passages, { verse: 5, verseEnd: 9 })).toBeNull();
+    expect(passagePlace([], { verse: 1, verseEnd: 6 })).toBeNull();
+  });
+
+  it("shows every passage up to thirty", () => {
+    expect(passageStars(18, 9)).toHaveLength(18);
+    expect(passageStars(30, 30)).toHaveLength(30);
+  });
+
+  it("shows only the row around the current one above thirty", () => {
+    expect(passageStars(141, 9)).toStrictEqual([7, 8, 9, 10, 11, 12]);
+    expect(passageStars(31, 31)).toStrictEqual([26, 27, 28, 29, 30, 31]);
   });
 });

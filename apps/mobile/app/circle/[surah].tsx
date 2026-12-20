@@ -20,7 +20,7 @@ import { ActivityIndicator, View } from "react-native";
 
 import { resolveCircleLink } from "../../src/components/Circles/circleModel";
 import { space, useTheme } from "../../src/theme";
-import { Button, Text } from "../../src/ui";
+import { CartoucheButton, Text } from "../../src/ui";
 
 const deps = {
   fetch: fetchCircle,
@@ -78,7 +78,7 @@ export default function CircleLink() {
   return (
     <View
       style={{
-        alignItems: "center",
+        alignItems: failure ? "flex-start" : "center",
         backgroundColor: colors.cotton,
         flex: 1,
         gap: space.md,
@@ -88,27 +88,23 @@ export default function CircleLink() {
     >
       {failure ? (
         <>
-          <Text
-            variant="soft"
-            accessibilityRole="alert"
-            style={{ textAlign: "center" }}
-          >
+          <Text variant="soft" accessibilityRole="alert">
             {failure.message}
           </Text>
           {failure.full ? (
-            <Button
+            <CartoucheButton
               title="Go to Circles"
               onPress={() => router.replace("/circles")}
             />
           ) : null}
           {failure.retry ? (
-            <Button
+            <CartoucheButton
               title="Try again"
               onPress={() => setAttempt((n) => n + 1)}
             />
           ) : null}
-          <Button
-            kind="ghost"
+          <CartoucheButton
+            second
             title="Go home"
             onPress={() => router.replace("/")}
           />

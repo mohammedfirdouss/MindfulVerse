@@ -13,6 +13,9 @@ import {
   INVITE_FULL_NOTE,
   inviteMessage,
   inviteUrl,
+  leadCircle,
+  passagePlace,
+  passageRows,
   portionChoiceLabel,
   portionChoices,
   portionValue,
@@ -315,6 +318,51 @@ describe(resolveCircleLink, () => {
       retry: false,
     });
     expect(d.join).not.toHaveBeenCalled();
+  });
+});
+
+describe("passages reached", () => {
+  // Verses 6 to 8 have no passage in the source.
+  const themed = [
+    { from: 1, theme: "one", to: 5 },
+    { from: 9, theme: "two", to: 20 },
+    { from: 21, theme: "three", to: 110 },
+  ];
+  const at = (verse: number | null, verseEnd: number | null = null) =>
+    passagePlace(themed, { surah: 18, verse, verseEnd }, 110);
+
+  it("counts the passage the circle is on, gaps included", () => {
+    expect(at(1, 5)).toStrictEqual({ number: 1, total: 4 });
+    expect(at(6, 8)).toStrictEqual({ number: 2, total: 4 });
+    expect(at(9, 20)).toStrictEqual({ number: 3, total: 4 });
+  });
+
+  it("places a verse inside a passage", () => {
+    expect(at(30)).toStrictEqual({ number: 4, total: 4 });
+  });
+
+  it("says nothing when the place isn't known", () => {
+    expect(at(null)).toBeNull();
+    expect(at(200)).toBeNull();
+    expect(passagePlace([], circle, 110)).toBeNull();
+    expect(passagePlace(themed, circle, undefined)).toBeNull();
+  });
+
+  it("shows every row up to 30 passages, then only the current one", () => {
+    expect(passageRows({ number: 9, total: 30 }, 6)).toHaveLength(5);
+    expect(passageRows({ number: 12, total: 31 }, 6)).toStrictEqual([
+      [7, 8, 9, 10, 11, 12],
+    ]);
+    expect(passageRows({ number: 31, total: 31 }, 6)).toStrictEqual([[31]]);
+  });
+
+  it("leads with the first owned circle that has a next week", () => {
+    const own = { ...circle, code: "own234", verse: 1, verseEnd: 5 };
+    const done = { ...circle, code: "end234", verse: 21, verseEnd: 110 };
+    const all = new Map([[18, themed]]);
+    const entries = circleEntries([circle], [done, own]);
+    expect(leadCircle(entries, all, surahs)).toBe("own234");
+    expect(leadCircle(circleEntries([circle], []), all, surahs)).toBeNull();
   });
 });
 

@@ -20,10 +20,13 @@ import { passageLine } from "@mindfulverse/core/surahReflection";
 import type { SurahMeta } from "@mindfulverse/core/types";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { Alert, Pressable, Share, View } from "react-native";
+import type { ReactNode } from "react";
+import { ActivityIndicator, Alert, Pressable, Share, View } from "react-native";
+import type { ViewStyle } from "react-native";
 
 import { fonts, space, useTheme } from "../../theme";
-import { Button, Card, Text } from "../../ui";
+import { Button, CartoucheButton, Star, Text } from "../../ui";
+import { ChevronIcon } from "../../ui/icons";
 import { FormError } from "../Account/parts";
 import { CircleForm } from "./CircleForm";
 import {
@@ -33,19 +36,19 @@ import {
   FULL_NOTE,
   inviteMessage,
   inviteUrl,
+  passagePlace,
   qrCaption,
   qrLabel,
   readTogetherLine,
 } from "./circleModel";
 import type { CircleEntry } from "./circleModel";
 import { CircleQr } from "./CircleQr";
+import { PassageStars } from "./PassageStars";
 import { useCircleCountLine } from "./useCircleCount";
 
 type Mode = "view" | "edit" | "confirm-delete";
 
 const SMALL = { fontSize: 15.5, lineHeight: 22 } as const;
-const ROW = { flexDirection: "row", flexWrap: "wrap", gap: space.sm } as const;
-const QUIET_ROW = { ...ROW, columnGap: 20, rowGap: 0 } as const;
 const SHARE_FAILED = "Couldn’t open the share sheet.";
 
 async function shareCircle(
@@ -60,45 +63,124 @@ async function shareCircle(
   }
 }
 
-/** A light, unboxed text action (web: .circle-quiet); `danger` is red, and
- *  a `toggle` (the questions) is bold with no underline. */
+/** A text action; `danger` is red. */
 function QuietAction({
   title,
   danger = false,
-  expanded,
+  busy = false,
+  style,
   onPress,
 }: {
   title: string;
   danger?: boolean;
-  expanded?: boolean;
+  busy?: boolean;
+  style?: ViewStyle;
   onPress: () => void;
 }) {
-  const toggle = expanded !== undefined;
   const { colors } = useTheme();
+  const color = danger ? colors.kola : colors.indigo;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={toggle ? { expanded } : undefined}
-      hitSlop={8}
+      accessibilityState={{ busy, disabled: busy }}
+      disabled={busy}
       onPress={onPress}
-      style={({ pressed }) => ({
-        justifyContent: "center",
-        minHeight: 44,
-        opacity: pressed ? 0.6 : 1,
-        paddingHorizontal: 0,
-      })}
+      style={({ pressed }) => [
+        {
+          alignItems: "center",
+          flexDirection: "row",
+          gap: space.sm,
+          minHeight: 44,
+          minWidth: 44,
+          opacity: pressed ? 0.6 : 1,
+        },
+        style,
+      ]}
     >
+      {busy ? <ActivityIndicator color={color} /> : null}
       <Text
         style={{
-          ...SMALL,
-          color: danger ? colors.kola : colors.indigo,
-          fontFamily: toggle ? fonts.readSemiBold : fonts.read,
-          textDecorationLine: toggle ? "none" : "underline",
+          color,
+          fontFamily: fonts.readMedium,
+          fontSize: 16,
+          lineHeight: 24,
         }}
       >
         {title}
       </Text>
     </Pressable>
+  );
+}
+
+/** A full-width row under a thin line. With `expanded` it opens what is below
+ *  it; without, its chevron points onwards. */
+function ActionRow({
+  title,
+  strong = false,
+  expanded,
+  onPress,
+}: {
+  title: string;
+  /** A heading's colour and weight, not an action's. */
+  strong?: boolean;
+  expanded?: boolean;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  const turn = expanded ? "-90deg" : "90deg";
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={expanded === undefined ? undefined : { expanded }}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        alignItems: "center",
+        borderTopColor: colors.line,
+        borderTopWidth: 1,
+        flexDirection: "row",
+        gap: space.md,
+        justifyContent: "space-between",
+        minHeight: 54,
+        opacity: pressed ? 0.6 : 1,
+        paddingVertical: space.sm,
+      })}
+    >
+      <Text
+        style={{
+          color: strong ? colors.indigoDeep : colors.indigo,
+          flexShrink: 1,
+          fontFamily: strong ? fonts.readSemiBold : fonts.readMedium,
+          fontSize: 16,
+          lineHeight: 24,
+        }}
+      >
+        {title}
+      </Text>
+      <View
+        style={{
+          transform: [{ rotate: expanded === undefined ? "0deg" : turn }],
+        }}
+      >
+        <ChevronIcon color={colors.inkFaint} />
+      </View>
+    </Pressable>
+  );
+}
+
+/** One circle's part of the page, below a thin line when it isn't the first. */
+function Section({ first, children }: { first: boolean; children: ReactNode }) {
+  const { colors } = useTheme();
+  return (
+    <View
+      style={{
+        borderTopColor: colors.lineStrong,
+        borderTopWidth: first ? 0 : 1,
+        gap: space.md,
+        paddingTop: first ? space.sm : space.xl,
+      }}
+    >
+      {children}
+    </View>
   );
 }
 
@@ -109,6 +191,9 @@ export function CircleCard({
   passages,
   showOnHomeLabel,
   initialQr,
+  first,
+  main,
+  onEditing,
   onSaved,
   onDeleted,
 }: {
@@ -118,6 +203,10 @@ export function CircleCard({
   passages: Map<number, Passage[]>;
   showOnHomeLabel: boolean;
   initialQr: boolean;
+  first: boolean;
+  /** Draws this circle's button as the page's main one. */
+  main: boolean;
+  onEditing: (editing: boolean) => void;
   onSaved: (circle: Circle) => void;
   onDeleted: (code: string) => void;
 }) {
@@ -134,10 +223,10 @@ export function CircleCard({
     entries: CircleHistoryEntry[];
   }>();
   const surahPassages = passages.get(circle.surah) ?? [];
+  const ayahCount = surahs.get(circle.surah)?.ayahCount;
   const passage = currentPassage(surahPassages, circle);
-  const next = owned
-    ? nextPassage(surahPassages, circle, surahs.get(circle.surah)?.ayahCount)
-    : null;
+  const place = passagePlace(surahPassages, circle, ayahCount);
+  const next = owned ? nextPassage(surahPassages, circle, ayahCount) : null;
   const countLine = useCircleCountLine(circle);
   const together =
     history?.code === circle.code
@@ -188,50 +277,83 @@ export function CircleCard({
     setError(ok ? null : SHARE_FAILED);
   }
 
+  function changeMode(to: Mode) {
+    setMode(to);
+    onEditing(to === "edit");
+  }
+
   if (mode === "edit") {
     return (
-      <Card>
+      <Section first={first}>
         <Text variant="h2">{`Edit ${circle.name}`}</Text>
         <CircleForm
           surahs={surahList}
           passages={passages}
           initial={circle}
+          main={main}
           submitTitle="Save changes"
-          onCancel={() => setMode("view")}
+          onCancel={() => changeMode("view")}
           onSubmit={async (draft) => {
             const result = await updateCircle(circle.code, draft);
             if (result.ok) {
               onSaved(result.value);
-              setMode("view");
+              changeMode("view");
             }
             return result;
           }}
         />
-      </Card>
+      </Section>
     );
   }
 
+  const NextButton = main ? CartoucheButton : Button;
   return (
-    <Card accessibilityLabel={circle.name}>
+    <Section first={first}>
       <View style={{ gap: 2 }}>
         {onHome && showOnHomeLabel ? (
           <Text variant="eyebrow">On Home</Text>
         ) : null}
-        <Text style={{ fontFamily: fonts.readSemiBold }}>{circle.name}</Text>
-        <Text variant="soft" style={SMALL}>
+        <Text
+          variant="h1"
+          maxFontSizeMultiplier={1.6}
+          style={{ marginBottom: 2 }}
+        >
+          {circle.name}
+        </Text>
+        <Text
+          style={{ ...SMALL, fontFamily: fonts.readMedium, fontSize: 16.5 }}
+        >
           {circleSummary(circle, surahs)}
         </Text>
         {passage ? (
           <Text
             variant="soft"
-            style={{ ...SMALL, fontFamily: fonts.textItalic }}
+            style={{
+              fontFamily: fonts.textItalic,
+              fontSize: 16,
+              lineHeight: 24,
+            }}
           >
             {passage.theme}
           </Text>
         ) : null}
       </View>
-      {countLine || together ? (
+
+      {place ? <PassageStars place={place} /> : null}
+      {place || countLine || together ? (
         <View style={{ gap: 2 }}>
+          {place ? (
+            <Text
+              style={{
+                color: colors.indigoDeep,
+                fontFamily: fonts.readSemiBold,
+                fontSize: 16.5,
+                lineHeight: 24,
+              }}
+            >
+              {`Passage ${place.number} of ${place.total}`}
+            </Text>
+          ) : null}
           {countLine ? (
             <Text variant="soft" style={SMALL}>
               {countLine}
@@ -245,14 +367,15 @@ export function CircleCard({
         </View>
       ) : null}
 
-      {owned && surahFinished(circle, surahs.get(circle.surah)?.ayahCount) ? (
+      {owned && surahFinished(circle, ayahCount) ? (
         <Text variant="soft" style={SMALL}>
           {FINISHED_SURAH}
         </Text>
       ) : null}
       {next ? (
         <View style={{ alignItems: "flex-start", gap: space.xs }}>
-          <Button
+          <NextButton
+            kind={main ? undefined : "ghost"}
             title="Next week’s verses"
             busy={moving}
             onPress={() => void moveOn(next)}
@@ -263,22 +386,33 @@ export function CircleCard({
         </View>
       ) : null}
 
-      <View style={{ alignItems: "flex-start", gap: space.xs }}>
-        <QuietAction
+      <View style={{ borderBottomColor: colors.line, borderBottomWidth: 1 }}>
+        <ActionRow
+          strong
           title="Questions for when you meet"
           expanded={discuss}
           onPress={() => setDiscuss((v) => !v)}
         />
         {discuss ? (
-          <View style={{ alignItems: "flex-start", gap: space.xs }}>
+          <View
+            style={{
+              alignItems: "flex-start",
+              gap: space.sm,
+              paddingBottom: space.sm,
+            }}
+          >
             {DISCUSSION_QUESTIONS.map((q, i) => (
-              <Text key={q} style={SMALL}>
-                {`${i + 1}. ${q}`}
-              </Text>
+              <View
+                key={q}
+                accessible
+                accessibilityLabel={`${i + 1}. ${q}`}
+                style={{ alignItems: "center", flexDirection: "row", gap: 12 }}
+              >
+                <Star label={i + 1} size={32} tone="plain" />
+                <Text style={{ ...SMALL, flexShrink: 1 }}>{q}</Text>
+              </View>
             ))}
-            <Button
-              kind="ghost"
-              title="Read and reflect on your own first"
+            <Pressable
               accessibilityRole="link"
               onPress={() =>
                 router.push({
@@ -292,27 +426,40 @@ export function CircleCard({
                   pathname: "/tadabbur/[surah]",
                 })
               }
-            />
+              style={({ pressed }) => ({
+                justifyContent: "center",
+                minHeight: 44,
+                opacity: pressed ? 0.6 : 1,
+              })}
+            >
+              <Text
+                style={{
+                  color: colors.indigo,
+                  fontFamily: fonts.readMedium,
+                  fontSize: 16,
+                  lineHeight: 24,
+                }}
+              >
+                Read and reflect on your own first
+              </Text>
+            </Pressable>
           </View>
         ) : null}
-      </View>
 
-      <View style={{ gap: space.sm }}>
-        <View style={ROW}>
-          <Button
-            kind="secondary"
-            title="Share link"
-            onPress={() => void share()}
-          />
-          <Button
-            kind="secondary"
-            title="QR code"
-            accessibilityState={{ expanded: qrOpen }}
-            onPress={() => setQrOpen((v) => !v)}
-          />
-        </View>
+        <ActionRow title="Share link" onPress={() => void share()} />
+        <ActionRow
+          title="QR code"
+          expanded={qrOpen}
+          onPress={() => setQrOpen((v) => !v)}
+        />
         {qrOpen ? (
-          <View style={{ alignItems: "flex-start", gap: space.sm }}>
+          <View
+            style={{
+              alignItems: "flex-start",
+              gap: space.sm,
+              paddingBottom: space.md,
+            }}
+          >
             <CircleQr
               url={inviteUrl(circle.code)}
               label={qrLabel(circle.name)}
@@ -322,71 +469,91 @@ export function CircleCard({
             </Text>
           </View>
         ) : null}
-      </View>
 
-      {mode === "confirm-delete" ? (
-        <View style={{ gap: space.sm }}>
-          <Text variant="soft" style={SMALL}>
-            {deleteLine(circle.name)}
-          </Text>
-          <View style={ROW}>
-            <Button
-              title="Delete"
-              busy={busy}
-              onPress={() => void remove()}
-              style={{
-                backgroundColor: colors.kola,
-                borderColor: colors.kola,
-              }}
-            />
-            <Button
-              kind="ghost"
-              title="Keep it"
-              disabled={busy}
-              onPress={() => setMode("view")}
-            />
+        <View
+          style={{
+            borderTopColor: colors.line,
+            borderTopWidth: 1,
+            paddingVertical: space.xs,
+          }}
+        >
+          {mode === "confirm-delete" ? (
+            <Text variant="soft" style={{ ...SMALL, paddingTop: space.sm }}>
+              {deleteLine(circle.name)}
+            </Text>
+          ) : null}
+          <View
+            style={{
+              alignItems: "center",
+              columnGap: 24,
+              flexDirection: "row",
+              flexWrap: "wrap",
+            }}
+          >
+            {mode === "confirm-delete" ? (
+              <>
+                <QuietAction
+                  title="Delete"
+                  danger
+                  busy={busy}
+                  onPress={() => void remove()}
+                />
+                <Button
+                  kind="ghost"
+                  title="Keep it"
+                  disabled={busy}
+                  onPress={() => changeMode("view")}
+                />
+              </>
+            ) : (
+              <>
+                {onHome ? null : (
+                  <QuietAction
+                    title={joined ? "Show on Home" : "Join on this phone"}
+                    onPress={() =>
+                      setError(joinCircle(circle) ? null : FULL_NOTE)
+                    }
+                  />
+                )}
+                {owned ? (
+                  <QuietAction
+                    title="Edit"
+                    onPress={() => changeMode("edit")}
+                  />
+                ) : null}
+                {joined ? (
+                  <QuietAction
+                    title="Leave"
+                    onPress={() =>
+                      Alert.alert(
+                        `Leave ${circle.name}?`,
+                        "You can join again with its link.",
+                        [
+                          { style: "cancel", text: "Stay" },
+                          {
+                            onPress: () => leaveCircle(circle.code),
+                            style: "destructive",
+                            text: "Leave",
+                          },
+                        ]
+                      )
+                    }
+                  />
+                ) : null}
+                {owned ? (
+                  <QuietAction
+                    title="Delete"
+                    danger
+                    style={{ marginLeft: "auto" }}
+                    onPress={() => changeMode("confirm-delete")}
+                  />
+                ) : null}
+              </>
+            )}
           </View>
         </View>
-      ) : (
-        <View style={QUIET_ROW}>
-          {onHome ? null : (
-            <QuietAction
-              title={joined ? "Show on Home" : "Join on this phone"}
-              onPress={() => setError(joinCircle(circle) ? null : FULL_NOTE)}
-            />
-          )}
-          {owned ? (
-            <QuietAction title="Edit" onPress={() => setMode("edit")} />
-          ) : null}
-          {joined ? (
-            <QuietAction
-              title="Leave"
-              onPress={() =>
-                Alert.alert(
-                  `Leave ${circle.name}?`,
-                  "You can join again with its link.",
-                  [
-                    { style: "cancel", text: "Stay" },
-                    {
-                      onPress: () => leaveCircle(circle.code),
-                      style: "destructive",
-                      text: "Leave",
-                    },
-                  ]
-                )
-              }
-            />
-          ) : null}
-          {owned ? (
-            <QuietAction
-              title="Delete"
-              danger
-              onPress={() => setMode("confirm-delete")}
-            />
-          ) : null}
-        </View>
-      )}
+      </View>
       <FormError message={error} />
-    </Card>
+    </Section>
   );
 }

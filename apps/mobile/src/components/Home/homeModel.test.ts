@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { greeting, readDesc, streakLine } from "./homeModel";
+import { greeting, readDesc, streakLine, streakStars } from "./homeModel";
 
 describe(greeting, () => {
   it("follows the hour like web", () => {
@@ -20,6 +20,31 @@ describe(streakLine, () => {
     expect(streakLine(0)).toBeNull();
     expect(streakLine(1)).toBeNull();
     expect(streakLine(2)).toBe("Day 2 of returning to the Qur’an");
+  });
+});
+
+describe(streakStars, () => {
+  it("ends the run with today", () => {
+    expect(streakStars(2)).toStrictEqual([
+      "done",
+      "today",
+      "todo",
+      "todo",
+      "todo",
+      "todo",
+      "todo",
+    ]);
+  });
+
+  it("stays at a week for longer runs", () => {
+    const week = [...Array.from({ length: 6 }, () => "done"), "today"];
+    expect(streakStars(7)).toStrictEqual(week);
+    expect(streakStars(40)).toStrictEqual(week);
+  });
+
+  it("has no stars without a run, as on a welcome back", () => {
+    expect(streakStars(0)).toStrictEqual([]);
+    expect(streakStars(1)).toStrictEqual([]);
   });
 });
 

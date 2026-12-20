@@ -14,10 +14,11 @@ import type { SyncStatus } from "@mindfulverse/core/sync/engine";
 // only backs up your journal and progress across devices.
 import { useEffect, useState } from "react";
 
-import { ClothMark, Diamond } from "../components/Adire";
+import Cartouche from "../components/Cartouche";
 import CodeInput from "../components/CodeInput";
 import ConfirmDialog from "../components/ConfirmDialog";
 import { feedbackHref } from "../components/FeedbackLink";
+import MainAction from "../components/MainAction";
 import ReminderSetting from "../components/ReminderSetting";
 import {
   ExportIcon,
@@ -27,6 +28,7 @@ import {
   SunIcon,
 } from "../components/SettingIcons";
 import { SettingRow } from "../components/SettingRow";
+import { StarMark, StarPattern } from "../components/Star";
 import { disableReminder } from "../lib/push";
 import { getTheme, setTheme } from "../lib/theme";
 import type { Theme } from "../lib/theme";
@@ -43,6 +45,7 @@ import {
 } from "../platform/neon";
 import type { SignInOutcome } from "../platform/neon";
 
+import "../components/line-rows.css";
 import "./account.css";
 
 const MIN_PASSWORD_LENGTH = 8;
@@ -325,7 +328,7 @@ export default function Account() {
     </p>
   );
   const message = notice && (
-    <p className="notice-wash account-notice" role="status">
+    <p className="account-notice" role="status">
       {notice}
     </p>
   );
@@ -335,85 +338,68 @@ export default function Account() {
     return (
       <div className="account account-in">
         <h1 className="sr-only">Your account</h1>
-        <section className="cloth account-plate" aria-label="Signed in as">
-          <Diamond
-            n={[...name][0]?.toLocaleUpperCase() ?? ""}
-            className="account-initial"
-          />
+        <section className="account-plate" aria-label="Signed in as">
+          <StarMark n={[...name][0]?.toLocaleUpperCase() ?? ""} size={76} />
           <div className="account-who">
             <p className="account-name">{name}</p>
             {user.name && <p className="account-email">{user.email}</p>}
+            <p className="account-status" role="status">
+              {statusLabel(status)}
+            </p>
           </div>
-          <div className="account-sync">
-            <p role="status">{statusLabel(status)}</p>
-            <button
-              type="button"
-              className="btn cloth-quiet"
-              onClick={() => void syncNow()}
-              disabled={status === "syncing"}
-            >
-              Sync now
-            </button>
-          </div>
+          <button
+            type="button"
+            className="link-btn"
+            onClick={() => void syncNow()}
+            disabled={status === "syncing"}
+          >
+            Sync now
+          </button>
         </section>
 
         <div className="account-settings">
           {message}
           {problem}
           {status === "switched-account" && (
-            <div className="notice-wash stack">
+            <div className="account-ask">
               <p>
                 This device has entries from another account. Nothing syncs
                 until you choose.
               </p>
               <div className="account-choices">
-                <button
-                  type="button"
-                  className="btn"
+                <MainAction
                   disabled={busy}
                   onClick={() => void resolveSwitch("merge")}
                 >
                   Merge them
-                </button>
-                <button
-                  type="button"
-                  className="btn secondary"
+                </MainAction>
+                <Cartouche
+                  second
                   disabled={busy}
                   onClick={() => setAsking("fresh")}
                 >
                   Start fresh
-                </button>
+                </Cartouche>
               </div>
             </div>
           )}
 
-          <div className="set-group">
+          <div className="line-rows">
             <ReminderSetting key={reminderRound} />
             <Appearance />
-          </div>
-          <div className="set-group">
             <SettingRow
               icon={<ExportIcon />}
               title="Export your journal"
               note="As a PDF or plain text"
               to="/journal"
             />
-            <SettingRow
-              icon={<MailIcon />}
-              title="Send feedback"
-              href={feedbackHref("About my MindfulVerse account")}
-            />
-            <SettingRow icon={<ShieldIcon />} title="Privacy" to="/privacy" />
-            <SettingRow
-              icon={<ShieldIcon />}
-              title="Terms of use"
-              to="/terms"
-            />
+            <HelpRows subject="About my MindfulVerse account" />
           </div>
+          <DeviceNote />
           <div className="account-leave">
             <button
               type="button"
-              className="btn secondary"
+              className="link-btn"
               onClick={() => void signOut()}
               disabled={busy}
             >
@@ -421,14 +407,13 @@ export default function Account() {
             </button>
             <button
               type="button"
-              className="btn ghost account-delete"
+              className="link-btn account-delete"
               onClick={() => setDeleting({ email: user.email, id: user.id })}
               disabled={busy}
             >
               Delete account
             </button>
           </div>
-          <DeviceNote />
         </div>
 
         {deleting && (
@@ -468,36 +453,31 @@ export default function Account() {
   const codeStep = pendingVerification || (mode === "reset" && resetCodeSent);
   return (
     <div className={`account account-out${codeStep ? " account-code" : ""}`}>
-      <section className="cloth account-welcome">
-        <ClothMark />
-        <div>
-          <p className="account-welcome-title">Your journal, on every device</p>
-          <p className="cloth-soft">
-            An account backs up what you write. You also need one to start a
-            circle or get a daily reminder. Everything else works without one.
-          </p>
-        </div>
+      <section className="account-welcome">
+        <StarPattern columns={6} rows={1} />
+        <p className="account-welcome-title">Your journal, on every device</p>
+        <p className="soft">
+          An account backs up what you write. You also need one to start a
+          circle or get a daily reminder. Everything else works without one.
+        </p>
       </section>
 
       <div className="account-form">
-        <div className="account-form-head">
-          <h1>{title}</h1>
-          {!codeStep && <ThemeSwitch label="Appearance" />}
-        </div>
+        <h1>{title}</h1>
         {message}
 
         {!codeStep && mode !== "reset" && (
           <>
             <button
               type="button"
-              className="btn secondary account-wide"
+              className="link-btn account-google"
               onClick={() => void google()}
               disabled={busy}
             >
               <GoogleMark />
               Continue with Google
             </button>
-            <div className="or-divider">or use your email</div>
+            <p className="account-or">or use your email</p>
           </>
         )}
 
@@ -535,6 +515,7 @@ export default function Account() {
                 id="account-email"
                 className="field-input"
                 type="email"
+                placeholder="you@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 autoComplete="email"
@@ -576,15 +557,7 @@ export default function Account() {
                   {showPassword ? "Hide" : "Show"}
                 </button>
               </div>
-              {mode === "signin" ? (
-                <button
-                  type="button"
-                  className="link-btn account-forgot"
-                  onClick={() => switchMode("reset")}
-                >
-                  Forgot your password?
-                </button>
-              ) : (
+              {mode !== "signin" && (
                 <p className="field-note" id="account-password-note">
                   At least {MIN_PASSWORD_LENGTH} characters
                 </p>
@@ -598,7 +571,7 @@ export default function Account() {
             </p>
           )}
           {problem}
-          <button className="btn account-wide" type="submit" disabled={busy}>
+          <MainAction disabled={busy}>
             {busy
               ? "Please wait…"
               : pendingVerification
@@ -610,10 +583,19 @@ export default function Account() {
                     : resetCodeSent
                       ? "Save and sign in"
                       : "Email me a code"}
-          </button>
+          </MainAction>
         </form>
 
         <div className="account-switch soft">
+          {mode === "signin" && !pendingVerification && (
+            <button
+              type="button"
+              className="link-btn"
+              onClick={() => switchMode("reset")}
+            >
+              Forgot your password?
+            </button>
+          )}
           {codeStep && (
             <p>
               No email? Check your spam folder, or{" "}
@@ -655,10 +637,32 @@ export default function Account() {
             </p>
           )}
         </div>
-
-        {!codeStep && <DeviceNote />}
       </div>
+
+      {!codeStep && (
+        <>
+          <div className="line-rows">
+            <Appearance />
+            <HelpRows subject="Feedback on MindfulVerse" />
+          </div>
+          <DeviceNote />
+        </>
+      )}
     </div>
+  );
+}
+
+function HelpRows({ subject }: { subject: string }) {
+  return (
+    <>
+      <SettingRow
+        icon={<MailIcon />}
+        title="Send feedback"
+        href={feedbackHref(subject)}
+      />
+      <SettingRow icon={<ShieldIcon />} title="Privacy" to="/privacy" />
+      <SettingRow icon={<ShieldIcon />} title="Terms of use" to="/terms" />
+    </>
   );
 }
 
@@ -673,45 +677,30 @@ function DeviceNote() {
 }
 
 /** Light or night. Lives here rather than as a floating button on every page. */
-function ThemeSwitch({
-  label,
-  onChoose,
-}: {
-  label: string;
-  onChoose?: (t: Theme) => void;
-}) {
+function Appearance() {
   const [theme, setThemeState] = useState<Theme>(getTheme);
   const choose = (t: Theme) => {
     setTheme(t);
     setThemeState(t);
-    onChoose?.(t);
   };
-  return (
-    <fieldset className="segments" aria-label={label}>
-      {(["light", "dark"] as const).map((t) => (
-        <label key={t}>
-          <input
-            type="radio"
-            name="appearance"
-            checked={theme === t}
-            onChange={() => choose(t)}
-          />
-          <span>{t === "light" ? "Light" : "Night"}</span>
-        </label>
-      ))}
-    </fieldset>
-  );
-}
-
-/** Signed in, it is one of the settings. */
-function Appearance() {
-  const [theme, setThemeState] = useState<Theme>(getTheme);
   return (
     <SettingRow
       icon={theme === "light" ? <SunIcon /> : <MoonIcon />}
       title="Appearance"
     >
-      <ThemeSwitch label="Appearance" onChoose={setThemeState} />
+      <fieldset className="account-tabs" aria-label="Appearance">
+        {(["light", "dark"] as const).map((t) => (
+          <label key={t}>
+            <input
+              type="radio"
+              name="appearance"
+              checked={theme === t}
+              onChange={() => choose(t)}
+            />
+            <span>{t === "light" ? "Light" : "Night"}</span>
+          </label>
+        ))}
+      </fieldset>
     </SettingRow>
   );
 }

@@ -104,3 +104,41 @@ export function checkCircleForm(
   }
   return { draft: { name, surah, verse, verseEnd: end }, ok: true };
 }
+
+interface Range {
+  from: number;
+  to: number;
+}
+
+/** Where the circle's portion sits in the surah's passages, counted from 1.
+ *  Null for a whole surah, or a portion that isn't inside one passage. */
+export function passagePlace(
+  passages: Range[],
+  { verse, verseEnd }: PortionOf
+): number | null {
+  if (verse === null) {
+    return null;
+  }
+  const end = verseEnd ?? verse;
+  const exact = passages.findIndex((p) => p.from === verse && p.to === end);
+  const index =
+    exact === -1
+      ? passages.findIndex((p) => p.from <= verse && p.to >= end)
+      : exact;
+  return index === -1 ? null : index + 1;
+}
+
+export const STAR_COLUMNS = 6;
+const MAX_STARS = 30;
+
+/** The passage numbers drawn as stars: all of them, or only the row around
+ *  the current one in a surah with more than thirty. */
+export function passageStars(total: number, current: number): number[] {
+  const whole = total <= MAX_STARS;
+  const rowStart = Math.floor((current - 1) / STAR_COLUMNS) * STAR_COLUMNS + 1;
+  const first = whole ? 1 : Math.min(rowStart, total - STAR_COLUMNS + 1);
+  return Array.from(
+    { length: whole ? total : STAR_COLUMNS },
+    (_, i) => first + i
+  );
+}

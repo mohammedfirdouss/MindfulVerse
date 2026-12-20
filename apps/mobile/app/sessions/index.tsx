@@ -10,8 +10,9 @@ import { ActivityIndicator, Pressable, View } from "react-native";
 
 import { sessionRows } from "../../src/components/Sessions/logic";
 import type { SessionRow } from "../../src/components/Sessions/logic";
+import { wordActions } from "../../src/components/Tadabbur/layout";
 import { fonts, space, useTheme } from "../../src/theme";
-import { Button, Card, LinkPressable, Screen, Text } from "../../src/ui";
+import { Button, LinkPressable, Screen, Text } from "../../src/ui";
 import { ChevronIcon } from "../../src/ui/icons";
 
 type Status =
@@ -29,27 +30,14 @@ function stateWords(row: SessionRow): string {
   return sessionStatusText(KIND[row.state], row.step, row.session.steps.length);
 }
 
-function StateLabel({ row }: { row: SessionRow }) {
-  const { colors } = useTheme();
-  return (
-    <Text
-      variant="muted"
-      style={row.state === "inProgress" ? { color: colors.indigo } : undefined}
-    >
-      {stateWords(row)}
-    </Text>
-  );
-}
-
 function Row({ row, first }: { row: SessionRow; first: boolean }) {
   const { colors } = useTheme();
+  const state = stateWords(row);
   return (
     <LinkPressable
       href={`/sessions/${row.session.id}`}
       accessibilityLabel={
-        stateWords(row)
-          ? `${row.session.theme}. ${stateWords(row)}`
-          : row.session.theme
+        state ? `${row.session.theme}. ${state}` : row.session.theme
       }
       style={({ pressed }) => ({
         alignItems: "center",
@@ -63,16 +51,29 @@ function Row({ row, first }: { row: SessionRow; first: boolean }) {
         paddingVertical: 12,
       })}
     >
-      <Text
-        style={{
-          color: colors.ink,
-          flex: 1,
-          fontFamily: fonts.readMedium,
-        }}
-      >
-        {row.session.theme}
-      </Text>
-      <StateLabel row={row} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text
+          style={{
+            fontFamily: fonts.readSemiBold,
+            fontSize: 17.5,
+            lineHeight: 24,
+          }}
+        >
+          {row.session.theme}
+        </Text>
+        {state ? (
+          <Text
+            style={{
+              color:
+                row.state === "inProgress" ? colors.indigo : colors.inkFaint,
+              fontSize: 14,
+              lineHeight: 20,
+            }}
+          >
+            {state}
+          </Text>
+        ) : null}
+      </View>
       <ChevronIcon color={colors.inkFaint} />
     </LinkPressable>
   );
@@ -192,19 +193,19 @@ export default function Sessions() {
       ) : null}
 
       {status.kind === "error" ? (
-        <Card>
+        <View style={{ gap: space.md }}>
           <Text variant="h2">We couldn’t reach the sessions</Text>
           <Text variant="muted">
             Something interrupted them loading. Try again in a moment.
           </Text>
-          <View style={{ alignItems: "flex-start" }}>
+          <View style={wordActions}>
             <Button
-              kind="secondary"
+              kind="ghost"
               title="Try again"
               onPress={() => setAttempt((x) => x + 1)}
             />
           </View>
-        </Card>
+        </View>
       ) : null}
 
       {status.kind === "ready" && rows.length === 0 ? (

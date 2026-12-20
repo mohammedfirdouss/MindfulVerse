@@ -37,7 +37,7 @@ export default function FeelingCloud({ surah }: { surah: number }) {
     return (
       <button
         type="button"
-        className="btn ghost fc-reveal"
+        className="link-btn tad-word"
         onClick={() => void load()}
       >
         {CLOUD_COPY.reveal}
@@ -65,7 +65,7 @@ export default function FeelingCloud({ surah }: { surah: number }) {
           <p className="muted fc-note">{CLOUD_COPY.offline}</p>
           <button
             type="button"
-            className="btn ghost"
+            className="link-btn tad-word"
             onClick={() => void load()}
           >
             {CLOUD_COPY.retry}

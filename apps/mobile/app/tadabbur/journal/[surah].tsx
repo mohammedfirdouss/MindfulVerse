@@ -1,4 +1,8 @@
-import { loadSurahAyahs, loadSurahs } from "@mindfulverse/core/data";
+import {
+  loadSurahAyahs,
+  loadSurahs,
+  parseVerseKey,
+} from "@mindfulverse/core/data";
 import { getEntries } from "@mindfulverse/core/journal";
 import {
   buildJournalText,
@@ -36,14 +40,18 @@ import { openTab } from "../../../src/openTab";
 import { space, useTheme } from "../../../src/theme";
 import {
   Button,
-  Card,
+  CartoucheButton,
   Screen,
   SettingGroup,
   SettingRow,
+  Star,
   Text,
 } from "../../../src/ui";
 import { FadeRise, useReducedMotion } from "../../../src/ui/FadeRise";
 import { TadabburIcon } from "../../../src/ui/icons";
+
+/** Set apart by space; each entry inside has its own thin line. */
+const SECTION = { gap: space.md, marginTop: space.md } as const;
 
 type Exporting = "pdf" | "txt" | null;
 
@@ -123,17 +131,17 @@ function SurahJournalPage({ surah }: { surah: number | null }) {
     return (
       <Screen edges="bottom">
         <Stack.Screen options={{ title: "Journal" }} />
-        <Card>
+        <View style={{ gap: space.sm }}>
           <Text variant="h2">That surah isn’t here</Text>
           <Text variant="muted">That surah doesn’t exist.</Text>
           <View style={{ alignItems: "flex-start" }}>
             <Button
-              kind="secondary"
+              kind="ghost"
               title="Back to your reflections"
               onPress={() => openTab(router, "/journal")}
             />
           </View>
-        </Card>
+        </View>
       </Screen>
     );
   }
@@ -180,7 +188,13 @@ function SurahJournalPage({ surah }: { surah: number | null }) {
       <FadeRise reduce={reduce} style={{ gap: space.md }}>
         <View>
           <Text variant="eyebrow">{name}</Text>
-          <Text variant="h1">{surahPageLabel(name)}</Text>
+          <Text
+            variant="h1"
+            maxFontSizeMultiplier={1.6}
+            style={{ fontSize: 30, lineHeight: 36 }}
+          >
+            {surahPageLabel(name)}
+          </Text>
         </View>
 
         {page.isEmpty ? (
@@ -201,16 +215,24 @@ function SurahJournalPage({ surah }: { surah: number | null }) {
           </View>
         ) : (
           <>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
-              <Button
+            <View
+              style={{
+                alignItems: "center",
+                flexDirection: "row",
+                flexWrap: "wrap",
+                columnGap: 10,
+                rowGap: 4,
+              }}
+            >
+              <CartoucheButton
                 title={exporting === "pdf" ? "Making your PDF…" : "Save as PDF"}
                 accessibilityHint="Makes a PDF of this page and opens the share sheet"
                 busy={exporting === "pdf"}
                 disabled={exporting !== null}
                 onPress={() => void exportPage("pdf")}
               />
-              <Button
-                kind="secondary"
+              <CartoucheButton
+                second
                 title="Plain text"
                 accessibilityHint="Opens the share sheet with this page as plain text"
                 busy={exporting === "txt"}
@@ -228,16 +250,16 @@ function SurahJournalPage({ surah }: { surah: number | null }) {
             ) : null}
 
             {page.intention ? (
-              <Card>
+              <View style={SECTION}>
                 <Text variant="eyebrow" accessibilityRole="header">
                   My intention
                 </Text>
                 <IntentionQuote body={page.intention.body} />
-              </Card>
+              </View>
             ) : null}
 
             {page.reflections.length > 0 ? (
-              <Card>
+              <View style={SECTION}>
                 <Text
                   variant="h2"
                   accessibilityRole="header"
@@ -248,11 +270,11 @@ function SurahJournalPage({ surah }: { surah: number | null }) {
                 {page.reflections.map((item) => (
                   <VerseItem key={item.entry.id} item={item} />
                 ))}
-              </Card>
+              </View>
             ) : null}
 
             {research.length > 0 ? (
-              <Card>
+              <View style={SECTION}>
                 <Text
                   variant="h2"
                   accessibilityRole="header"
@@ -263,20 +285,30 @@ function SurahJournalPage({ surah }: { surah: number | null }) {
                 {research.map((r) => (
                   <LookIntoItem key={r.entryId} note={r} surah={surah} />
                 ))}
-              </Card>
+              </View>
             ) : null}
 
             {page.verses.map((v) => {
               const ayah = byKey.get(v.verseKey);
               return (
-                <Card key={v.verseKey}>
-                  <Text
-                    variant="eyebrow"
+                <View key={v.verseKey} style={SECTION}>
+                  <View
+                    accessible
                     accessibilityRole="header"
                     accessibilityLabel={`Verse ${v.verseKey}`}
+                    style={{
+                      alignItems: "center",
+                      flexDirection: "row",
+                      gap: 12,
+                    }}
                   >
-                    {v.verseKey}
-                  </Text>
+                    <Star
+                      label={parseVerseKey(v.verseKey).ayah}
+                      size={44}
+                      tone="plain"
+                    />
+                    <Text variant="h2">{v.verseKey}</Text>
+                  </View>
                   {ayah ? (
                     <Text variant="translation" selectable>
                       {ayah.translation}
@@ -285,12 +317,12 @@ function SurahJournalPage({ surah }: { surah: number | null }) {
                   {v.items.map((item) => (
                     <VerseItem key={item.entry.id} item={item} />
                   ))}
-                </Card>
+                </View>
               );
             })}
 
             {page.also.length > 0 ? (
-              <Card>
+              <View style={SECTION}>
                 <Text
                   variant="h2"
                   style={{ fontSize: 19.5, lineHeight: 26 }}
@@ -298,7 +330,7 @@ function SurahJournalPage({ surah }: { surah: number | null }) {
                 {page.also.map((e) => (
                   <AlsoItem key={e.id} entry={e} />
                 ))}
-              </Card>
+              </View>
             ) : null}
           </>
         )}

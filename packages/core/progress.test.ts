@@ -36,7 +36,9 @@ import {
   recordSurahTadabbur,
   putSurahAside,
   recordVisit,
+  surahMarks,
   surahResumeAyah,
+  surahVerses,
   yourSurah,
   replaceLocalProgress,
 } from "./progress";
@@ -100,6 +102,12 @@ describe(latestSurahTadabbur, () => {
     recordSurahTadabbur(2, 4);
     vi.useRealTimers();
     expect(latestSurahTadabbur()).toStrictEqual({ ayah: 4, surah: 2 });
+  });
+
+  it("says the verse last opened, not the furthest", () => {
+    recordSurahTadabbur(2, 30);
+    recordSurahTadabbur(2, 10);
+    expect(surahVerses()).toStrictEqual(new Map([[2, 10]]));
   });
 
   it("keeps the furthest ayah while refreshing the time", () => {
@@ -229,5 +237,65 @@ describe(continueReading, () => {
     expect(continueReading({ ayah: 7, surah: 18 }, undefined)).toBe(
       "Continue Surah 18, verse 7"
     );
+  });
+});
+
+describe(surahMarks, () => {
+  it("marks nothing before a surah is pondered", () => {
+    expect(surahMarks().size).toBe(0);
+  });
+
+  it("tells the surah being pondered from others begun and finished", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(1000);
+    recordSurahTadabbur(2, 10);
+    vi.setSystemTime(2000);
+    recordSurahTadabbur(112, 4, true);
+    vi.setSystemTime(3000);
+    recordSurahTadabbur(18, 5);
+    vi.useRealTimers();
+    expect(surahMarks()).toStrictEqual(
+      new Map([
+        [2, "started"],
+        [18, "current"],
+        [112, "done"],
+      ])
+    );
+  });
+
+  it("waits for the last verse to be finished", () => {
+    recordSurahTadabbur(112, 4);
+    expect(surahMarks().get(112)).toBe("current");
+  });
+
+  it("doesn't count going back from the last verse as finishing", () => {
+    recordSurahTadabbur(112, 4);
+    recordSurahTadabbur(112, 3);
+    expect(surahMarks().get(112)).toBe("current");
+  });
+
+  it("keeps a finished surah finished while it is read again", () => {
+    recordSurahTadabbur(112, 4, true);
+    recordSurahTadabbur(112, 1);
+    recordSurahTadabbur(112, 2);
+    putSurahAside(112);
+    expect(surahMarks().get(112)).toBe("done");
+  });
+
+  it("keeps a surah finished elsewhere finished when read again here", () => {
+    replaceLocalProgress({
+      ...getLocalProgress(),
+      surahTadabbur: { "103": { ayah: 3, updatedAt: 5 } },
+    });
+    recordSurahTadabbur(103, 1);
+    expect(surahMarks().get(103)).toBe("done");
+  });
+
+  it("counts a surah finished on another device", () => {
+    replaceLocalProgress({
+      ...getLocalProgress(),
+      surahTadabbur: { "103": { ayah: 3, updatedAt: 5 } },
+    });
+    expect(surahMarks().get(103)).toBe("done");
   });
 });

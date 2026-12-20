@@ -7,7 +7,7 @@ import type { Ayah } from "@mindfulverse/core/types";
 import { useEffect, useState } from "react";
 import { Text as RNText, View } from "react-native";
 
-import { fonts, radius, space, useTheme } from "../../theme";
+import { fonts, space, useTheme } from "../../theme";
 import { ArabicText, Text } from "../../ui";
 
 /** The verses explained together with this one. Just the verse itself until
@@ -37,29 +37,6 @@ export function useTafsirGroup(ayah: Ayah, indexed: readonly number[]): Ayah[] {
   return surah.length === 0 ? [ayah] : tafsirGroup(indexed, surah, ayah.ayah);
 }
 
-/** Says which verses a text covers: "You are reading the tafsir of 4 ayat…". */
-export function TafsirLine({ children }: { children: string }) {
-  const { colors } = useTheme();
-  return (
-    <View
-      style={{
-        alignSelf: "stretch",
-        backgroundColor: colors.indigoWash,
-        borderRadius: radius.md,
-        paddingHorizontal: space.md,
-        paddingVertical: 11,
-      }}
-    >
-      <Text
-        accessibilityRole="header"
-        style={{ color: colors.indigo, fontFamily: fonts.readMedium }}
-      >
-        {children}
-      </Text>
-    </View>
-  );
-}
-
 export function TafsirGroup({ group }: { group: Ayah[] }) {
   const { colors } = useTheme();
   const line = tafsirReadingLine(group);
@@ -68,7 +45,12 @@ export function TafsirGroup({ group }: { group: Ayah[] }) {
   }
   return (
     <View style={{ alignSelf: "stretch", gap: space.sm }}>
-      <TafsirLine>{line}</TafsirLine>
+      <Text
+        accessibilityRole="header"
+        style={{ color: colors.indigo, fontFamily: fonts.readMedium }}
+      >
+        {line}
+      </Text>
       <ArabicText selectable accessibilityLanguage="ar" scale={0.85}>
         {group.map((a) => (
           <RNText key={a.verseKey}>

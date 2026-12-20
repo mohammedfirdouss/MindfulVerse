@@ -184,7 +184,7 @@ export default function FollowUpCard({
   return (
     <section
       aria-label="Follow-up"
-      className={`card followup${phase === "kept" ? "" : " fade-rise"}${fading ? " leaving" : ""}`}
+      className={`home-section followup${phase === "kept" ? "" : " fade-rise"}${fading ? " leaving" : ""}`}
     >
       {phase === "kept" ? (
         <p
@@ -198,7 +198,7 @@ export default function FollowUpCard({
         </p>
       ) : (
         <>
-          <p className="eyebrow">A week on</p>
+          <p className="home-small">A week on</p>
           <h2 className="followup-title">{heading}</h2>
           <p className="soft" style={{ margin: "0 0 4px" }}>
             You wrote:
@@ -219,7 +219,7 @@ export default function FollowUpCard({
                   <button
                     key={a}
                     type="button"
-                    className="btn secondary"
+                    className="link-btn home-word"
                     onClick={() => {
                       setAnswer(a);
                       setPhase("note");
@@ -230,7 +230,11 @@ export default function FollowUpCard({
                 ))}
               </div>
               <div className="followup-quiet">
-                <button type="button" className="btn ghost" onClick={skip}>
+                <button
+                  type="button"
+                  className="link-btn home-word"
+                  onClick={skip}
+                >
                   {FOLLOW_UP_COPY.later}
                 </button>
               </div>
@@ -253,7 +257,7 @@ export default function FollowUpCard({
               <div className="followup-actions">
                 <button
                   type="button"
-                  className="btn"
+                  className="link-btn home-word"
                   onClick={() => finish(note)}
                 >
                   {FOLLOW_UP_COPY.keep}

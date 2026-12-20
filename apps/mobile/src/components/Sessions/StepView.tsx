@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 
 import { space, useTheme } from "../../theme";
-import { ArabicText, Card, Diamond, Text } from "../../ui";
+import { ArabicText, Star, Text } from "../../ui";
 import { FadeRise } from "../../ui/FadeRise";
 import { verseLabel } from "./logic";
 import { TafsirDisclosure } from "./TafsirDisclosure";
@@ -35,12 +35,16 @@ function VerseBlock({
           importantForAccessibility="no-hide-descendants"
           accessibilityElementsHidden
         >
-          <Diamond label={parseVerseKey(ayah.verseKey).ayah} />
+          <Star
+            label={parseVerseKey(ayah.verseKey).ayah}
+            size={42}
+            tone="plain"
+          />
         </View>
-        <Text variant="eyebrow">{verseLabel(ayah.verseKey, surahNames)}</Text>
-        <View
-          style={{ backgroundColor: colors.indigoWash, flex: 1, height: 2 }}
-        />
+        <Text variant="eyebrow" style={{ flexShrink: 1 }}>
+          {verseLabel(ayah.verseKey, surahNames)}
+        </Text>
+        <View style={{ backgroundColor: colors.line, flex: 1, height: 1 }} />
       </View>
       <ArabicText
         scale={arabicScale}
@@ -104,9 +108,7 @@ export function StepView({
         </View>
       ) : null}
       {status.kind === "error" ? (
-        <Card>
-          <Text variant="muted">Couldn’t load these verses. Try again.</Text>
-        </Card>
+        <Text variant="muted">Couldn’t load these verses. Try again.</Text>
       ) : null}
       {status.kind === "ready"
         ? status.ayahs.map((a, i) => (
@@ -125,17 +127,17 @@ export function StepView({
         : null}
 
       {step.reflection ? (
-        <Card
+        <View
           style={{
-            backgroundColor: colors.cottonRaised,
-            borderColor: colors.lineStrong,
-            borderWidth: 1,
+            borderTopColor: colors.line,
+            borderTopWidth: 1,
             gap: space.sm,
+            paddingTop: space.lg,
           }}
         >
           <Text variant="eyebrow">Sit with this</Text>
           <Text>{step.reflection}</Text>
-        </Card>
+        </View>
       ) : null}
 
       <TafsirDisclosure verseKeys={step.verseKeys} surahNames={surahNames} />

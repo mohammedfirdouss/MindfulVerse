@@ -79,14 +79,7 @@ export default function VerseSheet({
           <p className="translation" style={{ margin: "0 0 6px" }}>
             {ayah.translation}
           </p>
-          <div
-            style={{
-              alignItems: "center",
-              display: "flex",
-              flexWrap: "wrap",
-              gap: 18,
-            }}
-          >
+          <div className="read-actions">
             <button
               type="button"
               className="commentary-open"

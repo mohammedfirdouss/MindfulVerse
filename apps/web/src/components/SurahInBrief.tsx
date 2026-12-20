@@ -44,15 +44,15 @@ export default function SurahInBrief({
     return null;
   }
   return (
-    <section className="card in-brief" aria-label={IN_BRIEF_HEADING}>
-      <details className="fold in-brief-fold">
+    <section className="tad-section" aria-label={IN_BRIEF_HEADING}>
+      <details className="fold">
         <summary>
-          <span className="in-brief-heading">{IN_BRIEF_HEADING}</span>
           <span className="fold-range">{`${passages.length} ${
             passages.length === 1 ? "passage" : "passages"
           }`}</span>
+          <span>{IN_BRIEF_HEADING}</span>
         </summary>
-        <div className="stack">
+        <div className="stack in-brief">
           <p className="muted" style={{ margin: 0 }}>
             {IN_BRIEF_LEAD}
           </p>

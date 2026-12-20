@@ -1,12 +1,13 @@
 import type { ReadView } from "@mindfulverse/core/readingPrefs";
 // The reader's control row: the Translation / Reading switch in plain sight,
-// "Aa" for the text size sheet, and the numbered diamond for a small "go to a
-// verse" sheet. Everything else stays off the page.
+// "Aa" for the text size sheet, and the # star for a small "go to a verse"
+// sheet. Everything else stays off the page.
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 
 import ReadingControls from "./ReadingControls";
 import Sheet from "./Sheet";
+import { StarMark } from "./Star";
 
 type Panel = "display" | "jump" | null;
 
@@ -49,63 +50,49 @@ export default function ReaderTools({
 
   return (
     <>
-      <div className="view-switch" role="group" aria-label="View">
-        <button
-          type="button"
-          className="view-switch-btn"
-          aria-pressed={view === "translation"}
-          onClick={() => onView("translation")}
-        >
-          Translation
-        </button>
-        <button
-          type="button"
-          className="view-switch-btn"
-          aria-pressed={view === "reading"}
-          onClick={() => onView("reading")}
-        >
-          Reading
-        </button>
-      </div>
-      <div className="reader-tools">
-        {onJump && (
+      <div className="read-tabs">
+        <div className="read-tabs-group" role="group" aria-label="View">
           <button
             type="button"
-            className="reader-tool"
-            aria-label="Go to a verse"
-            aria-haspopup="dialog"
-            title="Go to a verse"
-            onClick={() => setPanel("jump")}
+            className="read-tab"
+            aria-pressed={view === "translation"}
+            onClick={() => onView("translation")}
           >
-            <svg
-              width="30"
-              height="30"
-              viewBox="0 0 40 40"
-              aria-hidden="true"
-              focusable="false"
-            >
-              <path
-                d="M20 2 38 20 20 38 2 20Z"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-              />
-            </svg>
-            <span className="reader-tool-hash" aria-hidden="true">
-              #
-            </span>
+            Translation
           </button>
-        )}
-        <button
-          type="button"
-          className="reader-tool reader-tool-aa"
-          aria-label="Text size"
-          aria-haspopup="dialog"
-          title="Text size"
-          onClick={() => setPanel("display")}
-        >
-          <span aria-hidden="true">Aa</span>
-        </button>
+          <button
+            type="button"
+            className="read-tab"
+            aria-pressed={view === "reading"}
+            onClick={() => onView("reading")}
+          >
+            Reading
+          </button>
+        </div>
+        <div className="read-tools">
+          {onJump && (
+            <button
+              type="button"
+              className="read-tool"
+              aria-label="Go to a verse"
+              aria-haspopup="dialog"
+              title="Go to a verse"
+              onClick={() => setPanel("jump")}
+            >
+              <StarMark n="#" size={31} />
+            </button>
+          )}
+          <button
+            type="button"
+            className="read-tool"
+            aria-label="Text size"
+            aria-haspopup="dialog"
+            title="Text size"
+            onClick={() => setPanel("display")}
+          >
+            <span aria-hidden="true">Aa</span>
+          </button>
+        </div>
       </div>
 
       {panel === "display" && (
@@ -117,7 +104,7 @@ export default function ReaderTools({
           <ReadingControls sizeKey={sizeKey} onSize={onSize} />
           <button
             type="button"
-            className="btn secondary display-done"
+            className="read-word read-done"
             onClick={() => setPanel(null)}
           >
             Done
@@ -161,11 +148,11 @@ function JumpForm({ max, onGo }: { max: number; onGo: (n: number) => void }) {
   }
 
   return (
-    <form className="jump-form" onSubmit={submit} noValidate>
-      <label className="display-choice-label" htmlFor="jump-n">
+    <form onSubmit={submit} noValidate>
+      <label className="read-jump-label" htmlFor="jump-n">
         Verse number
       </label>
-      <div className="jump-row">
+      <div className="read-field read-jump-field">
         <input
           ref={inputRef}
           id="jump-n"
@@ -179,15 +166,14 @@ function JumpForm({ max, onGo }: { max: number; onGo: (n: number) => void }) {
             setHint("");
           }}
           placeholder={`1–${max}`}
-          className="field-input"
           aria-describedby="jump-hint"
           aria-invalid={hint ? true : undefined}
         />
-        <button type="submit" className="btn">
+        <button type="submit" className="read-word">
           Go
         </button>
       </div>
-      <p id="jump-hint" className="display-choice-hint" role="alert">
+      <p id="jump-hint" className="soft read-jump-hint" role="alert">
         {hint}
       </p>
     </form>

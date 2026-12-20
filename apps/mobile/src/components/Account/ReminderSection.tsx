@@ -18,8 +18,9 @@ import {
 } from "../../reminder";
 import { NOT_ALLOWED } from "../../reminderModel";
 import { space, useTheme } from "../../theme";
-import { Button, SettingRow } from "../../ui";
+import { Button, CartoucheButton, SettingRow } from "../../ui";
 import { BellIcon } from "../../ui/icons";
+import { SETTING_INDENT } from "../../ui/SettingRow";
 import { DEFAULT_REMINDER_TIME, notificationsBlocked } from "./logic";
 import { FormError, LinkButton, Small } from "./parts";
 import { TimeStepper } from "./TimeStepper";
@@ -222,8 +223,7 @@ export function ReminderSection() {
         style={{
           gap: space.sm,
           paddingBottom: space.sm,
-          paddingLeft: 50,
-          paddingRight: 14,
+          paddingLeft: SETTING_INDENT,
         }}
       >
         {blocked && !reminderOn ? (
@@ -233,7 +233,7 @@ export function ReminderSection() {
             </Small>
             <Button
               title="Open settings"
-              kind="secondary"
+              kind="ghost"
               onPress={() => void Linking.openSettings().catch(() => {})}
               accessibilityHint="Opens this app's system settings"
             />
@@ -260,12 +260,13 @@ export function ReminderSection() {
                   gap: space.md,
                 }}
               >
-                <Button
+                <CartoucheButton
                   title="Save"
                   busy={busy}
                   onPress={() => void saveTime()}
                 />
-                <LinkButton
+                <CartoucheButton
+                  second
                   title="Cancel"
                   disabled={busy}
                   onPress={() => setReminderTime(savedTime)}

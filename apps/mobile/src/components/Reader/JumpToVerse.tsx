@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { TextInput, View } from "react-native";
+import { Platform, View } from "react-native";
 
-import { fonts, radius, space, useTheme } from "../../theme";
-import { Button, Text } from "../../ui";
+import { space } from "../../theme";
+import { CartoucheButton, Text } from "../../ui";
+import { LineInput } from "./LineInput";
 
 /** The "Go to a verse" sheet body: number field + Go (the keyboard's Go key
  *  submits too). Keeps its own input state so typing doesn't re-render the
@@ -14,7 +15,6 @@ export function JumpToVerse({
   max: number;
   onJump: (n: number) => void;
 }) {
-  const { colors } = useTheme();
   const [value, setValue] = useState("");
   const [hint, setHint] = useState("");
   function go() {
@@ -31,9 +31,14 @@ export function JumpToVerse({
         Verse number
       </Text>
       <View
-        style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}
+        style={{
+          alignItems: "center",
+          flexDirection: "row",
+          flexWrap: "wrap",
+          gap: space.md,
+        }}
       >
-        <TextInput
+        <LineInput
           value={value}
           onChangeText={(t) => {
             setValue(t.replaceAll(/\D/gu, ""));
@@ -42,30 +47,19 @@ export function JumpToVerse({
           onSubmitEditing={go}
           autoFocus
           keyboardType="number-pad"
-          returnKeyType="go"
+          // On iOS this floats a second Go button above the number pad.
+          returnKeyType={Platform.OS === "android" ? "go" : undefined}
           maxLength={3}
           placeholder={`1–${max}`}
-          placeholderTextColor={colors.inkFaint}
           accessibilityLabel="Verse number"
           accessibilityHint={`1 to ${max}`}
-          style={{
-            backgroundColor: colors.cotton,
-            borderColor: colors.lineStrong,
-            borderRadius: radius.md,
-            borderWidth: 1,
-            color: colors.ink,
-            fontFamily: fonts.read,
-            fontSize: 18,
-            minHeight: 48,
-            paddingHorizontal: 12,
-            width: 120,
-          }}
+          boxStyle={{ flexBasis: 120, flexGrow: 0, flexShrink: 1 }}
+          style={{ fontSize: 18 }}
         />
-        <Button
+        <CartoucheButton
           title="Go"
           onPress={go}
           accessibilityLabel="Go to verse"
-          style={{ minHeight: 48, paddingHorizontal: 22, paddingVertical: 8 }}
         />
       </View>
       <Text

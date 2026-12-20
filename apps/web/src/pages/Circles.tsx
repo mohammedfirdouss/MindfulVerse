@@ -1,4 +1,5 @@
 import {
+  coveredPassages,
   currentPassage,
   DISCUSSION_QUESTIONS,
   nextPassage,
@@ -34,9 +35,13 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Link } from "react-router-dom";
 
+import { ChevronIcon } from "../components/Adire";
+import Cartouche from "../components/Cartouche";
 import CircleCount from "../components/CircleCount";
+import CirclePassages from "../components/CirclePassages";
 import CircleQr from "../components/CircleQr";
-import ClothLead from "../components/ClothLead";
+import MainAction from "../components/MainAction";
+import { StarMark } from "../components/Star";
 import {
   checkCircleForm,
   CIRCLES_INTRO,
@@ -44,6 +49,7 @@ import {
   circleShareUrl,
   circleSummary,
   FINISHED_SURAH,
+  passagePlace,
   portionValue,
   PRIVACY_LINE,
   whatsappUrl,
@@ -78,6 +84,7 @@ function CircleForm({
   surahs,
   passages,
   submitLabel,
+  main,
   onSubmit,
   onCancel,
 }: {
@@ -85,6 +92,8 @@ function CircleForm({
   surahs: SurahMap;
   passages: PassageMap;
   submitLabel: string;
+  /** Whether it has the page's one pointed button. */
+  main: boolean;
   onSubmit: (draft: CircleDraft) => Promise<string | null>;
   onCancel?: () => void;
 }) {
@@ -125,7 +134,7 @@ function CircleForm({
     setValues((v) => ({ ...v, [key]: value }));
 
   return (
-    <form className="circle-form stack" onSubmit={(e) => void submit(e)}>
+    <form className="circle-form" onSubmit={(e) => void submit(e)}>
       <label className="field" htmlFor={`${id}-name`}>
         <span className="field-label">Circle name</span>
         <input
@@ -195,11 +204,22 @@ function CircleForm({
         </p>
       )}
       <div className="circle-actions">
-        <button type="submit" className="btn" disabled={busy}>
-          {busy ? "Saving…" : submitLabel}
-        </button>
-        {onCancel && (
-          <button type="button" className="btn secondary" onClick={onCancel}>
+        {main ? (
+          <MainAction disabled={busy}>
+            {busy ? "Saving…" : submitLabel}
+          </MainAction>
+        ) : (
+          <button type="submit" className="link-btn" disabled={busy}>
+            {busy ? "Saving…" : submitLabel}
+          </button>
+        )}
+        {onCancel && main && (
+          <Cartouche second onClick={onCancel}>
+            Cancel
+          </Cartouche>
+        )}
+        {onCancel && !main && (
+          <button type="button" className="link-btn" onClick={onCancel}>
             Cancel
           </button>
         )}
@@ -239,32 +259,32 @@ function ShareActions({
 
   return (
     <div className="circle-share">
-      <div className="circle-actions">
-        <button
-          type="button"
-          className="btn secondary"
-          aria-live="polite"
-          onClick={() => void copy()}
-        >
-          {copyNote ?? "Copy link"}
-        </button>
-        <a
-          className="btn secondary"
-          href={whatsappUrl(message)}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          WhatsApp
-        </a>
-        <button
-          type="button"
-          className="btn secondary"
-          aria-expanded={qrOpen}
-          onClick={onToggleQr}
-        >
-          QR code
-        </button>
-      </div>
+      <button
+        type="button"
+        className="circle-row"
+        aria-live="polite"
+        onClick={() => void copy()}
+      >
+        {copyNote ?? "Copy link"}
+      </button>
+      <a
+        className="circle-row"
+        href={whatsappUrl(message)}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        WhatsApp
+        <ChevronIcon />
+      </a>
+      <button
+        type="button"
+        className="circle-row is-fold"
+        aria-expanded={qrOpen}
+        onClick={onToggleQr}
+      >
+        QR code
+        <ChevronIcon />
+      </button>
       {qrOpen && (
         <figure className="circle-qr-figure">
           <CircleQr url={url} label={`QR code to join ${circle.name}`} />
@@ -288,6 +308,8 @@ function CircleCard({
   onHome,
   showOnHomeLabel,
   initialQr,
+  main,
+  onEditing,
   onSaved,
   onDeleted,
 }: {
@@ -299,6 +321,9 @@ function CircleCard({
   onHome: boolean;
   showOnHomeLabel: boolean;
   initialQr: boolean;
+  /** Whether it has the page's one pointed button. */
+  main: boolean;
+  onEditing: (code: string, editing: boolean) => void;
   onSaved: (circle: Circle) => void;
   onDeleted: (code: string) => void;
 }) {
@@ -311,10 +336,11 @@ function CircleCard({
   const [finished, setFinished] = useState<number[]>([]);
   const surahName = nameOf(surahs, circle.surah);
   const surahPassageList = passages.get(circle.surah) ?? [];
+  const ayahCount = surahs.get(circle.surah)?.ayahCount;
+  const stops = ayahCount ? coveredPassages(surahPassageList, ayahCount) : [];
+  const place = passagePlace(stops, circle);
   const passage = currentPassage(surahPassageList, circle);
-  const next = owned
-    ? nextPassage(surahPassageList, circle, surahs.get(circle.surah)?.ayahCount)
-    : null;
+  const next = owned ? nextPassage(surahPassageList, circle, ayahCount) : null;
 
   useEffect(() => {
     let active = true;
@@ -328,13 +354,18 @@ function CircleCard({
     };
   }, [circle.code, circle.surah]);
 
+  function edit(editing: boolean) {
+    setMode(editing ? "edit" : "view");
+    onEditing(circle.code, editing);
+  }
+
   async function save(draft: CircleDraft): Promise<string | null> {
     const result = await updateCircle(circle.code, draft);
     if (!result.ok) {
       return result.error.message;
     }
     onSaved(result.value);
-    setMode("view");
+    edit(false);
     return null;
   }
 
@@ -367,28 +398,30 @@ function CircleCard({
 
   if (mode === "edit") {
     return (
-      <li className="card circle-card">
+      <li className="circle-item">
         <h3 className="circle-item-name">Edit {circle.name}</h3>
         <CircleForm
           initial={circle}
           surahs={surahs}
           passages={passages}
           submitLabel="Save changes"
+          main={main}
           onSubmit={save}
-          onCancel={() => setMode("view")}
+          onCancel={() => edit(false)}
         />
       </li>
     );
   }
 
   return (
-    <li className="card circle-card">
+    <li className="circle-item">
       {onHome && showOnHomeLabel && <p className="eyebrow">On Home</p>}
       <h3 className="circle-item-name">{circle.name}</h3>
-      <p className="soft circle-item-line">
-        {circleSummary(circle, surahName)}
-      </p>
+      <p className="circle-item-line">{circleSummary(circle, surahName)}</p>
       {passage && <p className="soft circle-theme">{passage.theme}</p>}
+      {place !== null && (
+        <CirclePassages current={place} total={stops.length} />
+      )}
       <CircleCount code={circle.code} name={circle.name} />
       {finished.length > 0 && (
         <p className="circle-count">
@@ -396,19 +429,25 @@ function CircleCard({
         </p>
       )}
 
-      {owned && surahFinished(circle, surahs.get(circle.surah)?.ayahCount) && (
+      {owned && surahFinished(circle, ayahCount) && (
         <p className="soft circle-next">{FINISHED_SURAH}</p>
       )}
       {next && (
         <div className="circle-next-row">
-          <button
-            type="button"
-            className="btn"
-            disabled={busy}
-            onClick={() => void moveOn(next)}
-          >
-            {busy ? "Moving…" : "Next week’s verses"}
-          </button>
+          {main ? (
+            <MainAction disabled={busy} onClick={() => void moveOn(next)}>
+              {busy ? "Moving…" : "Next week’s verses"}
+            </MainAction>
+          ) : (
+            <button
+              type="button"
+              className="link-btn"
+              disabled={busy}
+              onClick={() => void moveOn(next)}
+            >
+              {busy ? "Moving…" : "Next week’s verses"}
+            </button>
+          )}
           <span className="soft circle-next">
             {passageLine({ ...next, theme: "" })}
           </span>
@@ -416,13 +455,19 @@ function CircleCard({
       )}
 
       <details className="circle-discuss">
-        <summary>Questions for when you meet</summary>
+        <summary className="circle-row is-fold">
+          Questions for when you meet
+          <ChevronIcon />
+        </summary>
         <ol>
-          {DISCUSSION_QUESTIONS.map((q) => (
-            <li key={q}>{q}</li>
+          {DISCUSSION_QUESTIONS.map((q, i) => (
+            <li key={q}>
+              <StarMark n={i + 1} size={32} />
+              <span>{q}</span>
+            </li>
           ))}
         </ol>
-        <Link to={circleStartPath(circle)} className="circle-quiet">
+        <Link to={circleStartPath(circle)} className="link-btn">
           Read and reflect on your own first
         </Link>
       </details>
@@ -435,12 +480,12 @@ function CircleCard({
       />
 
       {mode === "confirm-leave" && (
-        <div className="notice-wash stack">
+        <div className="circle-ask">
           <p>Leave {circle.name}? You can join again with its link.</p>
           <div className="circle-actions">
             <button
               type="button"
-              className="btn"
+              className="link-btn"
               onClick={() => {
                 leaveCircle(circle.code);
                 setMode("view");
@@ -450,7 +495,7 @@ function CircleCard({
             </button>
             <button
               type="button"
-              className="btn secondary"
+              className="link-btn"
               onClick={() => setMode("view")}
             >
               Stay
@@ -459,12 +504,12 @@ function CircleCard({
         </div>
       )}
       {mode === "confirm-delete" ? (
-        <div className="notice-wash stack">
+        <div className="circle-ask">
           <p>Delete {circle.name}? Members keep their reflections.</p>
           <div className="circle-actions">
             <button
               type="button"
-              className="btn"
+              className="link-btn is-danger"
               disabled={busy}
               onClick={() => void remove()}
             >
@@ -472,7 +517,7 @@ function CircleCard({
             </button>
             <button
               type="button"
-              className="btn secondary"
+              className="link-btn"
               disabled={busy}
               onClick={() => setMode("view")}
             >
@@ -481,11 +526,11 @@ function CircleCard({
           </div>
         </div>
       ) : mode === "confirm-leave" ? null : (
-        <div className="circle-actions circle-quiet-row">
+        <div className="circle-actions">
           {!onHome && (
             <button
               type="button"
-              className="circle-quiet"
+              className="link-btn"
               onClick={() => setError(joinCircle(circle) ? null : FULL_NOTE)}
             >
               {joined ? "Show on Home" : "Join on this phone"}
@@ -494,8 +539,8 @@ function CircleCard({
           {owned && (
             <button
               type="button"
-              className="circle-quiet"
-              onClick={() => setMode("edit")}
+              className="link-btn"
+              onClick={() => edit(true)}
             >
               Edit
             </button>
@@ -503,7 +548,7 @@ function CircleCard({
           {joined && (
             <button
               type="button"
-              className="circle-quiet"
+              className="link-btn"
               onClick={() => setMode("confirm-leave")}
             >
               Leave
@@ -512,7 +557,7 @@ function CircleCard({
           {owned && (
             <button
               type="button"
-              className="circle-quiet circle-quiet-danger"
+              className="link-btn is-danger"
               onClick={() => setMode("confirm-delete")}
             >
               Delete
@@ -529,29 +574,6 @@ function CircleCard({
   );
 }
 
-/** Three readers around one centre, as on the Circles tab. */
-function ReadersMark() {
-  return (
-    <svg
-      className="cloth-mark"
-      aria-hidden="true"
-      focusable="false"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1"
-    >
-      <circle cx="12" cy="13" r="8.6" strokeDasharray="0.6 1.8" />
-      <g className="readers-seats">
-        <circle cx="12" cy="4.4" r="2.6" />
-        <circle cx="4.6" cy="17.3" r="2.6" />
-        <circle cx="19.4" cy="17.3" r="2.6" />
-      </g>
-      <path d="M12 10.6 14.4 13 12 15.4 9.6 13Z" fill="currentColor" />
-    </svg>
-  );
-}
-
 export default function Circles() {
   const { user, loading } = useAccount();
   const [surahs, setSurahs] = useState<SurahMap>(new Map());
@@ -564,6 +586,7 @@ export default function Circles() {
   const [formOpen, setFormOpen] = useState(false);
   const [formKey, setFormKey] = useState(0);
   const [created, setCreated] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string[]>([]);
 
   useEffect(() => {
     document.title = "Circles | MindfulVerse";
@@ -644,6 +667,21 @@ export default function Circles() {
   const showForm =
     formOpen || (user !== null && owned !== null && circles.length === 0);
 
+  // One pointed button at a time: an open form's, else the first circle that
+  // can move on.
+  const main = showForm
+    ? null
+    : (editing.at(-1) ??
+      circles.find(
+        (c) =>
+          ownedCodes.has(c.code) &&
+          nextPassage(
+            passages.get(c.surah) ?? [],
+            c,
+            surahs.get(c.surah)?.ayahCount
+          ) !== null
+      )?.code);
+
   async function create(draft: CircleDraft): Promise<string | null> {
     if (circlesFull()) {
       return FULL_NOTE;
@@ -677,32 +715,23 @@ export default function Circles() {
     start = null;
   } else if (!user) {
     start = (
-      <ClothLead
-        title="Start a circle"
-        mark={<ReadersMark />}
-        actions={
-          <Link to="/account" className="btn cloth-btn">
-            Sign in
-          </Link>
-        }
-      >
-        <p className="cloth-soft">
-          Sign in to start one. Joining needs no account.
-        </p>
-      </ClothLead>
+      <section className="circles-start" aria-labelledby="circles-start">
+        <h2 id="circles-start">Start a circle</h2>
+        <p className="soft">Sign in to start one. Joining needs no account.</p>
+        <Cartouche to="/account">Sign in</Cartouche>
+      </section>
     );
   } else if (showForm) {
     start = (
-      <section aria-labelledby="circles-start" className="stack">
-        <h2 id="circles-start" className="circles-heading">
-          Start a circle
-        </h2>
+      <section className="circles-start" aria-labelledby="circles-start">
+        <h2 id="circles-start">Start a circle</h2>
         <CircleForm
           key={formKey}
           initial={null}
           surahs={surahs}
           passages={passages}
           submitLabel="Start circle"
+          main
           onSubmit={create}
           onCancel={circles.length > 0 ? () => setFormOpen(false) : undefined}
         />
@@ -712,10 +741,10 @@ export default function Circles() {
     start = null;
   } else {
     start = (
-      <div>
+      <div className="circles-add">
         <button
           type="button"
-          className="btn secondary"
+          className="link-btn"
           onClick={() => setFormOpen(true)}
         >
           Start a circle
@@ -732,12 +761,12 @@ export default function Circles() {
         <p className="soft circles-privacy">{PRIVACY_LINE}</p>
       </header>
       {created && (
-        <p className="notice-wash" role="status">
+        <p className="circles-note" role="status">
           Your circle is ready. Share the link or the QR code below.
         </p>
       )}
       {closed.map((name) => (
-        <p key={name} className="notice-wash" role="status">
+        <p key={name} className="circles-note" role="status">
           {closedCircleNote(name)}
         </p>
       ))}
@@ -749,7 +778,7 @@ export default function Circles() {
           <div>
             <button
               type="button"
-              className="btn secondary"
+              className="link-btn"
               onClick={() => setLoadAttempt((n) => n + 1)}
             >
               Try again
@@ -758,7 +787,7 @@ export default function Circles() {
         </div>
       )}
       {circles.length > 0 && (
-        <ul className="circle-list stack" aria-label="Your circles">
+        <ul className="circle-list" aria-label="Your circles">
           {circles.map((c) => (
             <CircleCard
               key={c.code}
@@ -770,6 +799,13 @@ export default function Circles() {
               onHome={joinedCodes[0] === c.code}
               showOnHomeLabel={circles.length > 1}
               initialQr={c.code === created}
+              main={main === c.code}
+              onEditing={(code, open) =>
+                setEditing((list) => [
+                  ...list.filter((x) => x !== code),
+                  ...(open ? [code] : []),
+                ])
+              }
               onSaved={saved}
               onDeleted={deleted}
             />

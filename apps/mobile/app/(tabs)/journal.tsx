@@ -7,7 +7,8 @@ import { deleteEntry, getEntries } from "@mindfulverse/core/journal";
 import { buildJournalText, toSections } from "@mindfulverse/core/journalExport";
 import { groupEntries } from "@mindfulverse/core/journalGroups";
 import type { JournalGroup } from "@mindfulverse/core/journalGroups";
-import { latestSurahTadabbur } from "@mindfulverse/core/progress";
+import { latestSurahTadabbur, surahMarks } from "@mindfulverse/core/progress";
+import type { SurahMark } from "@mindfulverse/core/progress";
 import { useAccount } from "@mindfulverse/core/sync/auth";
 import {
   backupNeedsAttention,
@@ -24,21 +25,26 @@ import { Link, router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { SectionList, Share, View } from "react-native";
 
+import { withMark } from "../../src/components/Home/leadModel";
 import { EntryCard } from "../../src/components/Journal/EntryCard";
 import {
   exportVerseKeys,
   groupTitle,
 } from "../../src/components/Journal/journalText";
-import { space, useTheme } from "../../src/theme";
+import { wordAtEdge } from "../../src/components/Tadabbur/layout";
+import { fonts, space, useTheme } from "../../src/theme";
 import {
   Button,
   LinkPressable,
   Screen,
   SettingGroup,
   SettingRow,
+  Star,
+  StarPattern,
+  surahTone,
   Text,
 } from "../../src/ui";
-import { HeartIcon, TadabburIcon } from "../../src/ui/icons";
+import { ChevronIcon, HeartIcon, TadabburIcon } from "../../src/ui/icons";
 
 /** Nothing written yet: what the journal is for, and two ways to begin:
  *  today's verse, or the surah they were pondering (a fresh one if none). */
@@ -86,63 +92,96 @@ interface Section {
   data: JournalEntry[];
 }
 
-/** A group's name and count. A surah's name opens its page, with one link to
- *  carry on with its tadabbur. */
-function GroupHead({ group, title }: { group: JournalGroup; title: string }) {
+const GROUP_STAR = 52;
+
+/** A group's name and count. A surah's star shows how far it has been
+ *  pondered, and its name opens its page. */
+function GroupHead({
+  group,
+  title,
+  mark,
+}: {
+  group: JournalGroup;
+  title: string;
+  mark: SurahMark | undefined;
+}) {
   const { colors } = useTheme();
   const n = group.entries.length;
   const params = { surah: String(group.surah) };
+  const count = n === 1 ? "1 reflection" : `${n} reflections`;
   const press = ({ pressed }: { pressed: boolean }) => ({
     justifyContent: "center" as const,
     minHeight: 44,
     opacity: pressed ? 0.6 : 1,
   });
-  const name = (
-    <Text
-      variant="h2"
-      style={{
-        fontSize: 20,
-        lineHeight: 28,
-        textDecorationLine: group.surah ? "underline" : "none",
-      }}
-    >
-      {title}
-    </Text>
+  const about = (
+    <>
+      {group.surah ? (
+        <Star label={group.surah} size={GROUP_STAR} tone={surahTone(mark)} />
+      ) : (
+        <StarPattern columns={1} pitch={GROUP_STAR} rows={1} />
+      )}
+      <View style={{ flexShrink: 1 }}>
+        <View style={{ alignItems: "center", flexDirection: "row", gap: 6 }}>
+          <Text
+            variant="h2"
+            style={{ flexShrink: 1, fontSize: 20, lineHeight: 26 }}
+          >
+            {title}
+          </Text>
+          {group.surah ? (
+            <ChevronIcon color={colors.inkFaint} size={16} />
+          ) : null}
+        </View>
+        <Text variant="muted" style={{ fontSize: 14.5, lineHeight: 21 }}>
+          {count}
+        </Text>
+      </View>
+    </>
   );
+  const row = {
+    alignItems: "center",
+    flexDirection: "row",
+    flexGrow: 1,
+    flexShrink: 1,
+    gap: 14,
+  } as const;
   return (
     <View
       style={{
-        alignItems: "flex-start",
+        alignItems: "center",
         columnGap: space.md,
         flexDirection: "row",
-        justifyContent: "space-between",
-        marginBottom: space.sm + 4,
+        flexWrap: "wrap",
+        marginBottom: 14,
         marginTop: space.lg,
       }}
     >
-      <View style={{ flexShrink: 1 }}>
-        {group.surah ? (
-          <LinkPressable
-            href={{ params, pathname: "/tadabbur/journal/[surah]" }}
-            accessibilityLabel={`Your page on ${title}`}
-            style={press}
-          >
-            {name}
-          </LinkPressable>
-        ) : (
-          name
-        )}
-        <Text variant="muted" style={{ fontSize: 14.5, lineHeight: 22 }}>
-          {n === 1 ? "1 reflection" : `${n} reflections`}
-        </Text>
-      </View>
+      {group.surah ? (
+        <LinkPressable
+          href={{ params, pathname: "/tadabbur/journal/[surah]" }}
+          accessibilityLabel={withMark(`Your page on ${title}, ${count}`, mark)}
+          style={({ pressed }) => [row, { opacity: pressed ? 0.6 : 1 }]}
+        >
+          {about}
+        </LinkPressable>
+      ) : (
+        <View style={row}>{about}</View>
+      )}
       {group.surah ? (
         <LinkPressable
           href={{ params, pathname: "/tadabbur/[surah]" }}
           accessibilityLabel={`Continue ${title}`}
           style={press}
         >
-          <Text style={{ color: colors.indigo, fontSize: 16, lineHeight: 24 }}>
+          <Text
+            style={{
+              color: colors.indigo,
+              fontFamily: fonts.readMedium,
+              fontSize: 16,
+              lineHeight: 24,
+            }}
+          >
             Continue
           </Text>
         </LinkPressable>
@@ -152,13 +191,14 @@ function GroupHead({ group, title }: { group: JournalGroup; title: string }) {
 }
 
 function RowSeparator() {
-  return <View style={{ height: space.md }} />;
+  return <View style={{ height: space.sm }} />;
 }
 
 export default function Journal() {
   const { colors } = useTheme();
   const { user, loading } = useAccount();
   const [entries, setEntries] = useState<JournalEntry[]>(getEntries);
+  const [marks, setMarks] = useState(surahMarks);
   const [sessionTitles, setSessionTitles] = useState<Map<string, string>>(
     new Map()
   );
@@ -173,6 +213,7 @@ export default function Journal() {
   useFocusEffect(
     useCallback(() => {
       setEntries(getEntries());
+      setMarks(surahMarks());
     }, [])
   );
 
@@ -197,6 +238,7 @@ export default function Journal() {
         setStatus(s);
         if (s === "synced") {
           setEntries(getEntries());
+          setMarks(surahMarks());
         }
       }),
     []
@@ -286,7 +328,13 @@ export default function Journal() {
           justifyContent: "space-between",
         }}
       >
-        <Text variant="h1">Your reflections</Text>
+        <Text
+          variant="h1"
+          maxFontSizeMultiplier={1.6}
+          style={{ flexShrink: 1, fontSize: 30, lineHeight: 36 }}
+        >
+          Your reflections
+        </Text>
         {entries.length > 0 ? (
           <Button
             kind="ghost"
@@ -294,6 +342,7 @@ export default function Journal() {
             accessibilityLabel="Share your journal as text"
             accessibilityHint="Opens the share sheet with your journal as plain text"
             busy={exporting}
+            style={wordAtEdge}
             onPress={() => void shareText()}
           />
         ) : null}
@@ -340,14 +389,29 @@ export default function Journal() {
         ListEmptyComponent={<EmptyJournal />}
         ListFooterComponent={
           syncLine && !syncProblem ? (
-            <Text variant="muted" style={{ marginTop: space.lg }}>
-              {syncLine}
-            </Text>
+            <View
+              style={{
+                borderTopColor: colors.line,
+                borderTopWidth: 1,
+                marginTop: space.sm,
+                paddingTop: 12,
+              }}
+            >
+              <Text variant="muted" style={noteStyle}>
+                {syncLine}
+              </Text>
+            </View>
           ) : undefined
         }
         renderSectionHeader={({ section }) => {
           const { group, title } = section as Section;
-          return <GroupHead group={group} title={title} />;
+          return (
+            <GroupHead
+              group={group}
+              mark={group.surah ? marks.get(group.surah) : undefined}
+              title={title}
+            />
+          );
         }}
         ItemSeparatorComponent={RowSeparator}
         renderItem={({ item }) => (

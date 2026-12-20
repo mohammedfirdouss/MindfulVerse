@@ -32,21 +32,13 @@ import {
   circleEntries,
   CREATED_LINE,
   FULL_NOTE,
+  leadCircle,
   PRIVACY_LINE,
   SIGNED_OUT_LINE,
   startView,
 } from "../../src/components/Circles/circleModel";
-import { CirclesIcon } from "../../src/components/Circles/CirclesIcon";
 import { space, useTheme } from "../../src/theme";
-import {
-  Button,
-  Card,
-  ClothLead,
-  ClothText,
-  Screen,
-  Text,
-  useOnCloth,
-} from "../../src/ui";
+import { Button, CartoucheButton, Screen, Text } from "../../src/ui";
 
 const SURAH_COUNT = 114;
 
@@ -57,7 +49,6 @@ type MineState =
 
 export default function Circles() {
   const { colors } = useTheme();
-  const cloth = useOnCloth();
   const { user, loading: accountLoading } = useAccount();
   const [surahList, setSurahList] = useState<SurahMeta[]>([]);
   const surahs = useMemo(
@@ -77,6 +68,7 @@ export default function Circles() {
       clearClosedCircleNames();
     }
   }, [closed]);
+  const [editing, setEditing] = useState<string[]>([]);
   const [formOpen, setFormOpen] = useState(false);
   const [formKey, setFormKey] = useState(0);
   const userId = user?.id ?? null;
@@ -139,12 +131,29 @@ export default function Circles() {
     ownedLoaded: mine.status !== "loading",
     signedIn: userId !== null,
   });
+  // One pointed button on the page: the form open last, then next week's
+  // verses for the first circle that has some.
+  const openForm = editing.findLast((code) =>
+    entries.some((e) => e.owned && e.circle.code === code)
+  );
+  const main =
+    openForm ??
+    (start === "button" ? leadCircle(entries, passages, surahs) : null);
   const ownedLoading = userId !== null && mine.status === "loading";
+
+  const startSection = {
+    borderTopColor: colors.lineStrong,
+    borderTopWidth: entries.length > 0 ? 1 : 0,
+    marginTop: space.md,
+    paddingTop: entries.length > 0 ? space.xl : 0,
+  };
 
   return (
     <Screen edges="bottom" avoidKeyboard>
-      <Text variant="soft">{CIRCLES_INTRO}</Text>
-      <Text variant="soft">{PRIVACY_LINE}</Text>
+      <View>
+        <Text variant="soft">{CIRCLES_INTRO}</Text>
+        <Text variant="soft">{PRIVACY_LINE}</Text>
+      </View>
 
       {created ? (
         <View accessibilityLiveRegion="polite">
@@ -162,7 +171,7 @@ export default function Circles() {
         <View style={{ alignItems: "flex-start", gap: space.sm }}>
           <FormError message={mine.message} />
           <Button
-            kind="secondary"
+            kind="ghost"
             title="Try again"
             onPress={() => void loadMine()}
           />
@@ -170,8 +179,8 @@ export default function Circles() {
       ) : null}
 
       {entries.length > 0 ? (
-        <View style={{ gap: space.md }}>
-          {entries.map((entry) => (
+        <View style={{ gap: space.xl }}>
+          {entries.map((entry, i) => (
             <CircleCard
               key={entry.circle.code}
               entry={entry}
@@ -180,6 +189,14 @@ export default function Circles() {
               passages={passages}
               showOnHomeLabel={entries.length > 1}
               initialQr={entry.circle.code === created}
+              first={i === 0}
+              main={main === entry.circle.code}
+              onEditing={(on) =>
+                setEditing((codes) => [
+                  ...codes.filter((c) => c !== entry.circle.code),
+                  ...(on ? [entry.circle.code] : []),
+                ])
+              }
               onSaved={(c) =>
                 replaceMine((cs) => cs.map((x) => (x.code === c.code ? c : x)))
               }
@@ -199,28 +216,26 @@ export default function Circles() {
       ) : null}
 
       {start === "signed-out" ? (
-        <ClothLead
-          title="Start a circle"
-          mark={<CirclesIcon color={cloth.strong} size={34} />}
-          actions={
-            <Button
-              title="Sign in"
-              kind="cloth"
-              onPress={() => router.navigate("/account")}
-            />
-          }
-        >
-          <ClothText>{SIGNED_OUT_LINE}</ClothText>
-        </ClothLead>
+        <View style={[startSection, { gap: space.md }]}>
+          <View style={{ gap: space.xs }}>
+            <Text variant="h2">Start a circle</Text>
+            <Text variant="soft">{SIGNED_OUT_LINE}</Text>
+          </View>
+          <CartoucheButton
+            title="Sign in"
+            onPress={() => router.navigate("/account")}
+          />
+        </View>
       ) : null}
 
       {start === "form" ? (
-        <Card>
+        <View style={[startSection, { gap: space.md }]}>
           <Text variant="h2">Start a circle</Text>
           <CircleForm
             key={formKey}
             surahs={surahList}
             passages={passages}
+            main={openForm === undefined}
             submitTitle="Start circle"
             onCancel={entries.length > 0 ? () => setFormOpen(false) : undefined}
             onSubmit={async (draft) => {
@@ -240,13 +255,13 @@ export default function Circles() {
               return result;
             }}
           />
-        </Card>
+        </View>
       ) : null}
 
       {start === "button" ? (
         <View style={{ alignItems: "flex-start" }}>
           <Button
-            kind="secondary"
+            kind="ghost"
             title="Start a circle"
             onPress={() => setFormOpen(true)}
           />

@@ -7,20 +7,14 @@ import { fonts, useTheme } from "../theme";
 import { ChevronIcon } from "./icons";
 import { Text } from "./Text";
 
+/** Where a row's words start: the icon and the gap after it. */
+export const SETTING_INDENT = 36;
+
 export function SettingGroup({ children }: { children: ReactNode }) {
   const { colors } = useTheme();
   return (
-    <View
-      style={{
-        backgroundColor: colors.cottonRaised,
-        borderColor: colors.line,
-        borderRadius: 6,
-        borderWidth: 1,
-        overflow: "hidden",
-      }}
-    >
-      {/* Every row has a rule above it; this hides the first one. */}
-      <View style={{ marginTop: -1 }}>{children}</View>
+    <View style={{ borderBottomColor: colors.line, borderBottomWidth: 1 }}>
+      {children}
     </View>
   );
 }
@@ -31,6 +25,8 @@ export function SettingRow({
   note,
   onPress,
   hint,
+  wideControl = false,
+  rule = true,
   children,
 }: {
   icon: ComponentType<{ color: string }>;
@@ -39,6 +35,10 @@ export function SettingRow({
   /** Makes the whole row a button that opens somewhere. */
   onPress?: () => void;
   hint?: string;
+  /** For a control too wide to sit beside its label on a phone. */
+  wideControl?: boolean;
+  /** Off when the row above already ends in a line. */
+  rule?: boolean;
   children?: ReactNode;
 }) {
   const { colors } = useTheme();
@@ -66,12 +66,11 @@ export function SettingRow({
   const row = {
     alignItems: "center" as const,
     borderTopColor: colors.line,
-    borderTopWidth: 1,
+    borderTopWidth: rule ? 1 : 0,
     columnGap: 14,
     flexDirection: "row" as const,
-    minHeight: 52,
-    paddingHorizontal: 14,
-    paddingVertical: 6,
+    minHeight: 54,
+    paddingVertical: 8,
     rowGap: 8,
   };
   if (onPress) {
@@ -89,6 +88,28 @@ export function SettingRow({
         {body}
         <ChevronIcon color={colors.inkFaint} />
       </Pressable>
+    );
+  }
+  if (wideControl) {
+    return (
+      <View
+        style={[
+          row,
+          {
+            alignItems: "stretch",
+            flexDirection: "column",
+            paddingBottom: 0,
+            paddingTop: 14,
+          },
+        ]}
+      >
+        <View
+          style={{ alignItems: "center", columnGap: 14, flexDirection: "row" }}
+        >
+          {body}
+        </View>
+        {children}
+      </View>
     );
   }
   return (

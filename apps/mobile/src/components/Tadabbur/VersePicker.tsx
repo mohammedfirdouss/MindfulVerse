@@ -1,25 +1,28 @@
 import type { Ayah } from "@mindfulverse/core/types";
 // "Go to a verse": every verse of the surah in a bottom sheet, so a long
 // surah (286 ayahs) can be entered anywhere without paging through it.
-// FlatList with fixed-height memoized rows (getItemLayout), opened scrolled
+// FlatList with equal-height memoized rows (getItemLayout), opened scrolled
 // to the current verse.
-import { memo, useCallback } from "react";
-import { FlatList, Pressable, View } from "react-native";
+import { memo, useCallback, useMemo } from "react";
+import { FlatList, Pressable, useWindowDimensions, View } from "react-native";
 import type { ListRenderItem } from "react-native";
 
 import { fonts, space, useTheme } from "../../theme";
-import { Sheet, Text } from "../../ui";
+import { Sheet, Star, Text } from "../../ui";
 
-const ROW_HEIGHT = 56;
+const ROW_HEIGHT = 60;
+const LINE_HEIGHT = 28;
 
 const Row = memo(
   ({
     ayah,
     current,
+    height,
     onPick,
   }: {
     ayah: Ayah;
     current: boolean;
+    height: number;
     onPick: (ayah: number) => void;
   }) => {
     const { colors } = useTheme();
@@ -37,21 +40,20 @@ const Row = memo(
           borderBottomWidth: 1,
           flexDirection: "row",
           gap: space.md,
-          height: ROW_HEIGHT,
+          height,
           paddingHorizontal: space.lg,
         })}
       >
+        <Star label={ayah.ayah} selected={current} size={42} tone="plain" />
         <Text
+          variant="soft"
+          numberOfLines={1}
           style={{
-            color: colors.indigo,
-            fontFamily: fonts.readSemiBold,
-            textAlign: "right",
-            width: 36,
+            flex: 1,
+            fontFamily: current ? fonts.readSemiBold : fonts.read,
+            lineHeight: LINE_HEIGHT,
           }}
         >
-          {ayah.ayah}
-        </Text>
-        <Text variant="soft" numberOfLines={1} style={{ flex: 1 }}>
           {ayah.translation}
         </Text>
       </Pressable>
@@ -59,14 +61,6 @@ const Row = memo(
   }
 );
 
-const getItemLayout = (
-  _: ArrayLike<Ayah> | null | undefined,
-  index: number
-) => ({
-  index,
-  length: ROW_HEIGHT,
-  offset: ROW_HEIGHT * index,
-});
 const keyOf = (a: Ayah) => a.verseKey;
 
 export function VersePicker({
@@ -83,11 +77,26 @@ export function VersePicker({
   onPick: (ayah: number) => void;
   onClose: () => void;
 }) {
+  const { fontScale } = useWindowDimensions();
+  const height = Math.max(ROW_HEIGHT, Math.ceil(LINE_HEIGHT * fontScale) + 16);
+  const getItemLayout = useMemo(
+    () => (_: ArrayLike<Ayah> | null | undefined, index: number) => ({
+      index,
+      length: height,
+      offset: height * index,
+    }),
+    [height]
+  );
   const renderItem = useCallback<ListRenderItem<Ayah>>(
     ({ item }) => (
-      <Row ayah={item} current={item.ayah === currentAyah} onPick={onPick} />
+      <Row
+        ayah={item}
+        current={item.ayah === currentAyah}
+        height={height}
+        onPick={onPick}
+      />
     ),
-    [currentAyah, onPick]
+    [currentAyah, height, onPick]
   );
   const initial = Math.max(0, Math.min(ayahs.length - 1, currentAyah - 3));
   return (

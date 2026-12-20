@@ -202,17 +202,20 @@ interface SurahPlace {
    *  the surah on, that is newer and this place no longer counts. */
   updatedAt: number;
   finished: boolean;
+  /** It was finished before, even if it is being read again now. */
+  finishedBefore: boolean;
   hidden: boolean;
 }
 
 const readSurahPlaces = (): Record<string, SurahPlace> =>
   parseMap(
     readJson(SURAH_PLACES_KEY),
-    ({ ayah, updatedAt, finished, hidden }, surah) =>
+    ({ ayah, updatedAt, finished, finishedBefore, hidden }, surah) =>
       parseSurahNumber(surah) !== null && isAyah(ayah) && isTime(updatedAt)
         ? {
             ayah,
             finished: finished === true,
+            finishedBefore: finishedBefore === true,
             hidden: hidden === true,
             updatedAt,
           }
@@ -226,14 +229,16 @@ function surahPlaces(): (SurahPlace & { surah: number })[] {
     .map(([key, saved]) => {
       const surah = Number(key);
       const place = local[key];
-      return place && place.updatedAt >= saved.updatedAt
-        ? { ...place, surah }
-        : {
-            ...saved,
-            finished: saved.ayah >= (ayahCount(surah) ?? MAX_AYAH),
-            hidden: false,
-            surah,
-          };
+      if (place && place.updatedAt >= saved.updatedAt) {
+        return { ...place, surah };
+      }
+      return {
+        ...saved,
+        finished: saved.ayah >= (ayahCount(surah) ?? MAX_AYAH),
+        finishedBefore: false,
+        hidden: false,
+        surah,
+      };
     })
     .sort((a, b) => b.updatedAt - a.updatedAt);
 }
@@ -249,6 +254,9 @@ export function recordSurahTadabbur(
 ): void {
   const map = readSurahTadabbur();
   const prev = map[String(surah)];
+  const place = surahPlaces().find((p) => p.surah === surah);
+  const finishedBefore =
+    place !== undefined && (place.finished || place.finishedBefore);
   const updatedAt = timeAfter(prev?.updatedAt);
   map[String(surah)] = {
     ayah: prev ? Math.max(prev.ayah, ayah) : ayah,
@@ -258,7 +266,7 @@ export function recordSurahTadabbur(
     markProgressDirty();
     safeSet(SURAH_PLACES_KEY, {
       ...readSurahPlaces(),
-      [surah]: { ayah, finished, hidden: false, updatedAt },
+      [surah]: { ayah, finished, finishedBefore, hidden: false, updatedAt },
     });
   }
 }
@@ -269,10 +277,33 @@ export function surahResumeAyah(surah: number): number | null {
   return place && !place.finished ? place.ayah : null;
 }
 
+/** The verse last opened in every surah pondered. */
+export const surahVerses = (): Map<number, number> =>
+  new Map(surahPlaces().map(({ surah, ayah }) => [surah, ayah]));
+
 /** The unfinished surah most recently pondered, for a "continue" link. */
 export function latestSurahTadabbur(): { surah: number; ayah: number } | null {
   const place = surahPlaces().find((p) => !p.finished);
   return place ? { ayah: place.ayah, surah: place.surah } : null;
+}
+
+/** How a surah's star is drawn. A surah that isn't in the map is untouched. */
+export type SurahMark = "done" | "current" | "started";
+
+/** Every surah pondered: finished ones, the one being pondered now, and the
+ *  others begun. Going back through a finished surah keeps it finished. */
+export function surahMarks(): Map<number, SurahMark> {
+  const marks = new Map<number, SurahMark>();
+  let currentFound = false;
+  for (const { surah, finished, finishedBefore } of surahPlaces()) {
+    if (finished || finishedBefore) {
+      marks.set(surah, "done");
+    } else {
+      marks.set(surah, currentFound ? "started" : "current");
+      currentFound = true;
+    }
+  }
+  return marks;
 }
 
 const YOUR_SURAH_DAYS = 30;
@@ -291,10 +322,10 @@ export function yourSurah(): { surah: number; ayah: number } | null {
 export function putSurahAside(surah: number): void {
   const found = surahPlaces().find((p) => p.surah === surah);
   if (found) {
-    const { ayah, finished, updatedAt } = found;
+    const { ayah, finished, finishedBefore, updatedAt } = found;
     safeSet(SURAH_PLACES_KEY, {
       ...readSurahPlaces(),
-      [surah]: { ayah, finished, hidden: true, updatedAt },
+      [surah]: { ayah, finished, finishedBefore, hidden: true, updatedAt },
     });
   }
 }

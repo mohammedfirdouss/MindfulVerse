@@ -13,7 +13,9 @@ import {
   starterLabel,
   surahName,
   themePicks,
+  verseCount,
   whereYouAre,
+  withMark,
 } from "./leadModel";
 
 const session = (id: string): TadabburSession => ({
@@ -148,6 +150,25 @@ describe(starterLabel, () => {
   it("falls back to the number before the list loads", () => {
     expect(starterLabel(94, new Map())).toBe("Surah 94");
     expect(surahName(94, new Map())).toBe("Surah 94");
+  });
+});
+
+describe(verseCount, () => {
+  it("waits for the list", () => {
+    const surahs = new Map([
+      [103, { ayahCount: 3, name: "Al-'Asr", number: 103 }],
+    ]);
+    expect(verseCount(103, surahs)).toBe("3 verses");
+    expect(verseCount(94, surahs)).toBeNull();
+  });
+});
+
+describe(withMark, () => {
+  it("says what the star's colour shows", () => {
+    expect(withMark("Al-Kahf", "done")).toBe("Al-Kahf, finished");
+    expect(withMark("Al-Kahf", "current")).toBe("Al-Kahf, in progress");
+    expect(withMark("Al-Kahf", "started")).toBe("Al-Kahf, begun");
+    expect(withMark("Al-Kahf", undefined)).toBe("Al-Kahf");
   });
 });
 

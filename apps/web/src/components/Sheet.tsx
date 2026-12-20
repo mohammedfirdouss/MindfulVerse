@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import type { ReactNode } from "react";
 
+import "./sheet.css";
+
 /** Bottom sheet: focus moves in and back out, Escape and the phone's back
  *  gesture close it, and the page behind stops scrolling while it's open. */
 export default function Sheet({
@@ -120,10 +122,8 @@ export default function Sheet({
         <div className="sheet-grip" />
         {/* Compact fixed header — label + close only, so the ✕ is always
             visible and tappable; long content scrolls in the body. */}
-        <div className="sheet-head" style={{ alignItems: "center" }}>
-          <p className="eyebrow" style={{ margin: 0 }}>
-            {title}
-          </p>
+        <div className="sheet-head">
+          <p className="sheet-title">{title}</p>
           <button
             type="button"
             ref={closeRef}

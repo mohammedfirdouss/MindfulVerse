@@ -2,20 +2,25 @@
 // time moves in 30-minute steps like web's <input type="time" step=1800>,
 // with hour jumps for speed. The readout is an "adjustable" element, so
 // TalkBack/VoiceOver swipe up/down moves it by 30 minutes.
-import { Pressable, View } from "react-native";
+import { Pressable, useWindowDimensions, View } from "react-native";
 
-import { fonts, radius, space, useTheme } from "../../theme";
+import { fonts, space, useTheme } from "../../theme";
 import { Text } from "../../ui";
 import { formatTime, shiftTime, spokenTime, TIME_STEP_MINUTES } from "./logic";
+
+const PAIRED_FROM = 1.1;
 
 function StepButton({
   label,
   a11y,
   onPress,
   disabled,
+  paired,
 }: {
   label: string;
   a11y: string;
+  /** Large text: two to a line. */
+  paired: boolean;
   onPress: () => void;
   disabled?: boolean;
 }) {
@@ -27,21 +32,23 @@ function StepButton({
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
-      hitSlop={4}
       style={({ pressed }) => ({
-        alignItems: "center",
-        backgroundColor: pressed ? colors.indigoWash : colors.cottonRaised,
-        borderColor: colors.lineStrong,
-        borderRadius: radius.sm,
-        borderWidth: 1,
+        flexBasis: paired ? "40%" : "auto",
+        flexGrow: paired ? 1 : 0,
         justifyContent: "center",
         minHeight: 44,
-        minWidth: 48,
-        opacity: disabled ? 0.5 : 1,
-        paddingHorizontal: space.sm,
+        minWidth: 44,
+        opacity: disabled ? 0.5 : pressed ? 0.6 : 1,
       })}
     >
-      <Text style={{ color: colors.indigo, fontSize: 15, lineHeight: 20 }}>
+      <Text
+        style={{
+          color: colors.indigo,
+          fontFamily: fonts.readMedium,
+          fontSize: 15.5,
+          lineHeight: 21,
+        }}
+      >
         {label}
       </Text>
     </Pressable>
@@ -61,7 +68,14 @@ export function TimeStepper({
   disabled?: boolean;
 }) {
   const { colors } = useTheme();
+  const { fontScale } = useWindowDimensions();
   const step = TIME_STEP_MINUTES;
+  const steps = [
+    { a11y: "One hour earlier", label: "−1 h", minutes: -60 },
+    { a11y: `${step} minutes earlier`, label: `−${step} min`, minutes: -step },
+    { a11y: `${step} minutes later`, label: `+${step} min`, minutes: step },
+    { a11y: "One hour later", label: "+1 h", minutes: 60 },
+  ];
   return (
     <View style={{ gap: space.sm }}>
       <View
@@ -96,50 +110,31 @@ export function TimeStepper({
           style={{
             color: colors.indigoDeep,
             fontFamily: fonts.readSemiBold,
-            fontSize: 20,
-            lineHeight: 26,
+            fontSize: 22,
+            lineHeight: 28,
           }}
         >
           {formatTime(value)}
         </Text>
       </View>
-      {/* Two pairs, earlier | later; the pairs wrap on very narrow screens. */}
       <View
         style={{
+          columnGap: space.sm,
           flexDirection: "row",
           flexWrap: "wrap",
-          gap: space.sm,
           justifyContent: "space-between",
         }}
       >
-        <View style={{ flexDirection: "row", gap: space.sm }}>
+        {steps.map(({ a11y, label: words, minutes }) => (
           <StepButton
-            label="−1 h"
-            a11y="One hour earlier"
+            key={minutes}
+            a11y={a11y}
             disabled={disabled}
-            onPress={() => onChange(shiftTime(value, -60))}
+            label={words}
+            paired={fontScale > PAIRED_FROM}
+            onPress={() => onChange(shiftTime(value, minutes))}
           />
-          <StepButton
-            label={`−${step} min`}
-            a11y={`${step} minutes earlier`}
-            disabled={disabled}
-            onPress={() => onChange(shiftTime(value, -step))}
-          />
-        </View>
-        <View style={{ flexDirection: "row", gap: space.sm }}>
-          <StepButton
-            label={`+${step} min`}
-            a11y={`${step} minutes later`}
-            disabled={disabled}
-            onPress={() => onChange(shiftTime(value, step))}
-          />
-          <StepButton
-            label="+1 h"
-            a11y="One hour later"
-            disabled={disabled}
-            onPress={() => onChange(shiftTime(value, 60))}
-          />
-        </View>
+        ))}
       </View>
     </View>
   );

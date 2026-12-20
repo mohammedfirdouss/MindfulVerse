@@ -4,9 +4,10 @@ import {
   recitationCredit,
   reciterById,
 } from "@mindfulverse/core/recitation";
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 
 import type { Recitation } from "../lib/useRecitation";
+import Cartouche from "./Cartouche";
 
 const PX_RE = /px$/u;
 
@@ -35,7 +36,7 @@ export default function RecitationDock({
   const note = "ayah" in state ? "" : recitalLine(state);
   const reciterChoice = (
     <label className="listen-reciter">
-      <span className="listen-reciter-label">Reciter</span>
+      <span>Reciter</span>
       <select
         value={recitation.reciter}
         onChange={(e) => {
@@ -58,8 +59,6 @@ export default function RecitationDock({
     </label>
   );
 
-  // When Listen and the player swap, the pressed button is gone: put focus
-  // on the one that took its place. Never on the first render.
   const dockRef = useRef<HTMLDivElement>(null);
   const onRoomRef = useRef(onRoom);
   onRoomRef.current = onRoom;
@@ -87,8 +86,20 @@ export default function RecitationDock({
     };
   }, []);
 
-  const listenRef = useRef<HTMLButtonElement>(null);
-  const pauseRef = useRef<HTMLButtonElement>(null);
+  const mainRef = useRef<HTMLDivElement>(null);
+  const mainText = active ? (playing ? "Pause" : "Resume") : "Listen";
+  const mainLabel = active
+    ? `${mainText} recitation`
+    : "Listen to the recitation from the verse in view";
+  // Cartouche takes no label of its own.
+  useLayoutEffect(() => {
+    mainRef.current
+      ?.querySelector("button")
+      ?.setAttribute("aria-label", mainLabel);
+  }, [mainLabel]);
+
+  // Stop goes away once pressed: focus moves to the main button. Never on
+  // the first render.
   const shown = useRef(active);
   useEffect(() => {
     if (shown.current === active) {
@@ -97,64 +108,56 @@ export default function RecitationDock({
     shown.current = active;
     const at = document.activeElement;
     if (!at || at === document.body) {
-      (active ? pauseRef : listenRef).current?.focus();
+      mainRef.current?.querySelector("button")?.focus();
     }
   }, [active]);
 
+  function pressMain() {
+    if (!active) {
+      onListen();
+    } else if (playing) {
+      recitation.pause();
+    } else {
+      recitation.resume();
+    }
+  }
+
   return (
-    <div ref={dockRef} className={`listen-dock${active ? " is-active" : ""}`}>
+    <div ref={dockRef} className="listen-dock">
       {/* Always there, so screen readers hear a message when it comes. */}
       <p className="listen-note" role="status">
         {note}
       </p>
-      {active ? (
-        <section className="listen-bar" aria-label="Recitation">
-          <div className="listen-bar-row">
-            <p className="listen-bar-line">{recitalLine(state)}</p>
-            <button
-              ref={pauseRef}
-              type="button"
-              className="btn listen-bar-btn"
-              aria-label={playing ? "Pause recitation" : "Resume recitation"}
-              onClick={() =>
-                playing ? recitation.pause() : recitation.resume()
-              }
-            >
-              {playing ? "Pause" : "Resume"}
-            </button>
+      <section aria-label="Recitation">
+        <div className="listen-row">
+          {active ? (
+            <p className="listen-line">{recitalLine(state)}</p>
+          ) : (
+            reciterChoice
+          )}
+          {active && (
             <button
               type="button"
-              className="btn secondary listen-bar-btn"
+              className="read-word"
               aria-label="Stop recitation"
               onClick={() => recitation.stop()}
             >
               Stop
             </button>
+          )}
+          <div ref={mainRef}>
+            <Cartouche onClick={pressMain}>{mainText}</Cartouche>
           </div>
-          <div className="listen-bar-foot">
+        </div>
+        {active && (
+          <div className="listen-foot">
             {reciterChoice}
             <p className="listen-credit">
               {recitationCredit(recitation.reciter)}
             </p>
           </div>
-        </section>
-      ) : (
-        <div className="listen-idle">
-          {reciterChoice}
-          <button
-            ref={listenRef}
-            type="button"
-            className="btn listen-btn"
-            aria-label="Listen to the recitation from the verse in view"
-            onClick={onListen}
-          >
-            <svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true">
-              <path d="M3 1.5v11L12.5 7Z" fill="currentColor" />
-            </svg>
-            Listen
-          </button>
-        </div>
-      )}
+        )}
+      </section>
     </div>
   );
 }

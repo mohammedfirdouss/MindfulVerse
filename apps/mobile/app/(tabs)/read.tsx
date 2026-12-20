@@ -1,41 +1,49 @@
 import { loadDivisions, loadSurahs } from "@mindfulverse/core/data";
-import { getKhatm } from "@mindfulverse/core/khatm";
-import { continueReading, getLastRead } from "@mindfulverse/core/progress";
+import { isManzilPlan } from "@mindfulverse/core/khatm";
+import {
+  continueReading,
+  getLastRead,
+  surahMarks,
+} from "@mindfulverse/core/progress";
 import type { LastRead } from "@mindfulverse/core/progress";
 import type { Division, SurahMeta } from "@mindfulverse/core/types";
-// Read tab — port of apps/web/src/pages/Reader.tsx: continue-reading card,
+// Read tab — port of apps/web/src/pages/Reader.tsx: a continue-reading button,
 // Surah / Juz browse, search by name or number.
-import { useFocusEffect, useLocalSearchParams } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactElement } from "react";
-import { ActivityIndicator, FlatList, TextInput, View } from "react-native";
+import { ActivityIndicator, FlatList, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { partState } from "../../src/components/Khatm/khatmModel";
+import { useKhatm } from "../../src/components/Khatm/useKhatm";
 import {
   IndexDivider,
   JuzRow,
   SurahRow,
   verseHref,
 } from "../../src/components/Reader/IndexRows";
+import type { JuzState } from "../../src/components/Reader/IndexRows";
+import { LineInput } from "../../src/components/Reader/LineInput";
 import { Segmented } from "../../src/components/Reader/Segmented";
 import { SearchIcon } from "../../src/components/Search/SearchIcon";
 import { fonts, radius, space, useTheme } from "../../src/theme";
 import {
-  AdireCloth,
-  Card,
+  CartoucheButton,
   LinkPressable,
   Text,
-  TopBand,
-  useOnCloth,
+  StatusBarSpace,
 } from "../../src/ui";
 import { ChevronIcon } from "../../src/ui/icons";
 
 type Status = "loading" | "ready" | "error";
 type Tab = "surah" | "juz";
 
+const note = { paddingTop: space.md } as const;
+
 export default function Read() {
   const { colors } = useTheme();
-  const cloth = useOnCloth();
+  const router = useRouter();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ tab?: string }>();
   const [tab, setTab] = useState<Tab>(params.tab === "juz" ? "juz" : "surah");
@@ -55,11 +63,12 @@ export default function Read() {
 
   // Progress isn't reactive: re-read whenever the tab regains focus.
   const [lastRead, setLastRead] = useState<LastRead | null>(getLastRead);
-  const [khatm, setKhatm] = useState(() => getKhatm() !== null);
+  const [marks, setMarks] = useState(surahMarks);
+  const { day, plan } = useKhatm();
   useFocusEffect(
     useCallback(() => {
       setLastRead(getLastRead());
-      setKhatm(getKhatm() !== null);
+      setMarks(surahMarks());
     }, [])
   );
 
@@ -102,6 +111,13 @@ export default function Read() {
     };
   }, [wantJuz, juzList.length]);
 
+  const juzState = (n: number): JuzState => {
+    if (!plan || isManzilPlan(plan)) {
+      return "todo";
+    }
+    return partState(plan, n, day);
+  };
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) {
@@ -122,16 +138,23 @@ export default function Read() {
   );
 
   const header = (
-    <View style={{ gap: space.md, paddingBottom: space.md }}>
+    <View style={{ gap: space.sm }}>
       <View
         style={{
           alignItems: "flex-start",
           flexDirection: "row",
           gap: space.sm,
+          paddingBottom: space.xs,
         }}
       >
         <View style={{ flex: 1 }}>
-          <Text variant="h1">The Qur’an</Text>
+          <Text
+            variant="h1"
+            maxFontSizeMultiplier={1.6}
+            style={{ fontSize: 30, letterSpacing: -0.6, lineHeight: 36 }}
+          >
+            The Qur’an
+          </Text>
           <Text variant="muted">Browse by surah or by juz.</Text>
         </View>
         <LinkPressable
@@ -155,36 +178,11 @@ export default function Read() {
       </View>
 
       {lastRead ? (
-        <LinkPressable
-          href={verseHref(lastRead.surah, lastRead.ayah)}
-          accessibilityLabel={continueReading(lastRead, nameOf(lastRead.surah))}
-          style={({ pressed }) => ({
-            transform: [{ scale: pressed ? 0.98 : 1 }],
-          })}
-        >
-          <AdireCloth
-            style={{
-              alignItems: "center",
-              flexDirection: "row",
-              gap: space.md,
-              padding: space.lg,
-            }}
-          >
-            <View style={{ flex: 1 }}>
-              <Text
-                style={{
-                  color: cloth.strong,
-                  fontFamily: fonts.readSemiBold,
-                  fontSize: 20,
-                  lineHeight: 27,
-                }}
-              >
-                {continueReading(lastRead, nameOf(lastRead.surah))}
-              </Text>
-            </View>
-            <ChevronIcon color={cloth.strong} size={22} />
-          </AdireCloth>
-        </LinkPressable>
+        <CartoucheButton
+          accessibilityRole="link"
+          title={continueReading(lastRead, nameOf(lastRead.surah))}
+          onPress={() => router.push(verseHref(lastRead.surah, lastRead.ayah))}
+        />
       ) : null}
 
       <LinkPressable
@@ -206,12 +204,12 @@ export default function Read() {
             fontFamily: fonts.readSemiBold,
           }}
         >
-          {khatm ? "Your Khatm plan" : "Start a Khatm plan"}
+          {plan ? "Your Khatm plan" : "Start a Khatm plan"}
         </Text>
         <ChevronIcon color={colors.indigo} />
       </LinkPressable>
 
-      <View style={{ alignItems: "flex-start" }}>
+      <View>
         <Segmented<Tab>
           accessibilityLabel="Browse by"
           value={tab}
@@ -225,32 +223,21 @@ export default function Read() {
             { accessibilityLabel: "Browse by juz", key: "juz", label: "Juz" },
           ]}
         />
+        {tab === "surah" && status === "ready" ? (
+          <LineInput
+            search
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Search by name or number…"
+            accessibilityLabel="Search surahs"
+            autoCorrect={false}
+            autoCapitalize="none"
+            returnKeyType="search"
+            clearButtonMode="while-editing"
+            boxStyle={{ marginTop: space.xs }}
+          />
+        ) : null}
       </View>
-
-      {tab === "surah" && status === "ready" ? (
-        <TextInput
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Search by name or number…"
-          placeholderTextColor={colors.inkFaint}
-          accessibilityLabel="Search surahs"
-          autoCorrect={false}
-          autoCapitalize="none"
-          returnKeyType="search"
-          clearButtonMode="while-editing"
-          style={{
-            backgroundColor: colors.cottonRaised,
-            borderColor: colors.line,
-            borderRadius: radius.md,
-            borderWidth: 1,
-            color: colors.ink,
-            fontFamily: fonts.read,
-            fontSize: 17,
-            paddingHorizontal: 14,
-            paddingVertical: 12,
-          }}
-        />
-      ) : null}
     </View>
   );
 
@@ -266,20 +253,22 @@ export default function Read() {
       empty = <Loading label="Loading surahs…" />;
     } else if (status === "error") {
       empty = (
-        <Card>
-          <Text variant="muted">
-            Content is being prepared. Please check back soon.
-          </Text>
-        </Card>
+        <Text variant="muted" style={note}>
+          Content is being prepared. Please check back soon.
+        </Text>
       );
     } else {
-      empty = <Text variant="muted">No surahs match “{query}”.</Text>;
+      empty = (
+        <Text variant="muted" style={note}>
+          No surahs match “{query}”.
+        </Text>
+      );
     }
   } else if (juzFailed) {
     empty = (
-      <Card>
-        <Text variant="muted">Juz browsing isn’t available right now.</Text>
-      </Card>
+      <Text variant="muted" style={note}>
+        Juz browsing isn’t available right now.
+      </Text>
     );
   } else {
     empty = <Loading label="Loading juz…" />;
@@ -287,13 +276,19 @@ export default function Read() {
 
   return (
     <View style={{ backgroundColor: colors.cotton, flex: 1 }}>
-      <TopBand />
+      <StatusBarSpace />
       {tab === "surah" ? (
         <FlatList
           key="surah"
           data={status === "ready" ? filtered : []}
           keyExtractor={(s) => String(s.number)}
-          renderItem={({ item }) => <SurahRow surah={item} />}
+          renderItem={({ item }) => (
+            <SurahRow
+              finished={marks.get(item.number) === "done"}
+              lastRead={lastRead?.surah === item.number}
+              surah={item}
+            />
+          )}
           ItemSeparatorComponent={IndexDivider}
           ListHeaderComponent={header}
           ListEmptyComponent={empty}
@@ -314,6 +309,7 @@ export default function Read() {
                 (h) => h.n === item.n * 2 - 1 || h.n === item.n * 2
               )}
               nameOf={nameOf}
+              state={juzState(item.n)}
             />
           )}
           ItemSeparatorComponent={IndexDivider}
@@ -330,7 +326,12 @@ export default function Read() {
 function Loading({ label }: { label: string }) {
   const { colors } = useTheme();
   return (
-    <View style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}>
+    <View
+      style={[
+        note,
+        { alignItems: "center", flexDirection: "row", gap: space.sm },
+      ]}
+    >
       <ActivityIndicator color={colors.indigo} />
       <Text variant="muted">{label}</Text>
     </View>

@@ -15,12 +15,16 @@ import { Link, useParams } from "react-router-dom";
 
 import { TadabburIcon } from "../components/Adire";
 import BackLink from "../components/BackLink";
+import Cartouche from "../components/Cartouche";
 import EntryBody from "../components/EntryBody";
+import MainAction from "../components/MainAction";
 import { SettingRow } from "../components/SettingRow";
+import { StarMark } from "../components/Star";
 import SurahReflection from "../components/SurahReflection";
 import { makeJournalPdf } from "../lib/makePdf";
 import { saveFile } from "../lib/saveFile";
 
+import "../components/line-rows.css";
 import "./surah-journal.css";
 
 const MAX_SURAH = 114;
@@ -125,11 +129,11 @@ function SurahJournalPage() {
 
   if (!valid || !page) {
     return (
-      <div className="card stack">
+      <div className="stack">
         <h2>That surah isn’t here</h2>
         <p className="muted">That surah doesn’t exist.</p>
         <div>
-          <Link to="/journal" className="btn secondary">
+          <Link to="/journal" className="link-btn">
             Back to your reflections
           </Link>
         </div>
@@ -171,7 +175,7 @@ function SurahJournalPage() {
   }
 
   return (
-    <div className="stack">
+    <div className="stack journal-page">
       <BackLink to="/journal">Your reflections</BackLink>
       <header>
         <h1>{`Your page on ${name}`}</h1>
@@ -180,7 +184,7 @@ function SurahJournalPage() {
       {page.isEmpty ? (
         <>
           <p className="soft journal-empty">{`Nothing written on ${name} yet.`}</p>
-          <div className="set-group">
+          <div className="line-rows">
             <SettingRow
               icon={<TadabburIcon />}
               title="Begin pondering"
@@ -191,30 +195,25 @@ function SurahJournalPage() {
       ) : (
         <>
           <div className="sj-actions">
-            <button
-              type="button"
-              className="btn"
-              onClick={() => download("pdf")}
+            <MainAction
+              onClick={() => void download("pdf")}
               disabled={exporting !== null}
             >
               {exporting === "pdf" ? "Making your PDF…" : "Save as PDF"}
-            </button>
-            <button
-              type="button"
-              className="btn secondary"
-              onClick={() => download("txt")}
+            </MainAction>
+            <Cartouche
+              second
               disabled={exporting !== null}
+              onClick={() => download("txt")}
             >
               Plain text
-            </button>
+            </Cartouche>
           </div>
           {exportError && <p className="form-error">{exportError}</p>}
 
           {page.intention && (
-            <section className="card stack" aria-label="My intention">
-              <p className="eyebrow" style={{ margin: 0 }}>
-                My intention
-              </p>
+            <section className="sj-section" aria-label="My intention">
+              <p className="sj-label">My intention</p>
               <blockquote className="sj-quote">
                 {page.intention.body}
               </blockquote>
@@ -222,10 +221,8 @@ function SurahJournalPage() {
           )}
 
           {page.reflections.length > 0 && (
-            <section className="card stack" aria-labelledby="sj-whole">
-              <h2 id="sj-whole" style={{ fontSize: "1.15rem" }}>
-                On the whole surah
-              </h2>
+            <section className="sj-section" aria-labelledby="sj-whole">
+              <h2 id="sj-whole">On the whole surah</h2>
               {page.reflections.map((item) => (
                 <Item key={item.entry.id} item={item} />
               ))}
@@ -233,16 +230,14 @@ function SurahJournalPage() {
           )}
 
           {research.length > 0 && (
-            <section className="card stack" aria-labelledby="sj-research">
-              <h2 id="sj-research" style={{ fontSize: "1.15rem" }}>
-                To look into
-              </h2>
+            <section className="sj-section" aria-labelledby="sj-research">
+              <h2 id="sj-research">To look into</h2>
               <ul className="sj-research">
                 {research.map((r) => (
                   <li key={r.entryId}>
                     <Link
                       to={`/tadabbur/${surahNumber}?v=${r.ayah}`}
-                      className="sj-link"
+                      className="link-btn"
                       aria-label={`Verse ${r.verseKey}`}
                     >
                       {r.verseKey}
@@ -259,11 +254,12 @@ function SurahJournalPage() {
             return (
               <section
                 key={v.verseKey}
-                className="card stack"
+                className="sj-section"
                 aria-label={`Verse ${v.verseKey}`}
               >
-                <p className="eyebrow" style={{ margin: 0 }}>
-                  {v.verseKey}
+                <p className="sj-verse">
+                  <StarMark n={v.verseKey.split(":")[1]} size={38} />
+                  <span>{v.verseKey}</span>
                 </p>
                 {ayah && <p className="translation">{ayah.translation}</p>}
                 {v.items.map((item) => (
@@ -275,12 +271,10 @@ function SurahJournalPage() {
 
           {page.also.length > 0 && (
             <section
-              className="card stack"
+              className="sj-section"
               aria-label={`Also written on ${name}`}
             >
-              <h2
-                style={{ fontSize: "1.15rem" }}
-              >{`Also written on ${name}`}</h2>
+              <h2>{`Also written on ${name}`}</h2>
               {page.also.map((e) => (
                 <div key={e.id} className="sj-item">
                   <p className="soft sj-date">

@@ -33,17 +33,19 @@ import {
 import type { ReflectionDraft } from "@mindfulverse/core/reflectionPrompts";
 import { viewReflection } from "@mindfulverse/core/reflectionView";
 import { memo, useEffect, useRef, useState } from "react";
-import { Pressable, TextInput, View } from "react-native";
+import { Pressable, View } from "react-native";
 import type { TextInputInstance } from "react-native";
 import Svg, { Path } from "react-native-svg";
 
 import { tapSuccess, tickSelection } from "../../platform/haptics";
 import { fonts, radius, space, useTheme } from "../../theme";
-import { Button, DyeRule, Text } from "../../ui";
-import { useReducedMotion } from "../../ui/FadeRise";
-import { ReflectionCard, ReflectionText } from "../Journal/ReflectionText";
+import { Button, Text } from "../../ui";
+import { ReflectionText } from "../Journal/ReflectionText";
 import { ActionLink } from "../Reader/ActionLink";
+import { wordActions, wordAtEdge } from "./layout";
+import { LineField } from "./LineField";
 import { composeReflection, QUESTIONS, questionStepLabel } from "./logic";
+import { WordChoice, wordChoices } from "./WordChoice";
 
 type Edit = (patch: Partial<ReflectionDraft>) => void;
 
@@ -65,8 +67,8 @@ function StepDiamonds({ step }: { step: number }) {
         <View
           key={q.key}
           style={{
-            backgroundColor: i === step ? colors.kola : "transparent",
-            borderColor: i === step ? colors.kola : colors.lineStrong,
+            backgroundColor: i === step ? colors.indigo : "transparent",
+            borderColor: i === step ? colors.indigo : colors.lineStrong,
             borderWidth: 1.5,
             height: 9,
             transform: [{ rotate: "45deg" }],
@@ -96,90 +98,52 @@ function Prompt({ id, children }: { id: string; children: string }) {
   );
 }
 
+// Below about 60, iOS leaves the hint out of a box that takes several lines.
+const FIELD_HEIGHT = { line: 48, long: 78, short: 64 } as const;
+
 /** One text box. `size` sets its height: a paragraph, a short note, or a
  *  single line (the one-line action). */
 function Field({
-  value,
   onChange,
   label,
   labelledBy,
-  placeholder,
   size,
-  inputRef,
-  onFocusInput,
+  ...rest
 }: {
   value: string;
   onChange: (text: string) => void;
   label: string;
   labelledBy?: string;
   placeholder?: string;
-  size: "long" | "short" | "line";
+  size: keyof typeof FIELD_HEIGHT;
   inputRef?: { current: TextInputInstance | null };
   onFocusInput: (input: TextInputInstance) => void;
 }) {
-  const { colors } = useTheme();
-  const own = useRef<TextInputInstance | null>(null);
-  const [focused, setFocused] = useState(false);
-  const line = size === "line";
-  const minHeight = size === "long" ? 112 : size === "short" ? 76 : 48;
   return (
-    <TextInput
-      ref={(el) => {
-        own.current = el;
-        if (inputRef) {
-          inputRef.current = el;
-        }
-      }}
-      value={value}
+    <LineField
+      {...rest}
       onChangeText={onChange}
-      onFocus={() => {
-        setFocused(true);
-        if (own.current) {
-          onFocusInput(own.current);
-        }
-      }}
-      onBlur={() => setFocused(false)}
-      multiline={!line}
-      textAlignVertical={line ? "center" : "top"}
+      multiline={size !== "line"}
+      minHeight={FIELD_HEIGHT[size]}
       accessibilityLabel={label}
       accessibilityLabelledBy={labelledBy}
-      placeholder={placeholder}
-      placeholderTextColor={colors.inkFaint}
-      selectionColor={colors.indigo}
-      style={{
-        backgroundColor: colors.cottonRaised,
-        borderColor: focused ? colors.indigo : colors.lineStrong,
-        borderRadius: radius.md,
-        borderWidth: 1,
-        color: colors.ink,
-        fontFamily: fonts.read,
-        fontSize: 17,
-        lineHeight: 26,
-        minHeight,
-        paddingBottom: line ? 10 : space.sm + 4,
-        paddingHorizontal: space.md,
-        paddingTop: line ? 10 : space.sm + 4,
-      }}
     />
   );
 }
 
-/** The first question's feeling words: the Check-in pills (outlined, the
- *  chosen ones indigo). Up to MAX_FEELINGS; the rest go quiet once full.
+/** The first question's feeling words: the Check-in's words, the
+ *  chosen ones underlined. Up to MAX_FEELINGS; the rest go quiet once full.
  *  "Nothing in particular" comes last and stands alone: picking it clears
  *  the feelings, and picking a feeling clears it. */
 function FeelingChips({ draft, edit }: { draft: ReflectionDraft; edit: Edit }) {
   const { feelings } = draft;
   const full = feelings.length >= MAX_FEELINGS;
   return (
-    <View
-      accessibilityLabel={PROMPTS.feeling}
-      style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}
-    >
+    <View accessibilityLabel={PROMPTS.feeling} style={wordChoices}>
       {FEELINGS.map((word) => {
         const on = feelings.includes(word);
         return (
-          <Chip
+          <WordChoice
             key={word}
             word={word}
             on={on}
@@ -188,66 +152,12 @@ function FeelingChips({ draft, edit }: { draft: ReflectionDraft; edit: Edit }) {
           />
         );
       })}
-      <Chip
+      <WordChoice
         word={NO_FEELING}
         on={draft.noFeeling}
-        off={false}
         onPress={() => edit(toggleNoFeeling(draft))}
       />
     </View>
-  );
-}
-
-function Chip({
-  word,
-  on,
-  off,
-  onPress,
-}: {
-  word: string;
-  on: boolean;
-  off: boolean;
-  onPress: () => void;
-}) {
-  const { colors } = useTheme();
-  const reduce = useReducedMotion();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ disabled: off, selected: on }}
-      disabled={off}
-      onPress={() => {
-        tickSelection();
-        onPress();
-      }}
-      style={({ pressed }) => ({
-        alignItems: "center",
-        backgroundColor: on
-          ? colors.indigo
-          : pressed
-            ? colors.indigoWash
-            : colors.cottonRaised,
-        borderColor: on ? colors.indigo : colors.lineStrong,
-        borderRadius: 999,
-        borderWidth: 1,
-        justifyContent: "center",
-        minHeight: 44,
-        opacity: off ? 0.45 : 1,
-        paddingHorizontal: 14,
-        transform: [{ scale: pressed && !reduce ? 0.97 : 1 }],
-      })}
-    >
-      <Text
-        style={{
-          color: on ? colors.cotton : colors.inkSoft,
-          fontFamily: on ? fonts.readSemiBold : fonts.read,
-          fontSize: 16,
-          lineHeight: 21,
-        }}
-      >
-        {word}
-      </Text>
-    </Pressable>
   );
 }
 
@@ -280,7 +190,7 @@ function CloudOptIn({
         <View
           style={{
             alignItems: "center",
-            backgroundColor: on ? colors.indigo : colors.cottonRaised,
+            backgroundColor: on ? colors.indigo : "transparent",
             borderColor: on ? colors.indigo : colors.lineStrong,
             borderRadius: radius.sm,
             borderWidth: 1.5,
@@ -431,6 +341,7 @@ export const ReflectionArea = memo(
     /** Lets the screen scroll the focused input above the keyboard. */
     onFocusInput: (input: TextInputInstance) => void;
   }) => {
+    const { colors } = useTheme();
     const [draft, setDraft] = useState<ReflectionDraft>(initial);
     const [status, setStatus] = useState<"idle" | "failed">("idle");
     // What was just kept, shown read-only until the reader edits or moves on.
@@ -531,7 +442,15 @@ export const ReflectionArea = memo(
     if (kept) {
       const view = viewReflection(kept.body);
       return (
-        <ReflectionCard style={{ marginTop: space.sm, paddingTop: space.sm }}>
+        <View
+          style={{
+            borderTopColor: colors.line,
+            borderTopWidth: 1,
+            gap: 12,
+            marginTop: space.sm,
+            paddingTop: space.sm,
+          }}
+        >
           <View
             style={{
               alignItems: "center",
@@ -545,6 +464,7 @@ export const ReflectionArea = memo(
             <Button
               kind="ghost"
               title="Edit"
+              style={wordAtEdge}
               accessibilityLabel="Edit your reflection"
               onPress={editKept}
             />
@@ -562,13 +482,20 @@ export const ReflectionArea = memo(
           >
             Kept in your journal ✓
           </Text>
-        </ReflectionCard>
+        </View>
       );
     }
 
     return (
-      <View style={{ gap: space.md }}>
-        <DyeRule style={{ marginVertical: space.sm }} />
+      <View
+        style={{
+          borderTopColor: colors.line,
+          borderTopWidth: 1,
+          gap: space.md,
+          marginTop: space.sm,
+          paddingTop: space.lg,
+        }}
+      >
         <View style={{ gap: space.xs }}>
           <Text variant="eyebrow" accessibilityRole="header">
             Your tadabbur
@@ -606,7 +533,9 @@ export const ReflectionArea = memo(
             <View
               style={{
                 alignItems: "center",
+                columnGap: space.md,
                 flexDirection: "row",
+                flexWrap: "wrap",
                 justifyContent: "space-between",
               }}
             >
@@ -635,7 +564,9 @@ export const ReflectionArea = memo(
               style={{
                 alignItems: "center",
                 flexDirection: "row",
+                flexWrap: "wrap",
                 gap: space.md,
+                marginHorizontal: -5,
                 minHeight: 44,
               }}
             >
@@ -666,13 +597,15 @@ export const ReflectionArea = memo(
           </View>
         )}
 
-        <View style={{ alignItems: "flex-start", gap: space.sm }}>
-          <Button
-            kind="secondary"
-            title="Keep in journal"
-            onPress={keep}
-            disabled={!canKeep}
-          />
+        <View style={{ gap: space.xs }}>
+          <View style={wordActions}>
+            <Button
+              kind="ghost"
+              title="Keep in journal"
+              onPress={keep}
+              disabled={!canKeep}
+            />
+          </View>
           {canKeep && status === "idle" ? (
             <Text variant="muted" style={{ fontSize: 14 }}>
               Draft saved on this device

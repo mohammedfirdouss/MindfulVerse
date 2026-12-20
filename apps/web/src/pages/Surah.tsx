@@ -16,6 +16,10 @@ import {
 import type { ReadView } from "@mindfulverse/core/readingPrefs";
 import { followScroll } from "@mindfulverse/core/recitationFollow";
 import { countWords } from "@mindfulverse/core/similar";
+import {
+  arabicSurahName,
+  revelationPlace,
+} from "@mindfulverse/core/surahNames";
 import type { Ayah, SurahMeta, Theme } from "@mindfulverse/core/types";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -25,7 +29,6 @@ import {
   useSearchParams,
 } from "react-router-dom";
 
-import { DyeRule, TitlePlate } from "../components/Adire";
 import BackLink from "../components/BackLink";
 import { CommentarySheet, useTafsir } from "../components/Commentary";
 import type { TafsirIndex } from "../components/Commentary";
@@ -73,6 +76,25 @@ function verseInView(): number {
     }
   }
   return 1;
+}
+
+function SurahTitle({ surah, meta }: { surah: number; meta?: SurahMeta }) {
+  const details = [
+    `Surah ${surah}`,
+    revelationPlace(surah),
+    meta?.ayahCount ? `${meta.ayahCount} verses` : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
+  return (
+    <header className="read-title">
+      <div className="read-title-arabic" lang="ar" dir="rtl" aria-hidden="true">
+        {arabicSurahName(surah)}
+      </div>
+      <h1>{meta?.name ?? `Surah ${surah}`}</h1>
+      <p className="soft">{details}</p>
+    </header>
+  );
 }
 
 // Keyed on the surah so moving to the next one starts from clean state — an
@@ -344,31 +366,23 @@ function SurahReader() {
   return (
     <div style={{ ["--read-scale" as string]: String(scaleFor(sizeKey)) }}>
       <BackLink to="/read">All surahs</BackLink>
-      <div className="surah-plate">
-        <TitlePlate
-          surah={surahNumber}
-          name={meta ? meta.name : `Surah ${surahNumber}`}
-          ayahCount={meta?.ayahCount}
-        />
-      </div>
+      <SurahTitle surah={surahNumber} meta={meta} />
 
       {status === "ready" && ayahs.length > 0 && (
-        <div className="surah-toolbar">
-          <ReaderTools
-            sizeKey={sizeKey}
-            onSize={chooseSize}
-            view={view}
-            onView={chooseView}
-            maxVerse={meta?.ayahCount ?? ayahs.length}
-            onJump={goToVerse}
-          />
-        </div>
+        <ReaderTools
+          sizeKey={sizeKey}
+          onSize={chooseSize}
+          view={view}
+          onView={chooseView}
+          maxVerse={meta?.ayahCount ?? ayahs.length}
+          onJump={goToVerse}
+        />
       )}
 
       {status === "ready" && ayahs.length > 0 && allSurahs.length > 0 && (
         <button
           type="button"
-          className="contents-open"
+          className="read-word"
           aria-haspopup="dialog"
           onClick={() => setContentsOpen(true)}
         >
@@ -389,42 +403,32 @@ function SurahReader() {
       {status === "loading" && <p className="muted">Loading…</p>}
 
       {status === "error" && (
-        <div className="card">
-          <p className="soft" style={{ margin: 0 }}>
-            This surah isn’t ready to read yet. Please check back soon.
-          </p>
-        </div>
+        <p className="soft">
+          This surah isn’t ready to read yet. Please check back soon.
+        </p>
       )}
 
       {status === "ready" && (
         <div>
           {view === "reading" ? (
-            <>
-              {surahNumber !== 1 && surahNumber !== 9 && (
-                <DyeRule className="reading-rule" />
-              )}
-              <ReadingText
-                ayahs={ayahs}
-                headings={false}
-                activeKey={selected?.verseKey ?? flashKey}
-                reciting={
-                  reciting && {
-                    verseKey: `${surahNumber}:${reciting.ayah}`,
-                    words: reciting.words,
-                  }
+            <ReadingText
+              ayahs={ayahs}
+              headings={false}
+              activeKey={selected?.verseKey ?? flashKey}
+              reciting={
+                reciting && {
+                  verseKey: `${surahNumber}:${reciting.ayah}`,
+                  words: reciting.words,
                 }
-                onSelect={setSelected}
-              />
-            </>
+              }
+              onSelect={setSelected}
+            />
           ) : (
             <>
               {surahNumber !== 1 && surahNumber !== 9 && (
-                <div className="surah-opening">
-                  <DyeRule />
-                  <p className="arabic" lang="ar" dir="rtl">
-                    {BASMALAH}
-                  </p>
-                </div>
+                <p className="arabic read-basmalah" lang="ar" dir="rtl">
+                  {BASMALAH}
+                </p>
               )}
               {ayahs.map((a) => (
                 <VerseBlock
@@ -441,8 +445,8 @@ function SurahReader() {
             </>
           )}
           {surahNumber < 114 && (
-            <div style={{ padding: "28px 0 8px" }}>
-              <Link to={`/read/${surahNumber + 1}`} className="btn secondary">
+            <div className="read-next">
+              <Link to={`/read/${surahNumber + 1}`} className="read-word">
                 Next surah
               </Link>
             </div>

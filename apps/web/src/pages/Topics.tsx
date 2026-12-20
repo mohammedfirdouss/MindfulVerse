@@ -3,6 +3,10 @@ import type { Theme } from "@mindfulverse/core/types";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
+import FindField from "../components/FindField";
+
+import "./topics.css";
+
 const PAGE_SIZE = 120;
 
 interface ThemeGroup {
@@ -90,7 +94,7 @@ export default function Topics() {
   if (status.kind === "error") {
     return (
       <div>
-        <div className="card stack">
+        <div className="stack">
           <h2>We couldn’t reach the topics</h2>
           <p className="muted">Check your connection and try again.</p>
         </div>
@@ -114,17 +118,14 @@ export default function Topics() {
         </p>
       </header>
 
-      <input
-        type="search"
+      <FindField
+        label="Filter topics"
         value={filter}
-        onChange={(e) => {
-          const q = e.target.value;
+        onChange={(q) => {
           setParams(q ? { q } : {}, { replace: true });
           setVisible(PAGE_SIZE);
         }}
         placeholder="Filter topics. E.g. patience, mercy"
-        aria-label="Filter topics"
-        className="field-input"
       />
 
       {filtered.length === 0 ? (
@@ -134,39 +135,17 @@ export default function Topics() {
         </p>
       ) : (
         <>
-          <ul
-            className="wide-grid"
-            style={{ listStyle: "none", margin: 0, padding: 0 }}
-          >
+          <ul className="wide-grid topic-list">
             {shown.map((g) => (
-              <li
-                key={g.theme}
-                style={{
-                  borderTop: "1px solid var(--line)",
-                  padding: "16px 0",
-                }}
-              >
-                <h2
-                  style={{
-                    fontSize: "1.15rem",
-                    fontWeight: 500,
-                    margin: "0 0 6px",
-                  }}
-                >
-                  {g.theme}
-                </h2>
-                <p
-                  style={{
-                    columnGap: 18,
-                    display: "flex",
-                    flexWrap: "wrap",
-                    fontSize: "0.92rem",
-                    margin: 0,
-                    rowGap: 4,
-                  }}
-                >
+              <li key={g.theme}>
+                <h2>{g.theme}</h2>
+                <p className="topic-verses">
                   {g.ranges.map((r) => (
-                    <Link key={r.id} to={`/read/${r.surah}?v=${r.ayahFrom}`}>
+                    <Link
+                      key={r.id}
+                      to={`/read/${r.surah}?v=${r.ayahFrom}`}
+                      className="link-btn"
+                    >
                       {rangeLabel(r)}
                     </Link>
                   ))}
@@ -176,15 +155,13 @@ export default function Topics() {
           </ul>
 
           {filtered.length > visible && (
-            <div style={{ textAlign: "center" }}>
-              <button
-                type="button"
-                className="btn secondary"
-                onClick={() => setVisible((v) => v + PAGE_SIZE)}
-              >
-                Show more
-              </button>
-            </div>
+            <button
+              type="button"
+              className="link-btn topic-more"
+              onClick={() => setVisible((v) => v + PAGE_SIZE)}
+            >
+              Show more
+            </button>
           )}
         </>
       )}

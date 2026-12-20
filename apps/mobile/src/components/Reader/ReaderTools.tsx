@@ -1,17 +1,15 @@
 import type { ReadView } from "@mindfulverse/core/readingPrefs";
-// Port of apps/web/src/components/ReaderTools.tsx: one row under the title
-// plate with the Translation / Reading switch in plain sight, the numbered
-// diamond ("Go to a verse") and "Aa" ("Text size"), and the two sheets they
+// Port of apps/web/src/components/ReaderTools.tsx: one row under the title with the Translation / Reading switch in plain sight, the numbered
+// star ("Go to a verse") and "Aa" ("Text size"), and the two sheets they
 // open. The open sheet is owned by the
 // screen, not this row: the list header remounts when the view changes, and
 // the settings sheet must stay open through that.
 import { useEffect, useState } from "react";
 import { Keyboard, Platform, Pressable, View } from "react-native";
-import Svg, { Path } from "react-native-svg";
 
 import { tickSelection } from "../../platform/haptics";
 import { fonts, space, useTheme } from "../../theme";
-import { Button, Sheet, Text } from "../../ui";
+import { Button, Sheet, Star, Text } from "../../ui";
 import { JumpToVerse } from "./JumpToVerse";
 import { ReadingControls } from "./ReadingControls";
 import { Segmented } from "./Segmented";
@@ -32,104 +30,76 @@ export function ReaderToolbar({
     alignItems: "center" as const,
     backgroundColor: pressed ? colors.indigoWash : "transparent",
     borderRadius: 22,
-    height: 44,
+    minHeight: 44,
     justifyContent: "center" as const,
     transform: [{ scale: pressed ? 0.94 : 1 }],
-    width: 44,
+    minWidth: 44,
   });
   return (
-    <View
-      style={{
-        alignItems: "center",
-        flexDirection: "row",
-        gap: space.xs,
-        paddingBottom: 2,
-        paddingTop: 6,
+    <Segmented<ReadView>
+      accessibilityLabel="Reading view"
+      value={view}
+      onChange={(v) => {
+        if (v !== view) {
+          tickSelection();
+        }
+        onView(v);
       }}
+      options={[
+        {
+          accessibilityLabel: "Translation view: Arabic with English",
+          key: "translation",
+          label: "Translation",
+        },
+        {
+          accessibilityLabel: "Reading view: Arabic only",
+          key: "reading",
+          label: "Reading",
+        },
+      ]}
     >
-      <View style={{ flex: 1, flexDirection: "row" }}>
-        <Segmented<ReadView>
-          accessibilityLabel="Reading view"
-          value={view}
-          onChange={(v) => {
-            if (v !== view) {
-              tickSelection();
-            }
-            onView(v);
-          }}
-          options={[
-            {
-              accessibilityLabel: "Translation view: Arabic with English",
-              key: "translation",
-              label: "Translation",
-            },
-            {
-              accessibilityLabel: "Reading view: Arabic only",
-              key: "reading",
-              label: "Reading",
-            },
-          ]}
-        />
-      </View>
-      <Pressable
-        onPress={() => onOpen("jump")}
-        accessibilityRole="button"
-        accessibilityLabel="Go to a verse"
-        hitSlop={4}
-        style={tool}
+      <View
+        style={{
+          alignItems: "center",
+          flexDirection: "row",
+          marginLeft: "auto",
+          marginRight: -space.sm,
+        }}
       >
-        <View
-          importantForAccessibility="no-hide-descendants"
-          accessibilityElementsHidden
-          style={{
-            alignItems: "center",
-            height: 30,
-            justifyContent: "center",
-            width: 30,
-          }}
+        <Pressable
+          onPress={() => onOpen("jump")}
+          accessibilityRole="button"
+          accessibilityLabel="Go to a verse"
+          style={tool}
         >
-          {/* The adire verse diamond (ui Diamond), with a numeral-sized "#". */}
-          <Svg width={30} height={30} style={{ position: "absolute" }}>
-            <Path
-              d="M15 1.5 L28.5 15 L15 28.5 L1.5 15Z"
-              fill="none"
-              stroke={colors.indigo}
-              strokeWidth={1.6}
-            />
-          </Svg>
+          <View
+            importantForAccessibility="no-hide-descendants"
+            accessibilityElementsHidden
+          >
+            <Star label="#" size={32} tone="plain" />
+          </View>
+        </Pressable>
+        <Pressable
+          onPress={() => onOpen("display")}
+          accessibilityRole="button"
+          accessibilityLabel="Text size"
+          style={tool}
+        >
           <Text
+            importantForAccessibility="no"
+            accessibilityElementsHidden
             style={{
               color: colors.indigo,
               fontFamily: fonts.readSemiBold,
-              fontSize: 13,
-              lineHeight: 16,
+              fontSize: 18,
+              lineHeight: 24,
             }}
           >
-            #
+            Aa
           </Text>
-        </View>
-      </Pressable>
-      <Pressable
-        onPress={() => onOpen("display")}
-        accessibilityRole="button"
-        accessibilityLabel="Text size"
-        hitSlop={4}
-        style={tool}
-      >
-        <Text
-          importantForAccessibility="no"
-          accessibilityElementsHidden
-          style={{
-            color: colors.indigo,
-            fontFamily: fonts.readSemiBold,
-            fontSize: 18,
-            lineHeight: 24,
-          }}
-        >
-          Aa
-        </Text>
-      </Pressable>
-    </View>
+        </Pressable>
+      </View>
+    </Segmented>
   );
 }
 
@@ -145,8 +115,14 @@ export function ReadingSettingsSheet({
   return (
     <Sheet label="Text size" title="Text size" onClose={onClose} scroll>
       <ReadingControls sizeKey={sizeKey} onSize={onSize} />
-      <View style={{ alignItems: "flex-start", paddingTop: space.xl }}>
-        <Button title="Done" kind="secondary" onPress={onClose} />
+      <View
+        style={{
+          alignItems: "flex-start",
+          marginLeft: -5,
+          paddingTop: space.md,
+        }}
+      >
+        <Button title="Done" kind="ghost" onPress={onClose} />
       </View>
     </Sheet>
   );

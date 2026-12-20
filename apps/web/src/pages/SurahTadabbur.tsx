@@ -43,6 +43,10 @@ import {
 } from "@mindfulverse/core/reflectionView";
 import { surahJournal } from "@mindfulverse/core/surahJournal";
 import {
+  arabicSurahName,
+  revelationPlace,
+} from "@mindfulverse/core/surahNames";
+import {
   loadTadabburDrafts,
   saveTadabburDraft,
 } from "@mindfulverse/core/tadabburDrafts";
@@ -61,14 +65,15 @@ import type {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 
-import { Diamond, DyeRule, TitlePlate } from "../components/Adire";
 import BackLink from "../components/BackLink";
+import Cartouche from "../components/Cartouche";
 import { ReflectionText } from "../components/EntryBody";
 import { FadeRise, useMounted } from "../components/FadeRise";
 import FeelingCloud from "../components/FeelingCloud";
 import IntentionField, { keepIntention } from "../components/IntentionField";
 import IntroSections from "../components/IntroSections";
 import SaveFailed from "../components/SaveFailed";
+import { StarMark, StarPattern } from "../components/Star";
 import SurahInBrief from "../components/SurahInBrief";
 import SurahReflection from "../components/SurahReflection";
 import TafsirGroup from "../components/TafsirGroup";
@@ -128,14 +133,14 @@ function VerseCommentary({
     <div className="stack">
       <button
         type="button"
-        className="commentary-open"
+        className="commentary-open tad-word"
         onClick={toggle}
         aria-expanded={open}
       >
         {open ? "Hide the commentary" : tafsirOpenLabel(group)}
       </button>
       {open && (
-        <div className="card tafsir stack">
+        <div className="tafsir stack">
           <p className="eyebrow" style={{ margin: 0 }}>
             {tafsirHeading(group)}
           </p>
@@ -173,6 +178,7 @@ function VerseCommentary({
 // conversation. Copy and the feelings list live in core so Android matches.
 
 const STEP_COUNT = 4;
+const STEPS = [0, 1, 2, 3];
 
 function QuestionFields({
   step,
@@ -204,7 +210,7 @@ function QuestionFields({
           Pick up to three.
         </p>
         <div
-          className="ci-chips tad-feelings"
+          className="ci-words"
           role="group"
           aria-labelledby={promptId}
           aria-describedby={hintId}
@@ -215,7 +221,7 @@ function QuestionFields({
               <button
                 key={word}
                 type="button"
-                className="ci-chip"
+                className="ci-word"
                 aria-pressed={on}
                 disabled={full && !on}
                 onClick={() => replace(pickFeeling(draft, word))}
@@ -226,7 +232,7 @@ function QuestionFields({
           })}
           <button
             type="button"
-            className="ci-chip tad-no-feeling"
+            className="ci-word"
             aria-pressed={draft.noFeeling}
             onClick={() => replace(toggleNoFeeling(draft))}
           >
@@ -350,6 +356,7 @@ function ReflectionArea({
 
   const last = step === STEP_COUNT - 1;
   const answered = stepAnswered(draft, step);
+  const answeredCount = STEPS.filter((i) => stepAnswered(draft, i)).length;
   const canKeep = hasReflection(draft);
 
   // After moving between questions, carry focus to the new question's first
@@ -361,7 +368,7 @@ function ReflectionArea({
     moved.current = false;
     const first = toWords.current
       ? "textarea"
-      : "button.ci-chip:not(:disabled), textarea";
+      : "button.ci-word:not(:disabled), textarea";
     toWords.current = false;
     questionRef.current?.querySelector<HTMLElement>(first)?.focus();
   }, [step, kept]);
@@ -385,7 +392,7 @@ function ReflectionArea({
     // Focus moves to the first control of the mode just opened.
     setTimeout(() => {
       questionRef.current
-        ?.querySelector<HTMLElement>("button.ci-chip:not(:disabled), textarea")
+        ?.querySelector<HTMLElement>("button.ci-word:not(:disabled), textarea")
         ?.focus();
     }, 0);
   }
@@ -482,8 +489,7 @@ function ReflectionArea({
   }
 
   return (
-    <div className="stack tad-reflect">
-      <DyeRule />
+    <div className="stack tad-section">
       <p className="eyebrow" style={{ margin: 0 }}>
         Your tadabbur
       </p>
@@ -518,12 +524,22 @@ function ReflectionArea({
             <div
               className="tad-steps"
               role="img"
-              aria-label={`Question ${step + 1} of ${STEP_COUNT}`}
+              aria-label={`Question ${step + 1} of ${STEP_COUNT}${
+                answeredCount > 0 ? `, ${answeredCount} answered` : ""
+              }`}
             >
-              {Array.from({ length: STEP_COUNT }, (_, i) => (
-                <span
+              {STEPS.map((i) => (
+                <StarMark
                   key={i}
-                  className={`tad-step${i === step ? " is-current" : ""}`}
+                  n=""
+                  size={24}
+                  tone={
+                    i === step
+                      ? "today"
+                      : stepAnswered(draft, i)
+                        ? "done"
+                        : "todo"
+                  }
                 />
               ))}
             </div>
@@ -582,7 +598,7 @@ function ReflectionArea({
       <div className="tad-keep">
         <button
           type="button"
-          className="btn secondary"
+          className="link-btn tad-word"
           onClick={keep}
           disabled={!canKeep}
         >
@@ -594,6 +610,45 @@ function ReflectionArea({
       </div>
       {saveFailed && <SaveFailed />}
     </div>
+  );
+}
+
+const TITLE_COLUMNS = 4;
+
+/** The surah's name between two bands of stars, which the page edge cuts. */
+function SurahTitle({ surah, name }: { surah: number; name: string }) {
+  const arabic = arabicSurahName(surah);
+  const details = [`Surah ${surah}`, revelationPlace(surah)]
+    .filter(Boolean)
+    .join(", ");
+  return (
+    <header className="tad-title">
+      <div className="tad-title-side">
+        <StarPattern
+          columns={TITLE_COLUMNS}
+          rows={2}
+          pitch={65}
+          opacity={(column) => (column === TITLE_COLUMNS - 1 ? 0.6 : 1)}
+        />
+      </div>
+      <div className="tad-title-text">
+        {arabic ? (
+          <div className="tad-title-ar" lang="ar" dir="rtl" aria-hidden="true">
+            {arabic}
+          </div>
+        ) : null}
+        <h1>{name}</h1>
+        <p className="soft">{details}</p>
+      </div>
+      <div className="tad-title-side">
+        <StarPattern
+          columns={TITLE_COLUMNS}
+          rows={2}
+          pitch={65}
+          opacity={(column) => (column === 0 ? 0.6 : 1)}
+        />
+      </div>
+    </header>
   );
 }
 
@@ -781,11 +836,11 @@ function SurahTadabburPage() {
   if (!validSurah) {
     return (
       <div>
-        <div className="card stack">
+        <div className="stack">
           <h2>That surah isn’t here</h2>
           <p className="muted">That surah doesn’t exist.</p>
           <div>
-            <Link to="/sessions" className="btn secondary">
+            <Link to="/sessions" className="link-btn tad-word">
               Tadabbur
             </Link>
           </div>
@@ -805,11 +860,11 @@ function SurahTadabburPage() {
   if (status === "error" || ayahs.length === 0) {
     return (
       <div>
-        <div className="card stack">
+        <div className="stack">
           <h2>We couldn’t open this surah</h2>
           <p className="muted">Check your connection and try again.</p>
           <div>
-            <Link to="/sessions" className="btn secondary">
+            <Link to="/sessions" className="link-btn tad-word">
               Tadabbur
             </Link>
           </div>
@@ -829,15 +884,15 @@ function SurahTadabburPage() {
         <BackLink to="/sessions">Tadabbur</BackLink>
         <FadeRise show={mounted} reduce={reduce}>
           <div className="stack">
-            <TitlePlate surah={surahNumber} name={name} />
-            <p className="muted" style={{ margin: "10px 0 0" }}>
+            <SurahTitle surah={surahNumber} name={name} />
+            <p className="muted tad-count">
               {count} {count === 1 ? "verse" : "verses"}, one at a time.
             </p>
           </div>
         </FadeRise>
         {info && (
           <FadeRise show={mounted} reduce={reduce} delay={reduce ? 0 : 60}>
-            <div className="card stack tad-about">
+            <div className="stack">
               <p className="eyebrow" style={{ margin: 0 }}>
                 About this surah
               </p>
@@ -856,27 +911,19 @@ function SurahTadabburPage() {
           />
         </FadeRise>
         <FadeRise show={mounted} reduce={reduce} delay={reduce ? 0 : 120}>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
+          <div className="tad-nav">
             {resumeAyah === null || resumeAyah === undefined ? (
-              <button type="button" className="btn" onClick={() => begin(0)}>
-                Begin pondering
-              </button>
+              <Cartouche onClick={() => begin(0)}>Begin pondering</Cartouche>
             ) : (
               <>
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() => begin(resumeAyah - 1)}
-                >
-                  Continue from verse {resumeAyah}
-                </button>
-                <button
-                  type="button"
-                  className="btn ghost"
-                  onClick={() => begin(0)}
-                >
-                  Start from verse 1
-                </button>
+                <Cartouche onClick={() => begin(resumeAyah - 1)}>
+                  {`Continue from verse ${resumeAyah}`}
+                </Cartouche>
+                {resumeAyah > 1 && (
+                  <Cartouche second onClick={() => begin(0)}>
+                    Start from verse 1
+                  </Cartouche>
+                )}
               </>
             )}
           </div>
@@ -884,7 +931,10 @@ function SurahTadabburPage() {
         {hasPage && (
           <FadeRise show={mounted} reduce={reduce} delay={reduce ? 0 : 150}>
             <div>
-              <Link to={`/tadabbur/${surahNumber}/journal`} className="sj-link">
+              <Link
+                to={`/tadabbur/${surahNumber}/journal`}
+                className="link-btn tad-word"
+              >
                 {`Your page on ${name}`}
               </Link>
             </div>
@@ -926,22 +976,22 @@ function SurahTadabburPage() {
           />
         </FadeRise>
         <FadeRise show={mounted} reduce={reduce} delay={reduce ? 0 : 60}>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
+          <div className="tad-nav">
             {surahNumber < 114 && (
-              <Link to={`/tadabbur/${surahNumber + 1}`} className="btn">
+              <Cartouche to={`/tadabbur/${surahNumber + 1}`}>
                 Next surah
-              </Link>
+              </Cartouche>
             )}
-            <Link
-              to={`/tadabbur/${surahNumber}/journal`}
-              className="btn secondary"
-            >
-              {`See your page on ${name}`}
-            </Link>
-            <Link to="/sessions" className="btn secondary">
+            <Cartouche second to="/sessions">
               Tadabbur
-            </Link>
+            </Cartouche>
           </div>
+          <Link
+            to={`/tadabbur/${surahNumber}/journal`}
+            className="link-btn tad-word"
+          >
+            {`See your page on ${name}`}
+          </Link>
         </FadeRise>
         <FadeRise show={mounted} reduce={reduce} delay={reduce ? 0 : 90}>
           <FeelingCloud surah={surahNumber} />
@@ -969,7 +1019,7 @@ function SurahTadabburPage() {
         <div className="stack">
           <div className="verse tad-verse">
             <div className="verse-head">
-              <Diamond n={a.ayah} />
+              <StarMark n={a.ayah} />
               <span className="eyebrow">
                 {name}, {a.verseKey}
               </span>
@@ -1005,20 +1055,12 @@ function SurahTadabburPage() {
       </FadeRise>
 
       <div className="tad-nav">
-        <button
-          type="button"
-          className="btn secondary"
-          onClick={() => setPhase((p) => Math.max(-1, p - 1))}
-        >
-          {phase === 0 ? "About this surah" : "Previous verse"}
-        </button>
-        <button
-          type="button"
-          className="btn"
-          onClick={() => setPhase((p) => p + 1)}
-        >
+        <Cartouche onClick={() => setPhase((p) => p + 1)}>
           {phase + 1 === count ? "Finish" : "Next verse"}
-        </button>
+        </Cartouche>
+        <Cartouche second onClick={() => setPhase((p) => Math.max(-1, p - 1))}>
+          {phase === 0 ? "About this surah" : "Previous verse"}
+        </Cartouche>
       </div>
     </div>
   );

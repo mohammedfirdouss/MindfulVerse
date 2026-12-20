@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
+import SearchIcon from "../components/SearchIcon";
 import { latestOnly } from "../lib/latestOnly";
 
 import "./search.css";
@@ -141,22 +142,7 @@ function highlight(snippet: string, term: string): ReactNode[] {
     .join("|");
   const parts = snippet.split(new RegExp(`(${pattern})`, "giu"));
   return parts.map((part, i) =>
-    i % 2 === 1 ? (
-      <mark
-        key={i}
-        style={{
-          background: "var(--indigo-wash)",
-          borderRadius: 3,
-          color: "inherit",
-          fontWeight: 600,
-          padding: "0 2px",
-        }}
-      >
-        {part}
-      </mark>
-    ) : (
-      part
-    )
+    i % 2 === 1 ? <mark key={i}>{part}</mark> : part
   );
 }
 
@@ -226,11 +212,8 @@ export default function Search() {
         <h1>Find a verse</h1>
       </header>
 
-      <form
-        onSubmit={handleSubmit}
-        role="search"
-        style={{ display: "flex", gap: 10 }}
-      >
+      <form onSubmit={handleSubmit} role="search" className="search-form">
+        <SearchIcon size={20} />
         <input
           ref={box}
           type="search"
@@ -239,10 +222,8 @@ export default function Search() {
           onFocus={prefetch}
           placeholder="e.g. mercy, patience"
           aria-label="Search the translation"
-          className="field-input"
-          style={{ flex: 1, minWidth: 0, width: "auto" }}
         />
-        <button type="submit" className="btn">
+        <button type="submit" className="search-word search-submit">
           Search
         </button>
       </form>
@@ -290,10 +271,9 @@ export default function Search() {
         ) : (
           <section aria-label="Search results">
             <p
-              className="muted"
+              className="muted search-count"
               aria-live="polite"
               aria-atomic="true"
-              style={{ marginBottom: 6 }}
             >
               {outcome.capped
                 ? `Showing first ${MAX_RESULTS}`
@@ -301,24 +281,12 @@ export default function Search() {
               {outcome.also.length > 0 &&
                 `. Also searching for ${outcome.also.join(" and ")}`}
             </p>
-            <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
+            <ul className="search-results">
               {outcome.results.map((r) => (
-                <li
-                  key={r.verseKey}
-                  style={{ borderTop: "2px solid var(--indigo-wash)" }}
-                >
-                  <Link
-                    to={`/read/${r.surah}?v=${r.ayah}`}
-                    style={{
-                      color: "inherit",
-                      display: "block",
-                      padding: "16px 4px",
-                    }}
-                  >
+                <li key={r.verseKey}>
+                  <Link to={`/read/${r.surah}?v=${r.ayah}`}>
                     <span className="eyebrow">{r.verseKey}</span>
-                    <p className="soft" style={{ margin: "4px 0 0" }}>
-                      {highlight(r.snippet, outcome.term)}
-                    </p>
+                    <p className="soft">{highlight(r.snippet, outcome.term)}</p>
                   </Link>
                 </li>
               ))}

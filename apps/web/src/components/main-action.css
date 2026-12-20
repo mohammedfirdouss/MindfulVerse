@@ -1,0 +1,12 @@
+.main-action {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.main-action:disabled {
+  opacity: 0.6;
+}
+.main-action:disabled .cartouche {
+  cursor: default;
+}

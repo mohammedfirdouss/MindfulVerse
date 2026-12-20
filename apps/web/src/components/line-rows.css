@@ -1,0 +1,20 @@
+/* Setting rows as plain lines on the page, with no box around them. */
+.line-rows {
+  border-bottom: 1px solid var(--line);
+}
+.line-rows > * {
+  border-top: 1px solid var(--line);
+}
+.line-rows .set-row {
+  min-height: 54px;
+  padding: 8px 0;
+}
+@media (hover: hover) {
+  .line-rows .set-link:hover {
+    background: none;
+  }
+  .line-rows .set-link:hover .set-title {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}

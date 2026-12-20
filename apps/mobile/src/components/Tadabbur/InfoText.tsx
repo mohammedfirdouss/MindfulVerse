@@ -10,7 +10,7 @@ import {
 import { useMemo } from "react";
 import { View } from "react-native";
 
-import { fonts, radius, space, useTheme } from "../../theme";
+import { fonts, space, useTheme } from "../../theme";
 import { Text } from "../../ui";
 import { Fold } from "./Fold";
 
@@ -19,17 +19,7 @@ export function InfoText({ text }: { text: string }) {
   const sections = useMemo(() => introSections(text), [text]);
 
   return (
-    <View
-      style={{
-        backgroundColor: colors.cottonRaised,
-        borderColor: colors.line,
-        borderRadius: radius.md,
-        borderWidth: 1,
-        gap: space.sm,
-        paddingHorizontal: space.lg,
-        paddingVertical: space.md + 2,
-      }}
-    >
+    <View style={{ gap: space.sm }}>
       <Text variant="eyebrow" accessibilityRole="header">
         About this surah
       </Text>
@@ -70,9 +60,18 @@ export function InfoText({ text }: { text: string }) {
           )
         )}
       </View>
-      <Text variant="muted" style={{ fontSize: 14, lineHeight: 21 }}>
-        {INTRO_CREDIT}
-      </Text>
+      <View
+        style={{
+          borderTopColor: colors.line,
+          borderTopWidth: 1,
+          marginTop: -space.sm,
+          paddingTop: 10,
+        }}
+      >
+        <Text variant="muted" style={{ fontSize: 14, lineHeight: 21 }}>
+          {INTRO_CREDIT}
+        </Text>
+      </View>
     </View>
   );
 }

@@ -11,8 +11,9 @@ import type { FeelingCloud as Cloud } from "@mindfulverse/core/feelingCloud";
 import { useState } from "react";
 import { View } from "react-native";
 
-import { fonts, radius, space, useTheme } from "../../theme";
+import { fonts, space, useTheme } from "../../theme";
 import { Button, Text } from "../../ui";
+import { wordActions } from "./layout";
 
 const MIN_FONT = 15;
 const MAX_FONT = 34;
@@ -31,7 +32,7 @@ export function FeelingCloud({ surah }: { surah: number }) {
 
   if (view === "closed") {
     return (
-      <View style={{ alignItems: "flex-start" }}>
+      <View style={wordActions}>
         <Button
           kind="ghost"
           title={CLOUD_COPY.reveal}
@@ -45,12 +46,10 @@ export function FeelingCloud({ surah }: { surah: number }) {
     <View
       accessibilityLiveRegion="polite"
       style={{
-        backgroundColor: colors.cottonRaised,
-        borderColor: colors.line,
-        borderRadius: radius.md,
-        borderWidth: 1,
+        borderTopColor: colors.line,
+        borderTopWidth: 1,
         gap: space.sm,
-        padding: space.md,
+        paddingTop: space.md,
       }}
     >
       <Text variant="eyebrow" accessibilityRole="header">
@@ -67,15 +66,17 @@ export function FeelingCloud({ surah }: { surah: number }) {
         </Text>
       ) : null}
       {view === "offline" ? (
-        <View style={{ alignItems: "flex-start", gap: space.xs }}>
+        <View style={{ gap: space.xs }}>
           <Text variant="muted" style={{ fontSize: 15, lineHeight: 22 }}>
             {CLOUD_COPY.offline}
           </Text>
-          <Button
-            kind="ghost"
-            title={CLOUD_COPY.retry}
-            onPress={() => void load()}
-          />
+          <View style={wordActions}>
+            <Button
+              kind="ghost"
+              title={CLOUD_COPY.retry}
+              onPress={() => void load()}
+            />
+          </View>
         </View>
       ) : null}
       {Array.isArray(view) ? (

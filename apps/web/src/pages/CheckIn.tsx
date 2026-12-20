@@ -14,7 +14,7 @@ import type { Ayah, EmotionEntry } from "@mindfulverse/core/types";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, FormEvent, ReactNode } from "react";
 
-import { DyeRule } from "../components/Adire";
+import Cartouche from "../components/Cartouche";
 import SaveFailed from "../components/SaveFailed";
 import { onConnectionOrTabBack, retryWhenBack } from "../lib/retryWhenBack";
 import { shareVerse } from "../lib/share";
@@ -57,27 +57,25 @@ function revealStyle(
 // written, opens straight on the verse (mobile: CheckIn/flow.ts).
 type Stage = "feel" | "verse";
 
-/** A verse as the check-in shows it. `onCloth` lays it on the dyed cloth (the
- *  verse of the day); the reference row can carry a trailing action. */
+/** A verse as the check-in shows it. The reference row can carry a trailing
+ *  action. */
 function AyahView({
   ayah,
   surahName,
-  onCloth = false,
   trailing,
 }: {
   ayah: Ayah;
   surahName?: string;
-  onCloth?: boolean;
   trailing?: ReactNode;
 }) {
   return (
-    <div className={`ci-ayah${onCloth ? " on-cloth" : ""}`}>
+    <div className="ci-ayah">
       <div className="arabic" lang="ar" dir="rtl">
         {ayah.arabic}
       </div>
       <div className="translation">{ayah.translation}</div>
       <div className="ci-ref-row">
-        <span className={onCloth ? "ci-ref cloth-soft" : "ci-ref muted"}>
+        <span className="ci-ref muted">
           {surahName ? `${surahName} ` : ""}
           {ayah.verseKey}
         </span>
@@ -328,7 +326,7 @@ export default function CheckIn() {
       </header>
 
       {/* The heart: one tap, optional, with room to say it in other words. Once the verse is open
-          the chips stay here, compact, so a feeling can always be changed.
+          the words stay here, compact, so a feeling can always be changed.
           Kept in the app's quiet indigo voice. */}
       <section className="ci-feel" aria-labelledby="ci-heart-title">
         {emotionsError ? (
@@ -336,14 +334,14 @@ export default function CheckIn() {
         ) : emotions.length === 0 ? (
           <p className="muted">Gathering a few words for you&hellip;</p>
         ) : (
-          <div className="ci-chips">
+          <div className="ci-words">
             {emotions.map((entry) => {
               const isActive = entry.id === selectedId;
               return (
                 <button
                   key={entry.id}
                   type="button"
-                  className="ci-chip"
+                  className="ci-word"
                   aria-pressed={isActive}
                   onClick={() => selectEmotion(entry)}
                 >
@@ -371,19 +369,19 @@ export default function CheckIn() {
                 enterKeyHint="search"
               />
               {ownWords.trim() !== "" && (
-                <button type="submit" className="btn ci-own-find">
+                <button type="submit" className="link-btn ci-plain">
                   Find a verse
                 </button>
               )}
             </div>
             <div className="ci-own-results" aria-live="polite">
               {suggestions.length > 0 ? (
-                <div className="ci-chips">
+                <div className="ci-words">
                   {suggestions.map((entry) => (
                     <button
                       key={entry.id}
                       type="button"
-                      className="ci-chip ci-suggest"
+                      className="link-btn ci-plain"
                       onClick={() => selectEmotion(entry)}
                     >
                       Sounds like: {entry.label}
@@ -402,7 +400,7 @@ export default function CheckIn() {
         {!atVerse && (
           <button
             type="button"
-            className="btn secondary ci-today"
+            className="link-btn ci-plain ci-today"
             onClick={skipToVerse}
           >
             Just show me today&rsquo;s verse
@@ -433,7 +431,7 @@ export default function CheckIn() {
                     .map((ayah, i) => (
                       <div
                         key={ayah.verseKey}
-                        className="card stack"
+                        className="ci-item"
                         style={revealStyle(
                           i < FIRST_VERSES ? i : i - FIRST_VERSES,
                           emotionMounted,
@@ -449,7 +447,7 @@ export default function CheckIn() {
                   {!showAllVerses && emotionAyahs.length > FIRST_VERSES ? (
                     <button
                       type="button"
-                      className="ci-skip ci-more"
+                      className="link-btn ci-plain"
                       aria-expanded={false}
                       onClick={() => setShowAllVerses(true)}
                     >
@@ -464,21 +462,21 @@ export default function CheckIn() {
             </section>
           )}
 
-          {/* Verse of the day, after them, on the dyed cloth. */}
+          {/* Verse of the day, after them. */}
           <section
-            className="cloth ci-verse"
+            className="ci-verse"
             aria-labelledby="ci-verse-title"
             ref={verseRef}
             tabIndex={-1}
           >
             <h2
-              className={selected ? "cloth-eyebrow" : "sr-only"}
+              className={selected ? "ci-heading" : "sr-only"}
               id="ci-verse-title"
             >
               Verse of the day
             </h2>
             {dailyError ? (
-              <p className="cloth-soft ci-note">
+              <p className="muted ci-note">
                 Today’s verse isn’t ready yet. Try again shortly.
               </p>
             ) : dailyAyah ? (
@@ -486,14 +484,10 @@ export default function CheckIn() {
                 <AyahView
                   ayah={dailyAyah}
                   surahName={surahNames.get(dailyAyah.surah)}
-                  onCloth
                   trailing={
                     <span className="ci-share">
                       {shareResult && (
-                        <span
-                          className="cloth-soft ci-share-status"
-                          role="status"
-                        >
+                        <span className="muted ci-share-status" role="status">
                           {shareResult === "shared"
                             ? "Shared"
                             : shareResult === "copied"
@@ -503,7 +497,7 @@ export default function CheckIn() {
                       )}
                       <button
                         type="button"
-                        className="ci-share-btn"
+                        className="link-btn ci-plain"
                         onClick={() => {
                           void shareVerse(dailyAyah).then((r: string) => {
                             // Closing the share sheet is not an outcome worth confirming.
@@ -522,15 +516,13 @@ export default function CheckIn() {
                 />
               </div>
             ) : (
-              <p className="cloth-soft ci-note">
+              <p className="muted ci-note">
                 Bringing today&rsquo;s verse to you&hellip;
               </p>
             )}
           </section>
 
-          <DyeRule className="ci-rule" />
-
-          {/* An optional reflection, last, on the open cotton. */}
+          {/* An optional reflection, last, on the page. */}
           <section className="ci-section">
             <label htmlFor="checkin-journal" className="ci-heading">
               {VERSE_PROMPT}
@@ -554,14 +546,13 @@ export default function CheckIn() {
               className="ci-textarea"
             />
             <div className="ci-actions">
-              <button
-                type="button"
-                className="btn ci-save"
-                onClick={saveJournal}
-                disabled={!hasDraft}
-              >
-                Keep in journal
-              </button>
+              {hasDraft ? (
+                <Cartouche onClick={saveJournal}>Keep in journal</Cartouche>
+              ) : (
+                <button type="button" className="link-btn ci-plain" disabled>
+                  Keep in journal
+                </button>
+              )}
               {hasDraft && (
                 <span className="muted ci-draft">
                   Draft saved on this device

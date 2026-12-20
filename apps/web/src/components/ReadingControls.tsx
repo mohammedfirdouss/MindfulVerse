@@ -17,24 +17,20 @@ export default function ReadingControls({
   onSize: (k: string) => void;
 }) {
   return (
-    <div className="display-choices">
-      <div className="display-choice">
-        <div className="reading-controls" role="group" aria-label="Text size">
-          {SIZES.map((s, i) => (
-            <button
-              type="button"
-              key={s.key}
-              className="size-btn"
-              aria-pressed={s.key === sizeKey}
-              onClick={() => onSize(s.key)}
-              style={{ fontSize: `${0.82 + i * 0.2}rem` }}
-              aria-label={`Reading size ${SIZE_NAMES[s.key] ?? s.key}`}
-            >
-              {s.label}
-            </button>
-          ))}
-        </div>
-      </div>
+    <div className="read-sizes" role="group" aria-label="Text size">
+      {SIZES.map((s, i) => (
+        <button
+          type="button"
+          key={s.key}
+          className="read-tab"
+          aria-pressed={s.key === sizeKey}
+          onClick={() => onSize(s.key)}
+          style={{ fontSize: `${0.82 + i * 0.2}rem` }}
+          aria-label={`Reading size ${SIZE_NAMES[s.key] ?? s.key}`}
+        >
+          {s.label}
+        </button>
+      ))}
     </div>
   );
 }

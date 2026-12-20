@@ -5,16 +5,15 @@ import {
 } from "@mindfulverse/core/sync/engine";
 import type { SyncStatus } from "@mindfulverse/core/sync/engine";
 import { NETWORK_ERROR } from "@mindfulverse/core/sync/neonErrors";
-// Who is signed in, on dyed cloth, with the backup status and "Sync now"
+// Who is signed in, with the backup status and "Sync now"
 // (web: .account-plate). Then the switched-account standoff: this device's
 // data was written under another account. Same copy as web's Account.tsx;
 // its dialog becomes Alert.alert.
 import { useState } from "react";
 import { Alert, View } from "react-native";
-import Svg, { Path } from "react-native-svg";
 
 import { fonts, space, useTheme } from "../../theme";
-import { AdireCloth, Button, Text, useOnCloth } from "../../ui";
+import { Button, Star, Text } from "../../ui";
 import { FormError, Notice } from "./parts";
 
 function confirmFresh(): Promise<boolean> {
@@ -35,40 +34,6 @@ function confirmFresh(): Promise<boolean> {
   );
 }
 
-/** The first letter of the name in a cotton diamond. */
-function Initial({ letter }: { letter: string }) {
-  const { colors, scheme } = useTheme();
-  const size = 44;
-  const h = size / 2;
-  return (
-    <View
-      style={{
-        alignItems: "center",
-        height: size,
-        justifyContent: "center",
-        width: size,
-      }}
-    >
-      <Svg width={size} height={size} style={{ position: "absolute" }}>
-        <Path
-          d={`M${h} 1 L${size - 1} ${h} L${h} ${size - 1} L1 ${h}Z`}
-          fill={scheme === "dark" ? colors.indigo : colors.cottonRaised}
-        />
-      </Svg>
-      <Text
-        style={{
-          color: scheme === "dark" ? colors.cotton : colors.indigoDeep,
-          fontFamily: fonts.readSemiBold,
-          fontSize: 16,
-          lineHeight: 20,
-        }}
-      >
-        {letter}
-      </Text>
-    </View>
-  );
-}
-
 export function AccountPlate({
   name,
   email,
@@ -78,56 +43,54 @@ export function AccountPlate({
   email: string;
   status: SyncStatus;
 }) {
-  const cloth = useOnCloth();
+  const { colors } = useTheme();
   const shown = name || email;
   const label = statusLabel(status);
+  const small = { fontSize: 14.5, lineHeight: 20 } as const;
   return (
-    <AdireCloth
+    <View
       style={{
         alignItems: "center",
         columnGap: 12,
         flexDirection: "row",
         flexWrap: "wrap",
-        paddingHorizontal: 14,
-        paddingVertical: 12,
-        rowGap: 10,
+        rowGap: space.xs,
       }}
     >
       <View
         accessible
-        accessibilityLabel={`Signed in as ${shown}${name ? `, ${email}` : ""}`}
+        accessibilityLabel={`Signed in as ${shown}${name ? `, ${email}` : ""}${label ? `. ${label}` : ""}`}
         style={{
           alignItems: "center",
-          columnGap: 12,
-          flexBasis: 200,
+          columnGap: 14,
           flexDirection: "row",
           flexGrow: 1,
           flexShrink: 1,
-          minWidth: 0,
         }}
       >
-        <Initial letter={[...shown][0]?.toLocaleUpperCase() ?? ""} />
-        <View style={{ flex: 1, minWidth: 0 }}>
+        <Star
+          label={[...shown][0]?.toLocaleUpperCase() ?? ""}
+          size={72}
+          tone="plain"
+        />
+        <View style={{ flexShrink: 1 }}>
           <Text
             style={{
-              color: cloth.strong,
+              color: colors.indigoDeep,
               fontFamily: fonts.readSemiBold,
-              fontSize: 17,
-              lineHeight: 22,
+              fontSize: 20,
+              lineHeight: 26,
             }}
           >
             {shown}
           </Text>
           {name ? (
-            <Text style={{ color: cloth.soft, fontSize: 14.5, lineHeight: 20 }}>
+            <Text variant="soft" style={small}>
               {email}
             </Text>
           ) : null}
           {label ? (
-            <Text
-              accessibilityLiveRegion="polite"
-              style={{ color: cloth.soft, fontSize: 14.5, lineHeight: 20 }}
-            >
+            <Text accessibilityLiveRegion="polite" variant="soft" style={small}>
               {label}
             </Text>
           ) : null}
@@ -135,13 +98,13 @@ export function AccountPlate({
       </View>
       <Button
         title="Sync now"
-        kind="clothQuiet"
+        kind="ghost"
         disabled={status === "syncing"}
         busy={status === "syncing"}
         // syncNow never throws: failures land in the status line.
         onPress={() => void syncNow().catch(() => {})}
       />
-    </AdireCloth>
+    </View>
   );
 }
 
@@ -193,6 +156,7 @@ export function SwitchedAccount({
             style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}
           >
             <Button
+              kind="ghost"
               title="Merge them"
               disabled={busy}
               busy={busy}
@@ -200,7 +164,7 @@ export function SwitchedAccount({
             />
             <Button
               title="Start fresh"
-              kind="secondary"
+              kind="ghost"
               disabled={busy}
               onPress={() => void resolveSwitch("fresh")}
               accessibilityHint="Asks for confirmation, then clears this device and leaves its circles"

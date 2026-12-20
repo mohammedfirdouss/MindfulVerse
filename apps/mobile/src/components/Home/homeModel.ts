@@ -19,6 +19,23 @@ export function greeting(hour: number): string {
 // back after a break.
 export { streakLine } from "@mindfulverse/core/streakLine";
 
+const STREAK_STARS = 7;
+
+/** A star per day of the run, up to a week: today's is gold, earlier days are
+ *  blue, the rest wait. None without a run. */
+export function streakStars(streak: number): ("done" | "today" | "todo")[] {
+  if (streak < 2) {
+    return [];
+  }
+  const lit = Math.min(streak, STREAK_STARS);
+  return Array.from({ length: STREAK_STARS }, (_, i) => {
+    if (i === lit - 1) {
+      return "today";
+    }
+    return i < lit ? "done" : "todo";
+  });
+}
+
 export interface VersePos {
   surah: number;
   ayah: number;

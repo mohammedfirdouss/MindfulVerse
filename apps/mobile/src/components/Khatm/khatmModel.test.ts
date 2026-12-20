@@ -10,6 +10,10 @@ import {
   juzStart,
   latestStart,
   manzilRange,
+  partRows,
+  partState,
+  planSummary,
+  startLine,
 } from "./khatmModel";
 
 const plan = startPlan("2027-02-08", 1);
@@ -69,6 +73,17 @@ describe(manzilRange, () => {
     expect(manzilRange(7, names)).toBe("Qaf to An-Nas");
     expect(manzilRange(2, names)).toBe("Surah 5 to Surah 9");
     expect(manzilRange(8, names)).toBeNull();
+  });
+});
+
+describe(partRows, () => {
+  it("keeps seven on one row and thirty in full rows", () => {
+    expect(partRows(7, 7)).toStrictEqual([[1, 2, 3, 4, 5, 6, 7]]);
+    const month = partRows(30, 6);
+    expect(month.map((row) => row.length)).toStrictEqual([6, 6, 6, 6, 6]);
+    expect(month.flat()).toStrictEqual(
+      Array.from({ length: 30 }, (_, i) => i + 1)
+    );
   });
 });
 
@@ -140,5 +155,80 @@ describe(dayLine, () => {
     expect(dayLine(week, 8, null)).toBe(
       "Your 7 days are over. Read the rest at your own pace."
     );
+  });
+});
+
+describe(partState, () => {
+  it("tells done, today, late and still to come apart", () => {
+    const p = setDone(plan, 1, true, 2);
+    const states = [1, 2, 3, 4].map((n) => partState(p, n, "2027-02-10"));
+    expect(states).toStrictEqual(["done", "late", "today", "todo"]);
+  });
+
+  it("has nothing late before the start, and all undone late after the end", () => {
+    expect(partState(plan, 1, "2027-02-01")).toBe("todo");
+    expect(partState(week, 7, "2027-02-20")).toBe("late");
+  });
+});
+
+describe(planSummary, () => {
+  const without = (p: KhatmPlan, missed: number[]) => {
+    let out = p;
+    for (const n of missed) {
+      out = setDone(out, n, false, 100);
+    }
+    return out;
+  };
+  const day12 = "2027-02-19";
+
+  it("says the day, what is done and what waits", () => {
+    const p = doneThrough(plan, 11);
+    expect(planSummary(p, day12)).toStrictEqual({
+      line: "11 done.",
+      title: "Day 12 of 30",
+    });
+    const line = (missed: number[]) =>
+      planSummary(without(p, missed), day12).line;
+    expect(line([9])).toBe("10 done. Juz 9 is still waiting.");
+    expect(line([9, 8])).toBe("9 done. Juz 8 and 9 are still waiting.");
+    expect(line([3, 8, 9])).toBe("8 done. Juz 3, 8 and 9 are still waiting.");
+    expect(line([3, 4, 8, 9])).toBe("7 done. 4 juz are still waiting.");
+  });
+
+  it("points to today's part when nothing is done or waiting", () => {
+    expect(planSummary(week, "2027-02-08")).toStrictEqual({
+      line: "Start with manzil 1 today.",
+      title: "Day 1 of 7",
+    });
+    expect(planSummary(week, "2027-02-09").line).toBe(
+      "Manzil 1 is still waiting."
+    );
+    expect(planSummary(week, "2027-02-13").line).toBe(
+      "5 manzils are still waiting."
+    );
+  });
+
+  it("covers plans not started, past their last day and finished", () => {
+    expect(planSummary(plan, "2027-02-01")).toStrictEqual({
+      line: "Your Khatm plan starts on Mon 8 Feb.",
+      title: "30 days, a juz a day",
+    });
+    expect(planSummary(doneThrough(week, 5), "2027-02-20")).toStrictEqual({
+      line: "5 done. Read the rest at your own pace.",
+      title: "Your 7 days are over",
+    });
+    expect(planSummary(doneThrough(week, 7), "2027-02-20").line).toBe(
+      "All 7 manzils are done."
+    );
+  });
+});
+
+describe(startLine, () => {
+  it("names the day, with the year only when it differs", () => {
+    const line = (day: string) => startLine(day, "2026-12-20");
+    expect(line("2026-12-20")).toBe("Starts today, Sunday 20 December");
+    expect(line("2026-12-21")).toBe("Starts tomorrow, Monday 21 December");
+    expect(line("2026-12-18")).toBe("Started on Friday 18 December");
+    expect(line("2027-02-08")).toBe("Starts on Monday 8 February 2027");
   });
 });

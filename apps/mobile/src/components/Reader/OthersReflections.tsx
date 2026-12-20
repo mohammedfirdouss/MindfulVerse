@@ -25,7 +25,7 @@ import { NEON_BRANCH_ID, NEON_FUNCTION_HOST_SUFFIX } from "../../env";
 import { fetchWithTimeout } from "../../fetchWithTimeout";
 import { fonts, space, useTheme } from "../../theme";
 import { Text } from "../../ui";
-import { ActionLink } from "./ActionLink";
+import { ActionLink, tallLink } from "./ActionLink";
 import { SectionHeading } from "./RelatedVerses";
 
 /** Where the reflections function answers, or null in a build without
@@ -34,12 +34,6 @@ const REFLECTIONS_URL =
   NEON_BRANCH_ID && NEON_FUNCTION_HOST_SUFFIX
     ? `https://${NEON_BRANCH_ID}-reflections${NEON_FUNCTION_HOST_SUFFIX}`
     : null;
-
-const actionStyle = {
-  alignSelf: "flex-start",
-  justifyContent: "center",
-  minHeight: 44,
-} as const;
 
 function ReflectionItem({ reflection }: { reflection: Reflection }) {
   const { colors } = useTheme();
@@ -66,7 +60,7 @@ function ReflectionItem({ reflection }: { reflection: Reflection }) {
         accessibilityRole="link"
         title={READ_ON_QURANREFLECT}
         onPress={() => void Linking.openURL(reflection.url).catch(() => {})}
-        style={actionStyle}
+        style={tallLink}
       />
     </View>
   );
@@ -105,7 +99,7 @@ function ReflectionsSection({ ayah, base }: { ayah: Ayah; base: string }) {
         <ActionLink
           title={REFLECTIONS_OPEN}
           onPress={() => void open()}
-          style={actionStyle}
+          style={tallLink}
         />
       ) : null}
       {view.status === "loading" ? (
@@ -117,7 +111,7 @@ function ReflectionsSection({ ayah, base }: { ayah: Ayah; base: string }) {
           <ActionLink
             title={REFLECTIONS_RETRY}
             onPress={() => void open()}
-            style={actionStyle}
+            style={tallLink}
           />
         </>
       ) : null}
@@ -142,7 +136,7 @@ function ReflectionsSection({ ayah, base }: { ayah: Ayah; base: string }) {
                 verseReflectionsUrl(ayah.surah, ayah.ayah)
               ).catch(() => {})
             }
-            style={actionStyle}
+            style={tallLink}
           />
           {view.reflections.length > 0 ? (
             <Text variant="muted" style={{ fontSize: 13, lineHeight: 19 }}>

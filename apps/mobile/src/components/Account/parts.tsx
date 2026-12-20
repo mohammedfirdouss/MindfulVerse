@@ -6,10 +6,10 @@ import { Platform, Pressable, TextInput, View } from "react-native";
 import type { TextInputInstance, TextInputProps } from "react-native";
 import Svg, { Path } from "react-native-svg";
 
-import { fonts, radius, space, type as scale, useTheme } from "../../theme";
+import { fonts, space, type as scale, useTheme } from "../../theme";
 import { Text } from "../../ui";
 
-/** Labelled text input (web's .field). The label is also the input's
+/** Labelled text input with a line under it (web's .field). The label is also the input's
  *  accessibility label, so screen readers announce it on focus. */
 export const Field = forwardRef<
   TextInputInstance,
@@ -35,14 +35,12 @@ export const Field = forwardRef<
         style={[
           {
             ...scale.body,
-            backgroundColor: colors.cottonRaised,
-            borderColor: colors.lineStrong,
-            borderRadius: radius.sm,
-            borderWidth: 1,
+            borderBottomColor: colors.lineStrong,
+            borderBottomWidth: 1,
             color: colors.ink,
             fontFamily: fonts.read,
             minHeight: 46,
-            paddingHorizontal: 12,
+            paddingHorizontal: 0,
             paddingVertical: 8,
           },
           style,
@@ -52,20 +50,20 @@ export const Field = forwardRef<
   );
 });
 
-/** Web's .notice-wash: a calm, pale-indigo message block. Announced politely. */
+/** A calm message, announced politely. */
 export function Notice({ children }: { children: ReactNode }) {
   const { colors } = useTheme();
   return (
-    <View
-      accessibilityLiveRegion="polite"
-      style={{
-        backgroundColor: colors.indigoWash,
-        borderRadius: radius.md,
-        gap: space.sm,
-        padding: space.md,
-      }}
-    >
-      {typeof children === "string" ? <Text>{children}</Text> : children}
+    <View accessibilityLiveRegion="polite" style={{ gap: space.sm }}>
+      {typeof children === "string" ? (
+        <Text
+          style={{ color: colors.indigoDeep, fontFamily: fonts.readMedium }}
+        >
+          {children}
+        </Text>
+      ) : (
+        children
+      )}
     </View>
   );
 }
@@ -87,19 +85,17 @@ export function FormError({ message }: { message: string | null }) {
   );
 }
 
-/** Web's .link-btn: inline text action. */
+/** Web's .link-btn: a text action. */
 export function LinkButton({
   title,
   onPress,
   disabled,
   hint,
-  danger,
 }: {
   title: string;
   onPress: () => void;
   disabled?: boolean;
   hint?: string;
-  danger?: boolean;
 }) {
   const { colors } = useTheme();
   return (
@@ -109,16 +105,18 @@ export function LinkButton({
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
-      hitSlop={10}
       style={({ pressed }) => ({
+        justifyContent: "center",
+        minHeight: 44,
         opacity: disabled ? 0.5 : pressed ? 0.6 : 1,
-        paddingVertical: 4,
       })}
     >
       <Text
         style={{
-          color: danger ? colors.kola : colors.indigo,
-          textDecorationLine: "underline",
+          color: colors.indigo,
+          fontFamily: fonts.readMedium,
+          fontSize: 16,
+          lineHeight: 24,
         }}
       >
         {title}
@@ -138,8 +136,8 @@ export function Small({ children }: { children: ReactNode }) {
 
 const CODE_LENGTH = 6;
 
-/** The 6-digit code from an email, one box a digit (web's CodeInput). It is
- *  one field under the boxes, so pasting and the phone's own suggestion fill
+/** The 6-digit code from an email, one line a digit (web's CodeInput). It is
+ *  one field under the digits, so pasting and the phone's own suggestion fill
  *  it at once. */
 export function CodeBoxes({
   label,
@@ -179,13 +177,11 @@ export function CodeBoxes({
               key={i}
               style={{
                 alignItems: "center",
-                backgroundColor: colors.cottonRaised,
-                borderColor:
+                borderBottomColor:
                   focused && i === active ? colors.indigo : colors.lineStrong,
-                borderRadius: radius.md,
-                borderWidth: focused && i === active ? 2 : 1,
+                borderBottomWidth: focused && i === active ? 2 : 1,
                 flex: 1,
-                height: 52,
+                minHeight: 52,
                 justifyContent: "center",
               }}
             >
@@ -257,17 +253,14 @@ export function GoogleMark() {
   );
 }
 
-/** Web's .or-divider: a line, the words, a line. */
+/** The words between two ways to sign in. */
 export function OrDivider({ children }: { children: string }) {
-  const { colors } = useTheme();
-  const rule = { backgroundColor: colors.line, flex: 1, height: 1 };
   return (
-    <View style={{ alignItems: "center", flexDirection: "row", gap: 12 }}>
-      <View style={rule} />
-      <Text style={{ color: colors.inkFaint, fontSize: 15, lineHeight: 20 }}>
-        {children}
-      </Text>
-      <View style={rule} />
-    </View>
+    <Text
+      variant="muted"
+      style={{ fontSize: 15.5, lineHeight: 22, textAlign: "center" }}
+    >
+      {children}
+    </Text>
   );
 }

@@ -6,6 +6,7 @@ import { useShareFeedback } from "../lib/useShareFeedback";
 import { commentaryLabel, coveringFor, deeperLookTitle } from "./Commentary";
 import type { TafsirIndex } from "./Commentary";
 import RecitedArabic from "./RecitedArabic";
+import { StarMark } from "./Star";
 
 // Memoised: while a surah is recited, only the verse being read re-renders.
 function VerseBlock({
@@ -36,9 +37,9 @@ function VerseBlock({
       className={reciting ? "verse reciting" : flash ? "verse flash" : "verse"}
       style={{ scrollMarginTop: 16 }}
     >
-      <div className="verse-head">
-        <span className="roundel">{ayah.ayah}</span>
-        <span className="rule" />
+      <div className="read-verse-head">
+        <StarMark n={ayah.ayah} />
+        <span className="sr-only">Verse {ayah.ayah}</span>
       </div>
       <p className="arabic" lang="ar" dir="rtl">
         {reciting ? (
@@ -48,14 +49,7 @@ function VerseBlock({
         )}
       </p>
       <p className="translation">{ayah.translation}</p>
-      <div
-        style={{
-          alignItems: "center",
-          display: "flex",
-          flexWrap: "wrap",
-          gap: 18,
-        }}
-      >
+      <div className="read-actions">
         <button
           type="button"
           className="commentary-open"

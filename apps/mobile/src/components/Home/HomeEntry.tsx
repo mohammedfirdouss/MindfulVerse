@@ -1,10 +1,9 @@
-// One row of Home's section list (web .home-entry): icon, title, description,
+// One row of Home's section list (web .home-entry): title, description,
 // chevron.
 import type { Href } from "expo-router";
-import type { ComponentType } from "react";
 import { View } from "react-native";
 
-import { useTheme } from "../../theme";
+import { fonts, useTheme } from "../../theme";
 import { LinkPressable, Text } from "../../ui";
 import { ChevronIcon } from "../../ui/icons";
 
@@ -12,61 +11,43 @@ export function HomeEntry({
   title,
   desc,
   href,
-  Icon,
 }: {
   title: string;
   desc: string;
   href: Href;
-  Icon: ComponentType<{ color: string; size?: number }>;
 }) {
   const { colors } = useTheme();
-  const body = (
-    <>
-      <View style={{ alignItems: "center", width: 28 }}>
-        <Icon color={colors.indigo} size={22} />
-      </View>
+  return (
+    <LinkPressable
+      href={href}
+      accessibilityLabel={`${title}. ${desc}`}
+      style={({ pressed }) => ({
+        alignItems: "center",
+        flexDirection: "row",
+        gap: 14,
+        opacity: pressed ? 0.6 : 1,
+        paddingVertical: 12,
+      })}
+    >
       <View style={{ flex: 1 }}>
-        <Text style={{ color: colors.ink, fontSize: 17.8 }}>{title}</Text>
         <Text
-          variant="muted"
-          style={{ fontSize: 15.2, lineHeight: 21, marginTop: 1 }}
+          style={{
+            color: colors.indigoDeep,
+            fontFamily: fonts.readSemiBold,
+            fontSize: 17.5,
+            lineHeight: 24,
+          }}
+        >
+          {title}
+        </Text>
+        <Text
+          variant="soft"
+          style={{ fontSize: 15, lineHeight: 21, marginTop: 1 }}
         >
           {desc}
         </Text>
       </View>
       <ChevronIcon color={colors.indigo} />
-    </>
-  );
-  const row = {
-    alignItems: "center",
-    flexDirection: "row",
-    gap: 14,
-    paddingVertical: 14,
-  } as const;
-
-  return (
-    <LinkPressable
-      href={href}
-      accessibilityLabel={`${title}. ${desc}`}
-      style={({ pressed }) => [
-        row,
-        {
-          opacity: pressed ? 0.6 : 1,
-          transform: [{ scale: pressed ? 0.985 : 1 }],
-        },
-      ]}
-    >
-      {body}
     </LinkPressable>
-  );
-}
-
-/** Spacing between rows: a hairline that starts after the icon column. */
-export function HomeEntryDivider() {
-  const { colors } = useTheme();
-  return (
-    <View
-      style={{ backgroundColor: colors.line, height: 1, marginLeft: 28 + 14 }}
-    />
   );
 }

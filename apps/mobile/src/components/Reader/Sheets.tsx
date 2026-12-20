@@ -10,7 +10,7 @@ import { Pressable, View } from "react-native";
 import { useShareVerse } from "../../share";
 import { fonts, space, useTheme } from "../../theme";
 import { ArabicText, Sheet, Text } from "../../ui";
-import { ActionLink } from "./ActionLink";
+import { ActionLink, tallLink } from "./ActionLink";
 import { commentaryLabel, coveringFor, deeperLookTitle } from "./commentary";
 import type { TafsirIndex } from "./commentary";
 import { OthersReflections } from "./OthersReflections";
@@ -200,6 +200,7 @@ export function VerseSheet({
       {inCommentary ? (
         <View style={{ gap: space.md }}>
           <ActionLink
+            style={tallLink}
             title="← Back to the verse"
             onPress={() => setShowCommentary(false)}
           />
@@ -221,22 +222,26 @@ export function VerseSheet({
               columnGap: space.lg,
               flexDirection: "row",
               flexWrap: "wrap",
-              marginTop: space.sm,
-              rowGap: space.sm,
             }}
           >
             <ActionLink
+              hitSlop={0}
+              style={tallLink}
               title={commentaryLabel(index, ayah)}
               disabled={covering === null}
               onPress={openCommentary}
             />
             <ActionLink
+              hitSlop={0}
+              style={tallLink}
               title={share.label ?? "Share"}
               accessibilityLabel={`Share verse ${ayah.verseKey}`}
               onPress={() => void share.share(ayah)}
             />
             {onListen ? (
               <ActionLink
+                hitSlop={0}
+                style={tallLink}
                 title="Listen"
                 accessibilityLabel={listenFromLabel(ayah.verseKey)}
                 onPress={() => {
@@ -245,7 +250,12 @@ export function VerseSheet({
                 }}
               />
             ) : null}
-            <ActionLink title="Reflect on this verse" onPress={reflect} />
+            <ActionLink
+              hitSlop={0}
+              style={tallLink}
+              title="Reflect on this verse"
+              onPress={reflect}
+            />
           </View>
         </View>
       )}

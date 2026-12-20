@@ -1,25 +1,14 @@
 /* The anonymous feelings cloud on the surah end screen: indigo and ink only. */
-.fc-reveal {
-  align-self: flex-start;
-}
 .fc {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--cotton-raised);
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
 }
 .fc-note {
   margin: 0;
   font-size: 0.92rem;
-}
-.fc-offline {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
 }
 .fc-words {
   list-style: none;

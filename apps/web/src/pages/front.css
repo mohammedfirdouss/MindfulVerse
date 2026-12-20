@@ -1,7 +1,4 @@
 /* The public front page (pages/FrontPage.tsx), outside the app shell. */
-body:has(.front)::before {
-  display: none; /* the page draws its own, taller band */
-}
 .front {
   min-height: 100%;
   background: var(--cotton);

@@ -11,11 +11,12 @@ import {
   createElement,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
 } from "react";
 import type { ReactNode } from "react";
-import { useColorScheme } from "react-native";
+import { Appearance, Platform, useColorScheme } from "react-native";
 
 export type Scheme = "light" | "dark";
 export type ThemePref = Scheme | "system";
@@ -109,6 +110,14 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [pref, setPrefState] = useState<ThemePref>(readThemePref);
   const scheme: Scheme =
     pref === "system" ? (os === "dark" ? "dark" : "light") : pref;
+
+  // Native parts (back button, keyboard, alerts) follow this, not our colours.
+  // "auto" clears the override, so useColorScheme reports the phone again.
+  useEffect(() => {
+    if (Platform.OS === "ios") {
+      Appearance.setColorScheme(pref === "system" ? "auto" : pref);
+    }
+  }, [pref]);
 
   const setPref = useCallback((p: ThemePref) => {
     try {

@@ -15,7 +15,6 @@ export function Fold({
   detail,
   muted,
   hint,
-  bare,
   children,
 }: {
   title: string;
@@ -24,14 +23,12 @@ export function Fold({
   /** Show the title in the faint colour (an untitled passage). */
   muted?: boolean;
   hint?: string;
-  /** No rule above: for a fold that is the first thing in its card. */
-  bare?: boolean;
   children: ReactNode;
 }) {
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
   return (
-    <View style={{ borderTopColor: colors.line, borderTopWidth: bare ? 0 : 1 }}>
+    <View style={{ borderTopColor: colors.line, borderTopWidth: 1 }}>
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}

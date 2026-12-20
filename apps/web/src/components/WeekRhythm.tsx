@@ -9,7 +9,7 @@ import "./week.css";
 const compute = (): Rhythm => weekRhythm(getEntries(), new Date());
 
 /** One quiet line ("You kept reflections on 3 days this week."). The day
- *  count under the greeting already has the dots. Private: computed from this
+ *  count under the greeting already has the stars. Private: computed from this
  *  device's journal, never sent anywhere. */
 export default function WeekRhythm() {
   const [rhythm, setRhythm] = useState<Rhythm>(compute);
