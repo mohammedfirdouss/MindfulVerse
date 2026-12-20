@@ -8,19 +8,19 @@ Live at [mindfulverse.app](https://mindfulverse.app)
 
 ## Features
 
-- **Surah journal.** Begin with a surah: its background, then verse by verse with Ibn Kathir, and a page that keeps everything you wrote on it.
+- **Surah journal.** Begin with a surah: its background, then verse by verse with Ibn Kathir, and a page that keeps everything you wrote on it. Save that page as a PDF or plain text.
 - **Deeper look.** Under any verse: each Arabic word with its English meaning, "In short" (a short explanation from Al-Mukhtasar), other verses on the same subject or with similar wording, and Ibn Kathir's full commentary with the verses he explains together. Ask to see what others reflected, from QuranReflect.
 - **A week later.** Write what you will do; seven days on, Home asks how it went.
 - **Circles.** Read a surah with friends, a few verses each week. Share a link, a WhatsApp message or a QR code; anyone can join without an account. The circle sees how many are reading and reflected this week, never who, plus questions for when you meet and the surahs read together. Be in up to three circles.
 - **Tadabbur sessions.** Short guided reflections: a few verses on one theme.
-- **Listen.** Four reciters, with each verse and word lit as it is recited. Needs a connection.
-- **Khatm plan.** Finish the Qur'an in 30 days, a juz a day, or in 7.
+- **Listen.** Four reciters, with each verse and word lit as it is recited. On Android it keeps playing with the screen locked. Needs a connection.
+- **Khatm plan.** Finish the Qur'an in 30 days, a juz a day, or in 7, a manzil a day. The start day also shows its Islamic date.
 - **Check-in.** Say how you feel and get verses for it.
 - **Daily verse.** A verse for today and a place to write about it, with an optional daily reminder.
 - **Read and search.** All 114 surahs with Arabic, English translation and commentary; search the translation or browse by theme.
 - **Your rhythm.** Days of returning, and how many days this week you kept a reflection. Private, and it follows you across devices when you sign in.
-- **Accounts and sync.** Optional sign in backs up your journal across devices.
-- **Share kit.** Images, messages and logos to tell others about the app, at `/share`.
+- **Accounts and sync.** Optional sign in, with email or Google, backs up your journal and progress across devices.
+- **Share kit.** Images, videos, messages, a poster and logos to tell others about the app, at `/share`.
 - **For developers.** A free daily verse API for your own site, at `/developers`.
 
 Eight-pointed stars show where you are, and mean the same on every screen. A blue star is finished, a gold one is where you are now, a gold outline is begun or still waiting, and a pale outline is not started yet.

@@ -16,7 +16,7 @@ export default function Terms() {
     <article className="stack privacy">
       <header>
         <h1>Terms of use</h1>
-        <p className="soft">Last updated 13 December 2026</p>
+        <p className="soft">Last updated 20 December 2026</p>
       </header>
 
       <p>
@@ -67,8 +67,9 @@ export default function Terms() {
         >
           developer terms
         </a>{" "}
-        apply to them. The audio streams from their server, and neither it nor
-        the reflections are stored by the app.
+        apply to them. The audio streams from their server and is not stored by
+        the app. A copy of the reflections you open may be kept for up to a day,
+        so they load faster.
       </p>
 
       <h2>No guarantees</h2>
