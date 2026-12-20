@@ -1,5 +1,5 @@
 // Captures the README screenshots (docs/screenshots) from the running web
-// app: five phone screens and one desktop Home. The circle, account, journal
+// app: eight phone screens and one desktop Home. The circle, account, journal
 // and counts are invented test data, and every request that is not for the
 // local preview is answered or dropped here, so nothing reaches the backend.
 //
@@ -99,12 +99,26 @@ const seed = {
   "mindfulverse.installDismissed.v1": "1",
   "mindfulverse.journal.v1": JSON.stringify(journal),
   "mindfulverse.surahTadabbur.v1": JSON.stringify({
+    112: { ayah: 4, updatedAt: at(9, 21) },
+    18: { ayah: 20, updatedAt: at(12, 21) },
     [SURAH]: { ayah: VERSE, updatedAt: at(2, 21) },
   }),
   "mindfulverse.theme.v1": "light",
   "mindfulverse.visits.v1": JSON.stringify(
     Array.from({ length: 6 }, (_, i) => dayKey(NOW - (5 - i) * DAY))
   ),
+};
+
+const khatm = {
+  createdAt: at(11, 8),
+  id: "sample",
+  juz: Object.fromEntries(
+    [1, 2, 3, 4, 5, 6, 7, 8, 10, 11].map((n) => [
+      n,
+      { at: at(1, 8), done: true },
+    ])
+  ),
+  startDay: dayKey(NOW - 11 * DAY),
 };
 
 const browser = await chromium.launch();
@@ -234,6 +248,19 @@ async function shot(page, name) {
   await page.goto(`${WEB}/journal`);
   await settle(page);
   await shot(page, "journal");
+
+  await page.goto(`${WEB}/sessions`);
+  await settle(page);
+  await shot(page, "tadabbur");
+
+  // Last, so the plan doesn't push the other screens down.
+  await page.evaluate(
+    (plan) => localStorage.setItem("mindfulverse.khatm.v1", plan),
+    JSON.stringify(khatm)
+  );
+  await page.goto(`${WEB}/khatm`);
+  await settle(page);
+  await shot(page, "khatm");
   await ctx.close();
 }
 {
