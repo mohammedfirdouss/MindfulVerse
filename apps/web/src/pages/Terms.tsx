@@ -39,6 +39,10 @@ export default function Terms() {
           A <Link to="/developers">developer key</Link> is for showing the daily
           verse on your own site, within its daily limit.
         </li>
+        <li>
+          You may freely share the pictures, videos, messages and poster on the{" "}
+          <Link to="/share">share page</Link>.
+        </li>
       </ul>
 
       <h2>What you write</h2>

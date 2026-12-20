@@ -37,7 +37,7 @@ export default function Privacy() {
       <ul>
         <li>
           <strong>A daily “opened today” signal.</strong> A random number made
-          on your device, the date, whether it is the web app or the Android
+          on your device, the date, whether it is the web, Android or iPhone
           app, and whether you were signed in. If you joined a circle, it also
           has the code of the circle at the top of your list. It is how we count
           how many people come back. It holds no name, email or writing, and it
@@ -56,7 +56,8 @@ export default function Privacy() {
           number kept only for the cloud, so each reader counts once and the
           cloud can’t be linked to your other counts or your account. Totals
           show only once 10 readers have shared. If you untick the box later,
-          nothing new is sent, but words already counted stay in the totals.
+          nothing new is sent, but words already counted stay in the totals for
+          up to 12 months.
         </li>
       </ul>
       <p>
@@ -109,7 +110,7 @@ export default function Privacy() {
         If you ask for a <Link to="/developers">developer key</Link>, we store
         your site’s name and address, and a contact email if you give one. We
         also store your IP address, to limit how many keys one person can ask
-        for.
+        for, and delete it after about a week.
       </p>
 
       <h2>Who helps run the app</h2>
@@ -161,7 +162,7 @@ export default function Privacy() {
         </li>
         <li>
           <strong>This device:</strong> clear the site’s data in your browser,
-          or uninstall the Android app.
+          or uninstall the app.
         </li>
         <li>
           <strong>Your journal, to keep:</strong> first, open the Journal page.
@@ -171,7 +172,10 @@ export default function Privacy() {
       </ul>
       <p>
         The anonymous “opened today”, circle and feelings cloud counts can’t be
-        linked back to you, so they are not deleted with an account.
+        linked back to you, so they are not deleted with an account. Each one is
+        deleted 12 months after it was last updated. Copies of these counts, and
+        of IP addresses from developer key requests, can stay in our private
+        backups for up to 35 days more.
       </p>
 
       <h2>Children</h2>

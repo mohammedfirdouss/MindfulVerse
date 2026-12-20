@@ -160,7 +160,7 @@ describe("send-reminders", () => {
   it("asks for no progress when nothing is due", async () => {
     vi.mocked(query).mockResolvedValue([]);
     await scheduled();
-    expect(sql()).toHaveLength(1);
+    expect(sql().join(" ")).not.toContain("surah_tadabbur");
   });
 
   it("keeps internal errors to itself", async () => {

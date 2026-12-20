@@ -794,6 +794,31 @@ async function sendDue(): Promise<Response> {
   return jsonResponse(result, 200);
 }
 
+/** Deletes what Privacy says we don't keep: visitor addresses after a week and
+ *  anonymous counts after 12 months. It runs here so the database isn't woken
+ *  for it alone. A failure is left for the next run. */
+async function deleteOld(): Promise<void> {
+  try {
+    await query(`
+      WITH addresses AS (
+        DELETE FROM public.api_usage WHERE day < current_date - 7
+      ), opens AS (
+        DELETE FROM public.active_days
+        WHERE day < current_date - interval '12 months'
+      ), members AS (
+        DELETE FROM public.circle_members
+        WHERE last_seen < current_date - interval '12 months'
+      ), reflections AS (
+        DELETE FROM public.circle_reflections
+        WHERE day < current_date - interval '12 months'
+      )
+      DELETE FROM public.surah_feelings
+      WHERE day < current_date - interval '12 months'`);
+  } catch {
+    console.error("send-reminders: could not delete old counts");
+  }
+}
+
 async function handle(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: CORS, status: 204 });
@@ -803,7 +828,11 @@ async function handle(req: Request): Promise<Response> {
   }
   // Neon strips its own headers from outside calls, so only the schedule passes.
   if ((await parseTriggerDelivery(req)).ok) {
-    return await sendDue();
+    try {
+      return await sendDue();
+    } finally {
+      await deleteOld();
+    }
   }
   const auth = req.headers.get("Authorization") ?? "";
   const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
