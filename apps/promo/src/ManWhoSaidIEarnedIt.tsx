@@ -21,8 +21,8 @@ import type { ReactNode } from "react";
 import { AbsoluteFill, Audio, Sequence, useCurrentFrame } from "remotion";
 
 import surah28 from "../../web/public/data/quran/28.json";
-import { C, F } from "./brand";
-import { Fonts, Mark, ease, prog, rise } from "./kit";
+import { C } from "./brand";
+import { Fonts, ease, prog } from "./kit";
 import { Parade } from "./qarun/Parade";
 import { Plain } from "./qarun/Plain";
 import { Sinking } from "./qarun/Sinking";
@@ -43,7 +43,7 @@ import {
   CRICKETS,
   Credit,
   English,
-  SITE,
+  ReadItCard,
   TRANSLATION_CREDIT,
   VerseBlock,
   levelCurve,
@@ -154,48 +154,6 @@ const S6Plain = verseScene(83, 1000);
 /** A scene with no words: the set alone. */
 const nothing = () => <AbsoluteFill />;
 
-function S7End({ t }: SceneProps) {
-  return (
-    <AbsoluteFill
-      style={{
-        background: `radial-gradient(circle at 50% 40%, #24306f 0%, ${C.night} 70%)`,
-      }}
-    >
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "center",
-          left: 0,
-          position: "absolute",
-          right: 0,
-          top: 520,
-        }}
-      >
-        <Mark frame={t} size={250} />
-      </div>
-      <Narration t={t} at={16} top={850} size={88}>
-        Read it in MindfulVerse
-      </Narration>
-      <div
-        style={{
-          ...rise(t, 34, 16),
-          color: C.nightIndigo,
-          fontFamily: F.ui,
-          fontSize: 60,
-          fontWeight: 600,
-          left: 0,
-          position: "absolute",
-          right: 0,
-          textAlign: "center",
-          top: 1010,
-        }}
-      >
-        {SITE}
-      </div>
-    </AbsoluteFill>
-  );
-}
-
 const SCENES: Scene[] = [
   S1Title,
   S2Keys,
@@ -203,7 +161,7 @@ const SCENES: Scene[] = [
   S4Sinks,
   nothing,
   S6Plain,
-  S7End,
+  ReadItCard,
 ];
 
 // ---- The sets, each crossfading over the cuts at its ends ----

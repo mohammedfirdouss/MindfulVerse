@@ -25,6 +25,7 @@ import {
   START_CIRCLE_FPS,
   StartACircle,
 } from "./StartACircle";
+import { BEE_DURATION, BEE_FPS, TheBee } from "./TheBee";
 import { GARDENS_DURATION, GARDENS_FPS, TwoGardens } from "./TwoGardens";
 import { HOUSE_DURATION, HOUSE_FPS, WeakestHouse } from "./WeakestHouse";
 import { WHATS_NEW_DURATION, WHATS_NEW_FPS, WhatsNew } from "./WhatsNew";
@@ -240,6 +241,14 @@ export function Root() {
         component={ManWhoSaidIEarnedIt}
         durationInFrames={QARUN_DURATION}
         fps={QARUN_FPS}
+        width={1080}
+        height={1920}
+      />
+      <Composition
+        id="TheBee"
+        component={TheBee}
+        durationInFrames={BEE_DURATION}
+        fps={BEE_FPS}
         width={1080}
         height={1920}
       />

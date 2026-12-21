@@ -520,6 +520,50 @@ export function EndCard({ t }: { t: number }) {
   );
 }
 
+/** The close of the later episodes: the mark and "Read it in
+ *  MindfulVerse". */
+export function ReadItCard({ t }: { t: number }) {
+  return (
+    <AbsoluteFill
+      style={{
+        background: `radial-gradient(circle at 50% 40%, #24306f 0%, ${C.night} 70%)`,
+      }}
+    >
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "center",
+          left: 0,
+          position: "absolute",
+          right: 0,
+          top: 520,
+        }}
+      >
+        <Mark frame={t} size={250} />
+      </div>
+      <Narration t={t} at={16} top={850} size={88}>
+        Read it in MindfulVerse
+      </Narration>
+      <div
+        style={{
+          ...rise(t, 34, 16),
+          color: C.nightIndigo,
+          fontFamily: F.ui,
+          fontSize: 60,
+          fontWeight: 600,
+          left: 0,
+          position: "absolute",
+          right: 0,
+          textAlign: "center",
+          top: 1010,
+        }}
+      >
+        {SITE}
+      </div>
+    </AbsoluteFill>
+  );
+}
+
 // ---- Sound ----
 
 /** A volume curve through frame and level pairs, eased between each pair. */
