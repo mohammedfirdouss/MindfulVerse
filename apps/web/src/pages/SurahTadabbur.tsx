@@ -2,6 +2,7 @@ import { commentaryParagraphs } from "@mindfulverse/core/commentaryText";
 import {
   loadSurahAyahs,
   loadSurahInfo,
+  loadSurahSaadi,
   loadSurahTafsir,
   loadSurahs,
   loadTafsirIndex,
@@ -50,7 +51,7 @@ import {
   loadTadabburDrafts,
   saveTadabburDraft,
 } from "@mindfulverse/core/tadabburDrafts";
-import { TAFSIR_CREDIT } from "@mindfulverse/core/tafsirCredit";
+import { SAADI_CREDIT, TAFSIR_CREDIT } from "@mindfulverse/core/tafsirCredit";
 import {
   tafsirGroup,
   tafsirHeading,
@@ -60,9 +61,11 @@ import type {
   Ayah,
   SurahInfo,
   SurahMeta,
+  SurahSaadi,
   SurahTafsir,
 } from "@mindfulverse/core/types";
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 
 import BackLink from "../components/BackLink";
@@ -76,6 +79,13 @@ import SaveFailed from "../components/SaveFailed";
 import { StarMark, StarPattern } from "../components/Star";
 import SurahInBrief from "../components/SurahInBrief";
 import SurahReflection from "../components/SurahReflection";
+import {
+  SaadiText,
+  TafsirChoiceTabs,
+  tafsirName,
+  useSaadiIndex,
+  useTafsirChoice,
+} from "../components/TafsirChoice";
 import TafsirGroup from "../components/TafsirGroup";
 import { usePrefersReducedMotion } from "../lib/usePrefersReducedMotion";
 import { scrollToTop } from "../lib/useScrollPlace";
@@ -86,23 +96,49 @@ import "./surah-journal.css";
 
 // Shared bits
 
-// Collapsible commentary for one verse (lazy tafsir fetch, covering-entry).
+// Collapsible commentary for one verse (lazy tafsir fetch, covering-entry):
+// Ibn Kathir in English or as-Sa'di in Arabic, the same choice as Deeper look.
 
 function VerseCommentary({
-  group,
+  ayah,
+  ayahs,
+  indexed,
   ensureTafsir,
   tafsir,
   indexUnavailable,
 }: {
-  /** The verses explained together, this one included. */
-  group: Ayah[];
+  ayah: Ayah;
+  /** The whole surah, to name the verses explained together. */
+  ayahs: Ayah[];
+  /** The verses that start an Ibn Kathir entry. */
+  indexed: number[];
   ensureTafsir: () => void;
   tafsir: SurahTafsir | null;
   indexUnavailable: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const [choice, choose] = useTafsirChoice();
+  const isSaadi = choice === "saadi";
+  const saadiIndex = useSaadiIndex(isSaadi);
+  const [saadi, setSaadi] = useState<SurahSaadi | null>(null);
+  const [saadiFailed, setSaadiFailed] = useState(false);
 
-  if (indexUnavailable) {
+  // As-Sa'di's surah file, once it is open on as-Sa'di (cached by core).
+  useEffect(() => {
+    if (!(open && isSaadi)) {
+      return;
+    }
+    let live = true;
+    setSaadiFailed(false);
+    loadSurahSaadi(ayah.surah)
+      .then((t) => live && setSaadi(t))
+      .catch(() => live && setSaadiFailed(true));
+    return () => {
+      live = false;
+    };
+  }, [open, isSaadi, ayah.surah]);
+
+  if (!isSaadi && indexUnavailable) {
     return (
       <p className="muted" style={{ fontSize: ".9rem", margin: 0 }}>
         The commentary isn’t available right now.
@@ -110,7 +146,9 @@ function VerseCommentary({
     );
   }
 
-  if (group.length === 0) {
+  const saadiIndexed = saadiIndex?.[String(ayah.surah)] ?? [];
+  const group = tafsirGroup(isSaadi ? saadiIndexed : indexed, ayahs, ayah.ayah);
+  if (!isSaadi && group.length === 0) {
     return (
       <p className="muted" style={{ fontSize: ".9rem", margin: 0 }}>
         No commentary for this verse.
@@ -118,14 +156,72 @@ function VerseCommentary({
     );
   }
 
-  const text = tafsir ? (tafsir[String(group[0].ayah)] ?? "") : null;
-  const paragraphs = commentaryParagraphs(text);
-
   function toggle() {
     const next = !open;
     setOpen(next);
-    if (next) {
+    if (next && !isSaadi) {
       ensureTafsir();
+    }
+  }
+
+  function pick(next: typeof choice) {
+    choose(next);
+    if (open && next === "ibn-kathir") {
+      ensureTafsir();
+    }
+  }
+
+  const unavailable = (
+    <p className="muted" style={{ margin: 0 }}>
+      The commentary isn’t available right now.
+    </p>
+  );
+  const opening = (
+    <p className="muted" style={{ margin: 0 }}>
+      Opening the commentary…
+    </p>
+  );
+
+  let body: ReactNode;
+  if (isSaadi) {
+    const entry = group[0] ? saadi?.[String(group[0].ayah)] : undefined;
+    if (saadiFailed || saadiIndex === null) {
+      body = unavailable;
+    } else if (!saadi || saadiIndex === undefined) {
+      body = opening;
+    } else if (entry) {
+      body = (
+        <div>
+          <SaadiText entry={entry} />
+          <p className="muted tafsir-credit">{SAADI_CREDIT}</p>
+        </div>
+      );
+    } else {
+      body = unavailable;
+    }
+  } else {
+    const text = tafsir ? (tafsir[String(group[0].ayah)] ?? "") : null;
+    const paragraphs = commentaryParagraphs(text);
+    if (text === null) {
+      body = opening;
+    } else if (paragraphs.length === 0) {
+      body = unavailable;
+    } else {
+      body = (
+        <div>
+          {paragraphs.map((p, i) => (
+            <p key={i} style={{ margin: i === 0 ? 0 : "0.8em 0 0" }}>
+              {p}
+            </p>
+          ))}
+          <p
+            className="muted"
+            style={{ fontSize: "0.8rem", margin: "1em 0 0" }}
+          >
+            {TAFSIR_CREDIT}
+          </p>
+        </div>
+      );
     }
   }
 
@@ -141,33 +237,12 @@ function VerseCommentary({
       </button>
       {open && (
         <div className="tafsir stack">
+          <TafsirChoiceTabs choice={choice} onChoose={pick} />
           <p className="eyebrow" style={{ margin: 0 }}>
-            {tafsirHeading(group)}
+            {tafsirHeading(group, tafsirName(choice))}
           </p>
           <TafsirGroup group={group} />
-          {text === null ? (
-            <p className="muted" style={{ margin: 0 }}>
-              Opening the commentary…
-            </p>
-          ) : paragraphs.length === 0 ? (
-            <p className="muted" style={{ margin: 0 }}>
-              The commentary isn’t available right now.
-            </p>
-          ) : (
-            <div>
-              {paragraphs.map((p, i) => (
-                <p key={i} style={{ margin: i === 0 ? 0 : "0.8em 0 0" }}>
-                  {p}
-                </p>
-              ))}
-              <p
-                className="muted"
-                style={{ fontSize: "0.8rem", margin: "1em 0 0" }}
-              >
-                {TAFSIR_CREDIT}
-              </p>
-            </div>
-          )}
+          {body}
         </div>
       )}
     </div>
@@ -1002,7 +1077,6 @@ function SurahTadabburPage() {
 
   // One verse per step.
   const a = ayahs[phase];
-  const group = tafsirGroup(indexed, ayahs, a.ayah);
 
   return (
     <div className="stack">
@@ -1034,7 +1108,10 @@ function SurahTadabburPage() {
           </div>
 
           <VerseCommentary
-            group={group}
+            key={a.verseKey}
+            ayah={a}
+            ayahs={ayahs}
+            indexed={indexed}
             ensureTafsir={ensureTafsir}
             tafsir={tafsir}
             indexUnavailable={indexFailed}

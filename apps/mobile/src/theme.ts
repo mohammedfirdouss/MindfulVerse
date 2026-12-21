@@ -60,6 +60,10 @@ export type Colors = { [K in keyof (typeof palettes)["light"]]: string };
  *  can't pick weights inside one custom family, so each weight is a family. */
 export const fonts = {
   arabic: "UthmanicHafs", // KFGQPC Uthmanic Hafs (web: --font-arabic)
+  // Arabic prose (as-Sa'di). The mushaf face draws prose badly: a final ya
+  // without its dots, commas as dotted circles. Noto Naskh Arabic is a book
+  // Naskh, the same on iOS and Android (web: --font-arabic-text).
+  arabicText: "NotoNaskhArabic",
   read: "Outfit", // 400, interface (web: --font-read)
   readMedium: "Outfit-Medium", // 500, labels / buttons
   readSemiBold: "Outfit-SemiBold", // 600, headings
@@ -80,6 +84,9 @@ export const type = {
   translation: { fontSize: 17.7, lineHeight: 29 }, // 1.04rem
   // 1.9rem at line-height 2.3: tall lines so stacked tashkeel isn't clipped.
   arabic: { fontSize: 32, lineHeight: 74 },
+  // Arabic prose for long reading (web .tafsir-ar: 1.3rem at 2.1). Naskh
+  // marks stack above and below, so the lines stay tall.
+  arabicProse: { fontSize: 21, lineHeight: 42 },
 } as const;
 
 export function readThemePref(): ThemePref {

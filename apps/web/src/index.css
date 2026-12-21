@@ -21,6 +21,9 @@
     "Literata", Georgia, serif; /* long reading: translation, commentary, journal */
   --font-arabic:
     "Uthmanic Hafs", "Scheherazade New", "Noto Naskh Arabic", serif;
+  /* Arabic prose (as-Sa'di). The mushaf face draws a final ya without its
+     dots and commas as dotted circles, so prose skips it. */
+  --font-arabic-text: "Scheherazade New", "Noto Naskh Arabic", serif;
 
   /* Motion — Emil Kowalski's curves. UI motion stays under 300ms. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -474,6 +477,70 @@ p.eyebrow + h1 {
   font-family: var(--font-arabic);
   margin: 0;
 }
+.tafsir .tafsir-credit {
+  margin-top: 14px;
+  font-size: 0.8rem;
+}
+
+/* As-Sa'di in Arabic: the app's Arabic fallbacks at a size for long reading,
+   the Qur'an he quotes in the verse colour. */
+.tafsir-ar {
+  font-family: var(--font-arabic-text);
+  font-size: calc(1.3rem * var(--read-scale, 1));
+  line-height: 2.1;
+  text-align: right;
+  color: var(--ink);
+}
+.tafsir-ar p {
+  margin: 0 0 0.9em;
+}
+.tafsir-quote {
+  color: var(--indigo);
+}
+/* "{43 ـ 50}": which verses the next part explains. */
+.tafsir-verses {
+  font-family: var(--font-read);
+  font-size: 0.8em;
+  font-weight: 600;
+  color: var(--indigo);
+}
+/* "وهي مكية": the surah's opening lines, before the commentary. */
+.tafsir-ar-intro p {
+  margin: 0 0 0.4em;
+  font-size: 0.9em;
+  color: var(--ink-soft);
+}
+.tafsir-ar-intro:last-of-type p {
+  margin-bottom: 0.9em;
+}
+
+/* Which tafsir: underlined tabs, like the reader's Translation / Reading. */
+.tafsir-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 22px;
+  margin: 0 0 12px;
+  border-bottom: 1px solid var(--line);
+}
+.tafsir-choice-tab {
+  min-height: 44px;
+  margin-bottom: -1px;
+  padding: 4px 0;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--ink-faint);
+  font-family: var(--font-read);
+  font-size: 0.95rem;
+  text-align: left;
+  cursor: pointer;
+}
+.tafsir-choice-tab[aria-pressed="true"] {
+  border-color: var(--indigo);
+  color: var(--indigo-deep);
+  font-weight: 600;
+}
+
 /* --- Deeper look: the verse word by word --- */
 .verse-words,
 .verse-words-plain {

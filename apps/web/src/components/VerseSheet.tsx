@@ -61,9 +61,7 @@ export default function VerseSheet({
             ayah={ayah}
             index={index}
             onNavigate={onClose}
-            onExpand={() => tafsir.request(ayah.surah)}
-            text={tafsir.textFor(ayah, covering)}
-            failed={tafsir.failedFor(ayah.surah)}
+            tafsir={tafsir}
           />
         </>
       ) : (

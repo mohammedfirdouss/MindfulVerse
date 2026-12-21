@@ -7,6 +7,7 @@ import {
   loadSurahs,
   loadSurahAyahs,
   loadSurahTafsir,
+  loadSurahSaadi,
   loadSurahInfo,
   loadThemes,
   loadTafsirIndex,
@@ -146,6 +147,26 @@ describe(configureData, () => {
     // Other files are never evicted.
     await loadSurahAyahs(3);
     expect(reads).toHaveLength(5);
+  });
+
+  it("counts as-Sa'di surahs in the same tafsir budget", async () => {
+    const reads: string[] = [];
+    configureData(async (path) => {
+      reads.push(path);
+      return { path };
+    });
+    await loadSurahSaadi(105);
+    await loadSurahTafsir(106);
+    await loadSurahSaadi(107);
+    await loadSurahTafsir(108); // evicts as-Sa'di 105
+    await loadSurahSaadi(105);
+    expect(reads).toStrictEqual([
+      "tafsir-saadi/105.json",
+      "tafsir/106.json",
+      "tafsir-saadi/107.json",
+      "tafsir/108.json",
+      "tafsir-saadi/105.json",
+    ]);
   });
 });
 

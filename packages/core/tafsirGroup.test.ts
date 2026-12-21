@@ -84,6 +84,11 @@ describe("group labels", () => {
     expect(tafsirOpenLabel(one)).toBe("Read the commentary");
     expect(tafsirHeading([])).toBe("Ibn Kathir");
   });
+
+  it("names another scholar when asked", () => {
+    expect(tafsirHeading(four, "As-Sa’di")).toBe("As-Sa’di on 50:12 to 50:15");
+    expect(tafsirHeading([], "As-Sa’di")).toBe("As-Sa’di");
+  });
 });
 
 describe(coveringAyah, () => {

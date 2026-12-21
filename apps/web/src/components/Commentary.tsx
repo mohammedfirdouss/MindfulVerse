@@ -1,18 +1,32 @@
 import { commentaryParagraphs } from "@mindfulverse/core/commentaryText";
-import { loadSurahTafsir } from "@mindfulverse/core/data";
-import { TAFSIR_CREDIT } from "@mindfulverse/core/tafsirCredit";
+import { loadSurahSaadi, loadSurahTafsir } from "@mindfulverse/core/data";
+import type { TafsirChoice } from "@mindfulverse/core/tafsirChoice";
+import { SAADI_CREDIT, TAFSIR_CREDIT } from "@mindfulverse/core/tafsirCredit";
 import {
   coveringAyah,
   tafsirHeading,
   tafsirOpenLabel,
 } from "@mindfulverse/core/tafsirGroup";
-import type { Ayah, SurahTafsir } from "@mindfulverse/core/types";
+import type {
+  Ayah,
+  SaadiEntry,
+  SurahSaadi,
+  SurahTafsir,
+} from "@mindfulverse/core/types";
 import { useCallback, useId, useState } from "react";
+import type { ReactNode } from "react";
 
 import OthersReflections from "./OthersReflections";
 import RelatedVerses from "./RelatedVerses";
 import Sheet from "./Sheet";
 import SimilarWording from "./SimilarWording";
+import {
+  SaadiText,
+  TafsirChoiceTabs,
+  tafsirName,
+  useSaadiIndex,
+  useTafsirChoice,
+} from "./TafsirChoice";
 import TafsirGroup, { useTafsirGroup } from "./TafsirGroup";
 import VerseBrief from "./VerseBrief";
 import VerseWords from "./VerseWords";
@@ -44,16 +58,26 @@ export function deeperLookTitle(a: Ayah): string {
 }
 
 /** Loads each surah's tafsir on first request, keyed by surah so a page that
- *  spans surahs (a juz) never shows one surah's commentary on another's verse. */
+ *  spans surahs (a juz) never shows one surah's commentary on another's verse.
+ *  Ibn Kathir and as-Sa'di load apart: only the one being read downloads. */
 export function useTafsir() {
   const [bySurah, setBySurah] = useState<Record<number, SurahTafsir>>({});
   const [failed, setFailed] = useState<Record<number, boolean>>({});
+  const [saadi, setSaadi] = useState<Record<number, SurahSaadi>>({});
+  const [saadiFailed, setSaadiFailed] = useState<Record<number, boolean>>({});
 
   const request = useCallback((surah: number) => {
     setFailed((f) => ({ ...f, [surah]: false }));
     loadSurahTafsir(surah)
       .then((t) => setBySurah((b) => ({ ...b, [surah]: t })))
       .catch(() => setFailed((f) => ({ ...f, [surah]: true })));
+  }, []);
+
+  const requestSaadi = useCallback((surah: number) => {
+    setSaadiFailed((f) => ({ ...f, [surah]: false }));
+    loadSurahSaadi(surah)
+      .then((t) => setSaadi((b) => ({ ...b, [surah]: t })))
+      .catch(() => setSaadiFailed((f) => ({ ...f, [surah]: true })));
   }, []);
 
   function textFor(a: Ayah, source: number): string | null {
@@ -65,61 +89,123 @@ export function useTafsir() {
     return !!failed[surah] && !bySurah[surah];
   }
 
-  return { failedFor, request, textFor };
+  function saadiFor(a: Ayah, source: number): SaadiEntry | null {
+    const t = saadi[a.surah];
+    return t ? (t[String(source)] ?? { text: [] }) : null;
+  }
+
+  function saadiFailedFor(surah: number): boolean {
+    return !!saadiFailed[surah] && !saadi[surah];
+  }
+
+  return {
+    failedFor,
+    request,
+    requestSaadi,
+    saadiFailedFor,
+    saadiFor,
+    textFor,
+  };
 }
 
 export type Tafsir = ReturnType<typeof useTafsir>;
 
+const OFFLINE =
+  "The commentary isn’t available offline yet. Try again when you’re connected.";
+
+function IbnKathirText({ text }: { text: string }) {
+  return (
+    <>
+      {commentaryParagraphs(text).map((p, i) => (
+        <p key={i}>{p}</p>
+      ))}
+      <p className="muted tafsir-credit">{TAFSIR_CREDIT}</p>
+    </>
+  );
+}
+
 export function CommentaryBody({
   ayah,
   index,
-  text,
-  failed,
+  tafsir,
   onNavigate,
-  onExpand,
 }: {
   ayah: Ayah;
-  /** Called when the commentary is unfolded, to fetch it on first need. */
-  onExpand: () => void;
   index: TafsirIndex | null;
   /** Called when a related verse is followed, so the sheet can close. */
   onNavigate: () => void;
-  /** null while the tafsir file is still downloading. */
-  text: string | null;
-  failed: boolean;
+  tafsir: Tafsir;
 }) {
   // Folded until asked for: it is long, and its file is the largest download.
   const [open, setOpen] = useState(false);
+  const [choice, setChoice] = useTafsirChoice();
   const bodyId = useId();
-  const paragraphs = commentaryParagraphs(text);
-  const group = useTafsirGroup(ayah, index?.[String(ayah.surah)] ?? []);
+  const isSaadi = choice === "saadi";
+  const surahKey = String(ayah.surah);
+  const saadiIndex = useSaadiIndex(isSaadi);
+  const ibnKathirGroup = useTafsirGroup(ayah, index?.[surahKey] ?? []);
+  const saadiGroup = useTafsirGroup(ayah, saadiIndex?.[surahKey] ?? []);
+  const group = isSaadi ? saadiGroup : ibnKathirGroup;
+  const saadiCovering = saadiIndex
+    ? coveringAyah(saadiIndex[surahKey] ?? [], ayah.ayah)
+    : null;
+
+  function load(next: TafsirChoice) {
+    if (next === "saadi") {
+      tafsir.requestSaadi(ayah.surah);
+    } else {
+      tafsir.request(ayah.surah);
+    }
+  }
 
   function toggle() {
     if (!open) {
-      onExpand();
+      load(choice);
     }
     setOpen(!open);
   }
 
-  const body = failed ? (
-    <p className="muted">
-      The commentary isn’t available offline yet. Try again when you’re
-      connected.
-    </p>
-  ) : text === null ? (
-    <p className="muted">Opening the commentary…</p>
-  ) : (
-    <div className="tafsir">
-      <TafsirGroup group={group} />
-      {paragraphs.map((p, i) => (
-        <p key={i}>{p}</p>
-      ))}
-      <p className="muted" style={{ fontSize: "0.8rem", marginTop: 14 }}>
-        {TAFSIR_CREDIT}
-      </p>
-    </div>
-  );
+  function choose(next: TafsirChoice) {
+    setChoice(next);
+    if (open) {
+      load(next);
+    }
+  }
 
+  let body: ReactNode;
+  if (isSaadi) {
+    const entry =
+      saadiCovering === null ? null : tafsir.saadiFor(ayah, saadiCovering);
+    if (tafsir.saadiFailedFor(ayah.surah) || saadiIndex === null) {
+      body = <p className="muted">{OFFLINE}</p>;
+    } else if (entry === null) {
+      body = <p className="muted">Opening the commentary…</p>;
+    } else {
+      body = (
+        <div className="tafsir">
+          <TafsirGroup group={group} />
+          <SaadiText entry={entry} />
+          <p className="muted tafsir-credit">{SAADI_CREDIT}</p>
+        </div>
+      );
+    }
+  } else {
+    const text = tafsir.textFor(ayah, coveringFor(index, ayah) ?? ayah.ayah);
+    if (tafsir.failedFor(ayah.surah)) {
+      body = <p className="muted">{OFFLINE}</p>;
+    } else if (text === null) {
+      body = <p className="muted">Opening the commentary…</p>;
+    } else {
+      body = (
+        <div className="tafsir">
+          <TafsirGroup group={group} />
+          <IbnKathirText text={text} />
+        </div>
+      );
+    }
+  }
+
+  const name = tafsirName(choice);
   return (
     <>
       <VerseWords ayah={ayah} />
@@ -127,7 +213,8 @@ export function CommentaryBody({
       <RelatedVerses ayah={ayah} onNavigate={onNavigate} />
       <SimilarWording ayah={ayah} onNavigate={onNavigate} />
       <OthersReflections ayah={ayah} />
-      <h3 className="deeper-heading">{tafsirHeading(group)}</h3>
+      <TafsirChoiceTabs choice={choice} onChoose={choose} />
+      <h3 className="deeper-heading">{tafsirHeading(group, name)}</h3>
       <button
         type="button"
         className="related-topic"
@@ -172,9 +259,7 @@ export function CommentarySheet({
         ayah={ayah}
         index={index}
         onNavigate={onClose}
-        onExpand={() => tafsir.request(ayah.surah)}
-        text={tafsir.textFor(ayah, covering)}
-        failed={tafsir.failedFor(ayah.surah)}
+        tafsir={tafsir}
       />
     </Sheet>
   );

@@ -644,6 +644,7 @@ function TadabburPage() {
 
         <VerseCommentary
           key={a.verseKey}
+          ayah={a}
           group={group}
           ensureTafsir={ensureTafsir}
           tafsir={tafsir}

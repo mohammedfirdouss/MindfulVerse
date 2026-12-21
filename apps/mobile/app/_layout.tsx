@@ -37,6 +37,7 @@ export { AppError as ErrorBoundary } from "../src/ui/ErrorScreen";
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
     [fonts.arabic]: require("../assets/fonts/uthmanic-hafs.ttf"),
+    [fonts.arabicText]: require("../assets/fonts/noto-naskh-arabic-regular.ttf"),
     [fonts.read]: require("../assets/fonts/outfit-regular.ttf"),
     [fonts.readMedium]: require("../assets/fonts/outfit-medium.ttf"),
     [fonts.readSemiBold]: require("../assets/fonts/outfit-semibold.ttf"),
