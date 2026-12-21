@@ -123,7 +123,9 @@ You don't need to sign in to read, reflect or join a circle, and reading and wri
 
 For local work, run `neon link`, then `neon env pull` to write the Neon settings to `.env`. That file also gets the database password, so never commit it or add a `VITE_` name for it. On Vercel, add only the settings above under Project, Settings, Environment Variables, for Production only, then redeploy. Previews run signed out, so they never touch real accounts. Vite builds them into the app, so a change needs a new deploy.
 
-Database changes are in `migrations/` and server functions are in `functions/`. Run `node scripts/migrate.mjs <branch>` to apply the first and `neon deploy --env .env --project-id <id> --branch production --no-env-pull` for the functions and the reminder schedule in `neon.ts`. `npx web-push generate-vapid-keys` makes a pair of reminder keys. Both change a live Neon branch, so check which one first. Nothing in this repo runs them for you.
+Database changes are in `migrations/` and server functions are in `functions/`. Run `node scripts/migrate.mjs <branch>` to apply the first and `neon deploy --env .env --project-id <id> --branch production --no-env-pull` for the functions and the reminder schedule in `neon.ts`. Both change a live Neon branch, so check which one first. Nothing in this repo runs them for you.
+
+Before `neon deploy`, put both reminder keys in `.env`: `VITE_VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`. They must be the same pair the live site uses, so copy them from wherever you keep the production pair. `neon deploy` stops if the private key is missing. A public key from another pair would make reminders fail. Only make a new pair with `npx web-push generate-vapid-keys` if the old one leaked, because everyone with browser reminders would have to turn them on again. To update one function without touching its keys, use `neon functions deploy <slug> --src functions/<file>.ts --project-id <id> --branch production`.
 
 How sync works:
 
