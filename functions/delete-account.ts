@@ -1,8 +1,8 @@
 // delete-account: deletes the signed-in caller's own account. The caller is
-// identified only by their access token; the admin key that deletes the
-// account never leaves the server. Deleting the account removes the journal,
+// identified only by their access token, and the request names the account the
+// page showed, so a page left open can't delete whoever signed in since. Deleting the account removes the journal,
 // progress, reminders and circles tied to it through ON DELETE CASCADE.
-import { jsonError } from "./daily-verse";
+import { query, signedInUserId } from "./host";
 
 export interface DeleteDeps {
   /** The user id behind this access token, or null when it is not valid. */
@@ -15,6 +15,7 @@ const HTTP_OK = 200;
 const HTTP_NO_CONTENT = 204;
 const HTTP_UNAUTHORIZED = 401;
 const HTTP_METHOD_NOT_ALLOWED = 405;
+const HTTP_CONFLICT = 409;
 const HTTP_SERVER_ERROR = 500;
 const BEARER_PATTERN = /^Bearer\s+(?<token>\S+)$/u;
 
@@ -31,6 +32,17 @@ const withCors = (res: Response): Response => {
     res.headers.set(name, value);
   }
   return res;
+};
+
+const jsonError = (status: number, error: string, message: string): Response =>
+  Response.json({ error, message }, { status });
+
+const namedUserId = async (req: Request): Promise<unknown> => {
+  try {
+    return ((await req.json()) as { userId?: unknown } | null)?.userId;
+  } catch {
+    return null;
+  }
 };
 
 export const handleDeleteAccount = async (
@@ -74,6 +86,15 @@ export const handleDeleteAccount = async (
       )
     );
   }
+  if ((await namedUserId(req)) !== userId) {
+    return withCors(
+      jsonError(
+        HTTP_CONFLICT,
+        "other_account",
+        "You're signed in to a different account."
+      )
+    );
+  }
   try {
     await deps.deleteUser(userId);
   } catch {
@@ -88,32 +109,23 @@ export const handleDeleteAccount = async (
   return withCors(Response.json({ deleted: true }, { status: HTTP_OK }));
 };
 
-export default async function handler(req: Request): Promise<Response> {
-  const base = (Deno.env.get("INSFORGE_BASE_URL") ?? "").replace(/\/+$/u, "");
-  const apiKey = Deno.env.get("API_KEY") ?? "";
-  return await handleDeleteAccount(req, {
-    deleteUser: async (userId) => {
-      const res = await fetch(`${base}/api/auth/users`, {
-        body: JSON.stringify({ userIds: [userId] }),
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          "Content-Type": "application/json",
-        },
-        method: "DELETE",
-      });
-      if (!res.ok) {
-        throw new Error(`delete failed: ${res.status}`);
-      }
-    },
-    userIdFor: async (accessToken) => {
-      const res = await fetch(`${base}/api/auth/sessions/current`, {
-        headers: { Authorization: `Bearer ${accessToken}` },
-      });
-      if (!res.ok) {
-        return null;
-      }
-      const body = (await res.json()) as { user?: { id?: unknown } };
-      return typeof body.user?.id === "string" ? body.user.id : null;
-    },
-  });
-}
+export default {
+  fetch: async (req: Request): Promise<Response> =>
+    await handleDeleteAccount(req, {
+      deleteUser: async (userId) => {
+        await query('DELETE FROM neon_auth."user" WHERE id = $1', [userId]);
+      },
+      userIdFor: async (token) => {
+        const userId = await signedInUserId(token);
+        if (!userId) {
+          return null;
+        }
+        // A token outlives signing out by up to 15 minutes.
+        const sessions = await query(
+          'SELECT 1 FROM neon_auth.session WHERE "userId" = $1 AND "expiresAt" > now() LIMIT 1',
+          [userId]
+        );
+        return sessions.length > 0 ? userId : null;
+      },
+    }),
+};

@@ -1,60 +1,25 @@
 import {
+  SAMPLE_ARABIC,
+  SAMPLE_REFERENCE,
+  SAMPLE_RESPONSE,
+  SAMPLE_TRANSLATION,
+} from "@mindfulverse/core/sampleVerse";
+import {
   TRANSLATION_CREDIT,
   TRANSLATION_LICENSE,
   TRANSLATION_SOURCE_URL,
 } from "@mindfulverse/core/translation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 
-import { functionsBase, startVerification, verifyDomain } from "../lib/apiKeys";
+import CopyButton from "../components/CopyButton";
+import { startVerification, verifyDomain } from "../lib/apiKeys";
 import type { StartResult } from "../lib/apiKeys";
 
 import "./developers.css";
-import {
-  SAMPLE_ARABIC,
-  SAMPLE_REFERENCE,
-  SAMPLE_TRANSLATION,
-} from "./sample-verse";
+import { functionUrl } from "../platform/functionUrl";
 
-const COPIED_MS = 2000;
 const SITE_URL_HINT = "https://example.com";
-
-interface CopyButtonProps {
-  label: string;
-  text: string;
-}
-
-const CopyButton = ({ label, text }: CopyButtonProps) => {
-  const [copied, setCopied] = useState(false);
-  const timer = useRef<number | undefined>(undefined);
-
-  useEffect(() => () => window.clearTimeout(timer.current), []);
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-      window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => setCopied(false), COPIED_MS);
-    } catch {
-      setCopied(false);
-    }
-  };
-
-  return (
-    <>
-      <button
-        type="button"
-        className="btn secondary dev-copy"
-        aria-label={label}
-        onClick={copy}
-      >
-        {copied ? "Copied" : "Copy"}
-      </button>
-      <output className="sr-only">{copied ? "Copied to clipboard" : ""}</output>
-    </>
-  );
-};
 
 interface CopyRowProps {
   label: string;
@@ -67,18 +32,18 @@ const CopyRow = ({ label, text, title }: CopyRowProps) => (
     <p className="dev-copy-title">{title}</p>
     <div className="dev-copy-line">
       <code className="dev-code-inline">{text}</code>
-      <CopyButton label={label} text={text} />
+      <CopyButton className="secondary dev-copy" label={label} text={text} />
     </div>
   </div>
 );
 
 const curlExample = (base: string) =>
-  `curl "${base}/functions/daily-verse?tz=Africa/Lagos" \\
+  `curl "${base}?tz=Africa/Lagos" \\
   -H "Authorization: Bearer YOUR_KEY" \\
   -H "X-Seed: a-stable-id-for-this-reader"`;
 
 const fetchExample = (base: string) =>
-  `const res = await fetch("${base}/functions/daily-verse?tz=" + encodeURIComponent(tz), {
+  `const res = await fetch("${base}?tz=" + encodeURIComponent(tz), {
   headers: {
     Authorization: "Bearer YOUR_KEY",
     "X-Seed": readerId,
@@ -87,7 +52,7 @@ const fetchExample = (base: string) =>
 const verse = await res.json();`;
 
 export default function Developers() {
-  const base = functionsBase();
+  const base = functionUrl("daily-verse") ?? "https://YOUR-API-ADDRESS";
   const [siteName, setSiteName] = useState("");
   const [siteUrl, setSiteUrl] = useState("");
   const [contactEmail, setContactEmail] = useState("");
@@ -154,9 +119,9 @@ export default function Developers() {
       <header>
         <h1>A verse a day, for your site</h1>
         <p className="dev-lede">
-          Show your readers one verse each day. We draw from a curated pool of
-          verses chosen for reflection, and every reader gets the same verse the
-          MindfulVerse app would show them. It is free for non-commercial use.
+          Show your readers one verse each day, in Arabic and English. It comes
+          from the same hand-picked verses the MindfulVerse app uses. Free for
+          non-commercial use.
         </p>
       </header>
 
@@ -167,7 +132,11 @@ export default function Developers() {
             <p className="dev-copy-title">Your key for {started?.domain}</p>
             <div className="dev-copy-line">
               <code className="dev-code-inline">{apiKey}</code>
-              <CopyButton label="Copy your API key" text={apiKey} />
+              <CopyButton
+                className="secondary dev-copy"
+                label="Copy your API key"
+                text={apiKey}
+              />
             </div>
             <p className="soft">
               Copy it now. We only keep a fingerprint, so we can’t show it
@@ -192,6 +161,10 @@ export default function Developers() {
             />
             <p className="soft dev-note">
               The file should contain only this token: {started.token}
+            </p>
+            <p className="soft dev-note">
+              The token works for 24 hours. A new key replaces any key this
+              domain already has.
             </p>
             <p className="soft dev-note">
               We check your bare domain over HTTPS, and if that fails we also
@@ -288,11 +261,15 @@ export default function Developers() {
       <section className="stack" aria-labelledby="dev-call-title">
         <h2 id="dev-call-title">Call it</h2>
         <p>
-          Send your key as a bearer token, the reader’s time zone as{" "}
-          <code>tz</code>, and a stable id for the reader as <code>X-Seed</code>{" "}
-          so each reader keeps their own verse. Read the time zone in the
-          browser with{" "}
+          Send your key as a bearer token and the reader’s time zone as{" "}
+          <code>tz</code>. In the browser, that is{" "}
           <code>Intl.DateTimeFormat().resolvedOptions().timeZone</code>.
+        </p>
+        <p>
+          <code>X-Seed</code> is optional. Send a stable, random id for each
+          reader and their verse will usually differ from other readers’. Leave
+          it out and everyone gets the same verse for that date. Don’t send a
+          name or an email.
         </p>
         <pre
           className="dev-code"
@@ -324,18 +301,28 @@ export default function Developers() {
           Errors come back as JSON like{" "}
           <code>{'{ "error": "...", "message": "..." }'}</code> with one of
           these codes: 400 for bad input, 401 for a missing, unknown or revoked
-          key, 403 for an origin that is not allowed, 429 for a reached limit,
-          and 500 or 502 when the problem is on our side, so retry later.
+          key, 403 for an origin that is not allowed, 405 for anything but GET,
+          429 for a reached limit, and 500 or 502 when the problem is on our
+          side, so retry later.
         </p>
       </section>
 
       <section className="stack" aria-labelledby="dev-card-title">
         <h2 id="dev-card-title">What you get back</h2>
         <p>
-          The response has the Arabic, the translation, the credit line and a{" "}
-          <code>reflectUrl</code> that opens the verse in MindfulVerse. Here is
-          one shown as a card.
+          JSON with the verse, its translation and the credit to show.{" "}
+          <code>reflectUrl</code> opens the verse in MindfulVerse, and{" "}
+          <code>validUntil</code> is when the reader’s day ends.
         </p>
+        <pre
+          className="dev-code"
+          aria-label="Example response"
+          // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- scrollable code must be keyboard reachable
+          tabIndex={0}
+        >
+          <code>{JSON.stringify(SAMPLE_RESPONSE, null, 2)}</code>
+        </pre>
+        <p>The same reply, shown as a card:</p>
         <article className="cloth dev-example" aria-label="Example verse card">
           <p className="arabic" lang="ar" dir="rtl">
             {SAMPLE_ARABIC}
@@ -353,10 +340,6 @@ export default function Developers() {
             </a>
           </p>
         </article>
-        <p className="soft dev-note">
-          The verse text is real. The date and other fields in an actual
-          response will differ from day to day.
-        </p>
       </section>
 
       <section className="stack" aria-labelledby="dev-terms-title">
@@ -374,7 +357,9 @@ export default function Developers() {
             </a>
           </li>
           <li>Do not edit the text.</li>
-          <li>Cache each response until its validUntil time.</li>
+          <li>
+            Cache each response until its <code>validUntil</code> time.
+          </li>
           <li>We can revoke a key that is misused.</li>
           <li>We don’t keep your users’ IDs or time zones in our database.</li>
         </ul>

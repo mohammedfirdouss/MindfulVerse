@@ -1,11 +1,13 @@
 // Captures the README screenshots (docs/screenshots) from the running web
-// app: five phone screens and one desktop Home. The circle, account, journal
+// app: eight phone screens and one desktop Home. The circle, account, journal
 // and counts are invented test data, and every request that is not for the
 // local preview is answered or dropped here, so nothing reaches the backend.
 //
-// Needs the web preview (stop it afterwards):
-//   npm run build && npx vite preview --config apps/web/vite.config.ts --port 4300 --strictPort apps/web
-// Usage: node scripts/capture-readme.mjs [webBase]
+// Needs the web preview (stop it afterwards), built with Neon addresses so
+// that accounts are on. Any address works, as none is ever reached:
+//   NEON_AUTH_BASE_URL=https://auth.test/auth NEON_DATA_API_URL=https://data.test/rest/v1 npm run build
+//   npx vite preview --config apps/web/vite.config.ts --port 4300 --strictPort apps/web
+// Usage: node scripts/capture-readme.mjs [webBase] [outDir]
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
@@ -14,7 +16,7 @@ const require = createRequire(join(import.meta.dirname, "../apps/web/"));
 const { chromium } = require("playwright");
 
 const WEB = process.argv[2] ?? "http://localhost:4300";
-const OUT = join(import.meta.dirname, "../docs/screenshots");
+const OUT = process.argv[3] ?? join(import.meta.dirname, "../docs/screenshots");
 mkdirSync(OUT, { recursive: true });
 
 // A fixed Friday morning, so the greeting and the week line up every run.
@@ -42,10 +44,29 @@ const joined = [
     verseEnd: 14,
   },
 ];
-const user = {
-  email: "reader@example.com",
-  id: "00000000-0000-4000-8000-000000000001",
-  profile: { name: "Test Reader" },
+const USER_ID = "00000000-0000-4000-8000-000000000001";
+const made = {
+  createdAt: "2026-11-01T00:00:00Z",
+  updatedAt: "2026-11-01T00:00:00Z",
+};
+const base64 = (value) =>
+  Buffer.from(JSON.stringify(value)).toString("base64url");
+const token = `${base64({ alg: "none" })}.${base64({ exp: 4e9, role: "authenticated", sub: USER_ID })}.x`;
+const account = {
+  session: {
+    ...made,
+    expiresAt: "2090-01-01T00:00:00Z",
+    id: "s",
+    token,
+    userId: USER_ID,
+  },
+  user: {
+    ...made,
+    email: "reader@example.com",
+    emailVerified: true,
+    id: USER_ID,
+    name: "Test Reader",
+  },
 };
 
 const dayKey = (t) => {
@@ -78,12 +99,26 @@ const seed = {
   "mindfulverse.installDismissed.v1": "1",
   "mindfulverse.journal.v1": JSON.stringify(journal),
   "mindfulverse.surahTadabbur.v1": JSON.stringify({
+    112: { ayah: 4, updatedAt: at(9, 21) },
+    18: { ayah: 20, updatedAt: at(12, 21) },
     [SURAH]: { ayah: VERSE, updatedAt: at(2, 21) },
   }),
   "mindfulverse.theme.v1": "light",
   "mindfulverse.visits.v1": JSON.stringify(
     Array.from({ length: 6 }, (_, i) => dayKey(NOW - (5 - i) * DAY))
   ),
+};
+
+const khatm = {
+  createdAt: at(11, 8),
+  id: "sample",
+  juz: Object.fromEntries(
+    [1, 2, 3, 4, 5, 6, 7, 8, 10, 11].map((n) => [
+      n,
+      { at: at(1, 8), done: true },
+    ])
+  ),
+  startDay: dayKey(NOW - 11 * DAY),
 };
 
 const browser = await chromium.launch();
@@ -101,25 +136,33 @@ async function open({ signedIn, width = 390, height = 844, scale = 2 }) {
   await ctx.route(
     (url) => !["localhost", "127.0.0.1"].includes(url.hostname),
     async (route) => {
-      const url = new URL(route.request().url());
-      const method = route.request().method();
+      const request = route.request();
+      const p = new URL(request.url()).pathname;
+      const headers = {
+        "access-control-allow-credentials": "true",
+        "access-control-allow-headers":
+          request.headers()["access-control-request-headers"] ?? "*",
+        "access-control-allow-methods": "GET, POST, PATCH, DELETE",
+        "access-control-allow-origin": new URL(WEB).origin,
+      };
+      if (request.method() === "OPTIONS") {
+        return route.fulfill({ headers, status: 204 });
+      }
       const json = (data, status = 200) =>
         route.fulfill({
           body: JSON.stringify(data),
           contentType: "application/json",
+          headers,
           status,
         });
-      if (!url.hostname.endsWith("insforge.app")) {
+      if (p.endsWith("/get-session")) {
+        return json(signedIn ? account : null);
+      }
+      if (p.endsWith("/token/anonymous")) {
+        return json({ token });
+      }
+      if (!p.includes("/rest/v1/")) {
         return route.abort();
-      }
-      const p = url.pathname;
-      if (p.startsWith("/api/auth/refresh")) {
-        return signedIn
-          ? json({ accessToken: "test-token", csrfToken: "x", user })
-          : json({ error: "UNAUTHORIZED", message: "No session" }, 401);
-      }
-      if (p.startsWith("/api/auth/sessions/current")) {
-        return signedIn ? json({ user }) : json({}, 401);
       }
       if (p.endsWith("/rpc/circle_member_count")) {
         return json(6);
@@ -144,22 +187,25 @@ async function open({ signedIn, width = 390, height = 844, scale = 2 }) {
           },
         ]);
       }
-      if (p.endsWith("/records/circles")) {
+      if (p.endsWith("/circles")) {
         return json(signedIn ? [row] : []);
       }
-      return json([], method === "POST" ? 201 : 200);
+      return json([], request.method() === "POST" ? 201 : 200);
     }
   );
-  await ctx.addInitScript((pairs) => {
-    if (sessionStorage.getItem("__seeded")) {
-      return;
-    }
-    sessionStorage.setItem("__seeded", "1");
-    localStorage.clear();
-    for (const [k, v] of Object.entries(pairs)) {
-      localStorage.setItem(k, v);
-    }
-  }, seed);
+  await ctx.addInitScript(
+    (pairs) => {
+      if (sessionStorage.getItem("__seeded")) {
+        return;
+      }
+      sessionStorage.setItem("__seeded", "1");
+      localStorage.clear();
+      for (const [k, v] of Object.entries(pairs)) {
+        localStorage.setItem(k, v);
+      }
+    },
+    signedIn ? { ...seed, "mindfulverse.signedIn.v1": USER_ID } : seed
+  );
   const page = await ctx.newPage();
   page.on("pageerror", (e) => console.warn("  page error:", e.message));
   return { ctx, page };
@@ -202,6 +248,19 @@ async function shot(page, name) {
   await page.goto(`${WEB}/journal`);
   await settle(page);
   await shot(page, "journal");
+
+  await page.goto(`${WEB}/sessions`);
+  await settle(page);
+  await shot(page, "tadabbur");
+
+  // Last, so the plan doesn't push the other screens down.
+  await page.evaluate(
+    (plan) => localStorage.setItem("mindfulverse.khatm.v1", plan),
+    JSON.stringify(khatm)
+  );
+  await page.goto(`${WEB}/khatm`);
+  await settle(page);
+  await shot(page, "khatm");
   await ctx.close();
 }
 {

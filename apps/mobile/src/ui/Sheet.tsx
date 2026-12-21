@@ -6,7 +6,7 @@
 // or plain content wrapped in a padded ScrollView (`scroll`).
 //
 // Bottom inset: the modal window is drawn edge to edge on Android
-// (statusBarTranslucent + navigationBarTranslucent; SDK 57 apps are
+// (statusBarTranslucent + navigationBarTranslucent; Expo apps are
 // edge-to-edge), so the sheet pads by the safe-area bottom inset itself:
 // ~48 dp above the 3-button bar, the small gesture-bar inset with gesture
 // navigation (floored at space.sm so content never touches the edge when a
@@ -129,6 +129,7 @@ export function Sheet({
           </View>
           {scroll ? (
             <ScrollView
+              keyboardShouldPersistTaps="handled"
               contentContainerStyle={{
                 padding: space.lg,
                 paddingBottom: space.xl,

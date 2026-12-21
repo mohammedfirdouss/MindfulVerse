@@ -1,29 +1,30 @@
 import { commentaryParagraphs } from "@mindfulverse/core/commentaryText";
+import { tafsirHeading } from "@mindfulverse/core/tafsirGroup";
 import type { Ayah, SurahTafsir } from "@mindfulverse/core/types";
 // Collapsible Ibn Kathir commentary for one verse (web's VerseCommentary):
 // the surah's tafsir file is read on first open; a passage's commentary is
-// stored under its first ayah ("with verse n"). Its toggle sits in the verse's
-// action row beside `actions` (Share), as kola text links like the reader's.
+// stored under its first ayah. Its toggle sits in the verse's
+// action row beside `actions` (Share), as text links like the reader's.
 import { memo, useState } from "react";
 import type { ReactNode } from "react";
 import { View } from "react-native";
 
-import { radius, space, useTheme } from "../../theme";
+import { space, useTheme } from "../../theme";
 import { Text } from "../../ui";
 import { ActionLink } from "../Reader/ActionLink";
+import { TafsirGroup } from "../Reader/TafsirGroup";
 import { commentaryToggleLabel } from "./logic";
 
 export const VerseCommentary = memo(
   ({
-    ayah,
-    covering,
+    group,
     ensureTafsir,
     tafsir,
     indexUnavailable,
     actions,
   }: {
-    ayah: Ayah;
-    covering: number | null;
+    /** The verses explained together, this one included. */
+    group: Ayah[];
     ensureTafsir: () => void;
     /** null until the tafsir file has been read. */
     tafsir: SurahTafsir | null;
@@ -34,7 +35,7 @@ export const VerseCommentary = memo(
     const { colors } = useTheme();
     const [open, setOpen] = useState(false);
 
-    if (indexUnavailable || covering === null) {
+    if (indexUnavailable || group.length === 0) {
       return (
         <View style={{ gap: space.sm }}>
           {actions ? (
@@ -51,8 +52,7 @@ export const VerseCommentary = memo(
       );
     }
 
-    const direct = covering === ayah.ayah;
-    const text = tafsir ? (tafsir[String(covering)] ?? "") : null;
+    const text = tafsir ? (tafsir[String(group[0].ayah)] ?? "") : null;
     const paragraphs = commentaryParagraphs(text);
 
     function toggle() {
@@ -74,7 +74,7 @@ export const VerseCommentary = memo(
           }}
         >
           <ActionLink
-            title={commentaryToggleLabel(open, ayah.ayah, covering)}
+            title={commentaryToggleLabel(open, group)}
             accessibilityState={{ expanded: open }}
             onPress={toggle}
           />
@@ -83,21 +83,15 @@ export const VerseCommentary = memo(
         {open ? (
           <View
             style={{
-              backgroundColor: colors.cottonRaised,
+              borderBottomWidth: 1,
               borderColor: colors.line,
-              borderLeftColor: colors.indigo,
-              borderLeftWidth: 3,
-              borderRadius: radius.md,
-              borderWidth: 1,
+              borderTopWidth: 1,
               gap: space.md,
-              padding: space.lg,
+              paddingVertical: space.md,
             }}
           >
-            <Text variant="eyebrow">
-              {direct
-                ? `Ibn Kathir on ${ayah.verseKey}`
-                : `Ibn Kathir on the passage from verse ${covering}`}
-            </Text>
+            <Text variant="eyebrow">{tafsirHeading(group)}</Text>
+            <TafsirGroup group={group} />
             {text === null ? (
               <Text variant="muted" accessibilityLiveRegion="polite">
                 Opening the commentary…

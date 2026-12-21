@@ -2,7 +2,6 @@ import type { JournalEntry } from "@mindfulverse/core/types";
 import { describe, expect, it } from "vitest";
 
 import {
-  composeIntention,
   currentIntention,
   hasSurahPage,
   surahPageHref,
@@ -15,17 +14,6 @@ const entry = (
   body: string,
   context: JournalEntry["context"]
 ): JournalEntry => ({ body, context, createdAt, id, prompt: "" });
-
-describe(composeIntention, () => {
-  it("builds the same entry as web and skips blank drafts", () => {
-    expect(composeIntention(94, "Ash-Sharh", "  For ease  ")).toStrictEqual({
-      body: "For ease",
-      context: { kind: "intention", ref: "94" },
-      prompt: "Why I'm reading Ash-Sharh",
-    });
-    expect(composeIntention(94, "Ash-Sharh", "   ")).toBeNull();
-  });
-});
 
 describe(currentIntention, () => {
   it("returns the newest intention for the surah only", () => {

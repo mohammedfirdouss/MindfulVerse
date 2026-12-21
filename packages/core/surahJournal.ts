@@ -16,6 +16,8 @@ export interface SurahJournalVerse {
 
 export interface SurahJournal {
   intention: JournalEntry | null;
+  /** Reflections on the whole surah, newest first. */
+  reflections: SurahJournalItem[];
   verses: SurahJournalVerse[];
   also: JournalEntry[];
   isEmpty: boolean;
@@ -56,6 +58,16 @@ export function surahJournal(
     }
   }
 
+  const reflections: SurahJournalItem[] = sorted
+    .filter(
+      (e) => e.context?.kind === "surah" && e.context.ref === String(surah)
+    )
+    .map((e) => ({
+      entry: e,
+      followUps: followUps.get(e.id) ?? [],
+      parts: parseTadabburBody(e.body),
+    }));
+
   const byVerse = new Map<string, SurahJournalVerse>();
   const also: JournalEntry[] = [];
   for (const e of sorted) {
@@ -85,7 +97,12 @@ export function surahJournal(
   return {
     also,
     intention,
-    isEmpty: !intention && verses.length === 0 && also.length === 0,
+    isEmpty:
+      !intention &&
+      reflections.length === 0 &&
+      verses.length === 0 &&
+      also.length === 0,
+    reflections,
     verses,
   };
 }
@@ -116,4 +133,27 @@ export function toLookInto(page: SurahJournal): ToLookInto[] {
     }
   }
   return notes.sort((a, b) => b.createdAt - a.createdAt);
+}
+
+/** The journal entry an intention draft becomes, or null when the draft is
+ *  blank or says what the saved intention already says. */
+export function composeIntention(
+  surah: number,
+  surahName: string,
+  draft: string,
+  current: string | null = null
+): {
+  body: string;
+  context: { kind: "intention"; ref: string };
+  prompt: string;
+} | null {
+  const body = draft.trim();
+  if (!body || body === current) {
+    return null;
+  }
+  return {
+    body,
+    context: { kind: "intention", ref: String(surah) },
+    prompt: `Why I'm reading ${surahName}`,
+  };
 }

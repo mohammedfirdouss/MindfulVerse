@@ -1,25 +1,19 @@
 // Pure helpers for the Account screen: form validation and reminder-time
 // arithmetic. No react-native imports, so root vitest can run them.
 
-/** Shown when a call throws instead of returning an error (offline, DNS…).
- *  Same wording as web's Account.tsx. */
-export const NETWORK_ERROR =
-  "Couldn't reach the server. Check your connection and try again.";
+export const MIN_PASSWORD_LENGTH = 8;
 
-/** Web's <input type="time" step={900}>: the reminder moves in 15-minute steps. */
-export const TIME_STEP_MINUTES = 15;
+/** Reminders go out on the hour and half hour, as on the web. */
+export const TIME_STEP_MINUTES = 30;
 export const DEFAULT_REMINDER_TIME = "07:00";
 
 // Deliberately loose: the server is the authority. This only catches the
 // mistakes the browser's type="email" would have caught on web.
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u;
 
-/** Returns a user-facing message for an obviously incomplete form, or null.
+/** Returns a user-facing message for an obviously incomplete email, or null.
  *  Mirrors web's `required` / `type="email"` attributes. */
-export function validateCredentials(
-  email: string,
-  password: string
-): string | null {
+export function validateEmail(email: string): string | null {
   const e = email.trim();
   if (!e) {
     return "Enter your email.";
@@ -27,10 +21,20 @@ export function validateCredentials(
   if (!EMAIL_RE.test(e)) {
     return "That email doesn't look right. Check it and try again.";
   }
-  if (!password) {
-    return "Enter your password.";
-  }
   return null;
+}
+
+/** Only a new password has a minimum length: an older one may be shorter. */
+export function validatePassword(
+  password: string,
+  isNew: boolean
+): string | null {
+  if (!password) {
+    return isNew ? "Choose a password." : "Enter your password.";
+  }
+  return isNew && password.length < MIN_PASSWORD_LENGTH
+    ? `Use at least ${MIN_PASSWORD_LENGTH} characters.`
+    : null;
 }
 
 /** Keeps digits only, at most 6 (pasted codes often carry spaces). */
@@ -65,7 +69,7 @@ export function toTime(minutes: number): string {
 }
 
 /** Moves `time` by `delta` minutes, wrapping past midnight. A one-step move
- *  (±15) on a time off the 15-minute grid (e.g. one typed on web) lands on
+ *  (±30) on a time off the 30-minute grid (e.g. one typed on web) lands on
  *  the next grid slot in that direction, so a tap never skips a slot; larger
  *  moves (±60) keep the minutes. Malformed input falls back to the default. */
 export function shiftTime(time: string, delta: number): string {
@@ -120,18 +124,18 @@ export function notificationsBlocked(p: PermissionInfo | null): boolean {
   return !!p && p.status === "denied" && !p.canAskAgain;
 }
 
-/** The codes in the rows a circles delete returned, so this device can
+/** The codes in the rows of this account's circles, so this device can
  *  leave every one it had joined. Empty for anything malformed. */
-export function deletedCircleCodes(deleted: unknown): string[] {
-  if (!Array.isArray(deleted)) {
+export function circleCodes(rows: unknown): string[] {
+  if (!Array.isArray(rows)) {
     return [];
   }
-  return deleted
+  return rows
     .map((row) => (row as { code?: unknown } | null)?.code)
     .filter((code): code is string => typeof code === "string");
 }
 
-const FEEDBACK_EMAIL = "mohammedfirdous682@gmail.com";
+const FEEDBACK_EMAIL = "mindfulverse.app@gmail.com";
 const FEEDBACK_GREETING = "Salaam alaykum warahmatullah wabarakatuh!\n\n";
 
 /** Same mailto as web's FeedbackLink. */

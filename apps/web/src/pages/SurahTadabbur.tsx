@@ -1,4 +1,3 @@
-import { track } from "@mindfulverse/core/analytics";
 import { commentaryParagraphs } from "@mindfulverse/core/commentaryText";
 import {
   loadSurahAyahs,
@@ -8,15 +7,19 @@ import {
   loadTafsirIndex,
 } from "@mindfulverse/core/data";
 import {
+  readIntentionDraft,
+  writeIntentionDraft,
+} from "@mindfulverse/core/drafts";
+import {
   CLOUD_COPY,
   getCloudOptIn,
   setCloudOptIn,
   shareFeelings,
 } from "@mindfulverse/core/feelingCloud";
-import { addEntry, getEntries } from "@mindfulverse/core/journal";
+import { addEntry, deleteEntry, getEntries } from "@mindfulverse/core/journal";
 import {
-  getSurahTadabbur,
   recordSurahTadabbur,
+  surahResumeAyah,
 } from "@mindfulverse/core/progress";
 import {
   EMPTY_REFLECTION,
@@ -24,17 +27,35 @@ import {
   firstAnsweredStep,
   hasReflection,
   MAX_FEELINGS,
-  migrateDraft,
+  NO_FEELING,
+  opensAsFreeWrite,
+  pickFeeling,
   PROMPT_INTRO,
   PROMPTS,
   reflectionBody,
   stepAnswered,
-  toggleFeeling,
+  toggleNoFeeling,
 } from "@mindfulverse/core/reflectionPrompts";
 import type { ReflectionDraft } from "@mindfulverse/core/reflectionPrompts";
-import { INTRO_CREDIT, introBlocks } from "@mindfulverse/core/surahIntro";
+import {
+  draftToAddWords,
+  viewReflection,
+} from "@mindfulverse/core/reflectionView";
 import { surahJournal } from "@mindfulverse/core/surahJournal";
+import {
+  arabicSurahName,
+  revelationPlace,
+} from "@mindfulverse/core/surahNames";
+import {
+  loadTadabburDrafts,
+  saveTadabburDraft,
+} from "@mindfulverse/core/tadabburDrafts";
 import { TAFSIR_CREDIT } from "@mindfulverse/core/tafsirCredit";
+import {
+  tafsirGroup,
+  tafsirHeading,
+  tafsirOpenLabel,
+} from "@mindfulverse/core/tafsirGroup";
 import type {
   Ayah,
   SurahInfo,
@@ -42,131 +63,39 @@ import type {
   SurahTafsir,
 } from "@mindfulverse/core/types";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { CSSProperties, ReactNode } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 
-import { Diamond, DyeRule, TitlePlate } from "../components/Adire";
-import BackLink from "../components/BackLink";
+import BackBar from "../components/BackBar";
+import Cartouche from "../components/Cartouche";
+import { ReflectionText } from "../components/EntryBody";
+import { FadeRise, useMounted } from "../components/FadeRise";
 import FeelingCloud from "../components/FeelingCloud";
-import IntentionField from "../components/IntentionField";
-import { coveringAyah } from "../lib/tafsirCovering";
+import IntentionField, { keepIntention } from "../components/IntentionField";
+import IntroSections from "../components/IntroSections";
+import SaveFailed from "../components/SaveFailed";
+import { StarMark, StarPattern } from "../components/Star";
+import SurahInBrief from "../components/SurahInBrief";
+import SurahReflection from "../components/SurahReflection";
+import TafsirGroup from "../components/TafsirGroup";
+import { usePrefersReducedMotion } from "../lib/usePrefersReducedMotion";
+import { scrollToTop } from "../lib/useScrollPlace";
 
 import "./checkin.css";
 import "./tadabbur.css";
 import "./surah-journal.css";
 
-// Motion helpers — transform + opacity only, under 400ms (same approach as
-// SessionPlayer). Reduced motion: content simply appears.
-
-function prefersReducedMotion(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  );
-}
-
-function FadeRise({
-  show,
-  delay = 0,
-  reduce,
-  children,
-  style,
-}: {
-  show: boolean;
-  delay?: number;
-  reduce: boolean;
-  children: ReactNode;
-  style?: CSSProperties;
-}) {
-  const hidden = !show && !reduce;
-  const motion: CSSProperties = reduce
-    ? {}
-    : {
-        opacity: show ? 1 : 0,
-        transform: hidden ? "translateY(8px)" : "translateY(0)",
-        transition: `opacity .34s var(--ease-out) ${delay}ms, transform .34s var(--ease-out) ${delay}ms`,
-      };
-  return <div style={{ ...motion, ...style }}>{children}</div>;
-}
-
-/** Fires once after mount so a CSS transition has a start and end frame. */
-function useMounted(resetKey: unknown): boolean {
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => {
-    setMounted(false);
-    const raf = requestAnimationFrame(() => setMounted(true));
-    return () => cancelAnimationFrame(raf);
-  }, [resetKey]);
-  return mounted;
-}
-
 // Shared bits
-
-// The surah's background text (Maududi's introduction), shown first, with why
-// it was revealed leading when the text has a background section. Long infos
-// are trimmed to the opening section with a "Read more" expander.
-
-const ABOUT_COLLAPSED_PARAGRAPHS = 5;
-const ABOUT_EXCERPT_CHARS = 200;
-
-function InfoText({ text }: { text: string }) {
-  const [expanded, setExpanded] = useState(false);
-  const blocks = useMemo(() => introBlocks(text), [text]);
-  // Collapsed: the first section only (leading headings + one paragraph).
-  let first = 0;
-  while (first < blocks.length && blocks[first].kind === "heading") {
-    first += 1;
-  }
-  const excerpt = Math.min(blocks.length, first + 1);
-  const shown = expanded
-    ? blocks
-    : blocks.slice(0, Math.min(excerpt, ABOUT_COLLAPSED_PARAGRAPHS));
-  const more =
-    blocks.length > excerpt ||
-    (blocks[excerpt - 1]?.text.length ?? 0) > ABOUT_EXCERPT_CHARS;
-
-  return (
-    <div className="stack">
-      <div className={`tafsir${expanded ? "" : " tad-about-clamp"}`}>
-        {shown.map((b, i) =>
-          b.kind === "heading" ? (
-            <h3 key={i}>{b.text}</h3>
-          ) : (
-            <p key={i}>{b.text}</p>
-          )
-        )}
-      </div>
-      {more && (
-        <div>
-          <button
-            type="button"
-            className="commentary-open"
-            aria-expanded={expanded}
-            onClick={() => setExpanded((e) => !e)}
-          >
-            {expanded ? "Show less" : "Read more"}
-          </button>
-        </div>
-      )}
-      <p className="muted" style={{ fontSize: "0.8rem", margin: 0 }}>
-        {INTRO_CREDIT}
-      </p>
-    </div>
-  );
-}
 
 // Collapsible commentary for one verse (lazy tafsir fetch, covering-entry).
 
 function VerseCommentary({
-  ayah,
-  covering,
+  group,
   ensureTafsir,
   tafsir,
   indexUnavailable,
 }: {
-  ayah: Ayah;
-  covering: number | null;
+  /** The verses explained together, this one included. */
+  group: Ayah[];
   ensureTafsir: () => void;
   tafsir: SurahTafsir | null;
   indexUnavailable: boolean;
@@ -181,7 +110,7 @@ function VerseCommentary({
     );
   }
 
-  if (covering === null) {
+  if (group.length === 0) {
     return (
       <p className="muted" style={{ fontSize: ".9rem", margin: 0 }}>
         No commentary for this verse.
@@ -189,8 +118,7 @@ function VerseCommentary({
     );
   }
 
-  const direct = covering === ayah.ayah;
-  const text = tafsir ? (tafsir[String(covering)] ?? "") : null;
+  const text = tafsir ? (tafsir[String(group[0].ayah)] ?? "") : null;
   const paragraphs = commentaryParagraphs(text);
 
   function toggle() {
@@ -205,23 +133,18 @@ function VerseCommentary({
     <div className="stack">
       <button
         type="button"
-        className="commentary-open"
+        className="commentary-open tad-word"
         onClick={toggle}
         aria-expanded={open}
       >
-        {open
-          ? "Hide the commentary"
-          : direct
-            ? "Read the commentary"
-            : `Read the commentary (with verse ${covering})`}
+        {open ? "Hide the commentary" : tafsirOpenLabel(group)}
       </button>
       {open && (
-        <div className="card tafsir stack">
+        <div className="tafsir stack">
           <p className="eyebrow" style={{ margin: 0 }}>
-            {direct
-              ? `Ibn Kathir on ${ayah.verseKey}`
-              : `Ibn Kathir on the passage from verse ${covering}`}
+            {tafsirHeading(group)}
           </p>
+          <TafsirGroup group={group} />
           {text === null ? (
             <p className="muted" style={{ margin: 0 }}>
               Opening the commentary…
@@ -255,102 +178,14 @@ function VerseCommentary({
 // conversation. Copy and the feelings list live in core so Android matches.
 
 const STEP_COUNT = 4;
-
-// Drafts persist per surah on every change, so nothing typed is ever lost
-// (reload, closing the tab, leaving the page). Same key as mobile. Stored as
-// { [verseKey]: ReflectionDraft }, empty drafts dropped. Old drafts
-// ({ lessons, stirs, action }) are read through migrateDraft.
-
-const DRAFTS_PREFIX = "mindfulverse.tadabburDrafts.v1:";
-
-export function tadabburDraftKey(surah: number): string {
-  return `${DRAFTS_PREFIX}${surah}`;
-}
-
-type DraftStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;
-
-function defaultStore(): DraftStore | null {
-  try {
-    return typeof localStorage === "undefined" ? null : localStorage;
-  } catch {
-    return null;
-  }
-}
-
-export function parseTadabburDrafts(
-  raw: string | null | undefined
-): Record<string, ReflectionDraft> {
-  if (!raw) {
-    return {};
-  }
-  let data: unknown;
-  try {
-    data = JSON.parse(raw);
-  } catch {
-    return {};
-  }
-  if (!data || typeof data !== "object" || Array.isArray(data)) {
-    return {};
-  }
-  const out: Record<string, ReflectionDraft> = {};
-  for (const [verseKey, v] of Object.entries(data as Record<string, unknown>)) {
-    const d = migrateDraft(v);
-    if (hasReflection(d)) {
-      out[verseKey] = d;
-    }
-  }
-  return out;
-}
-
-/** Every kept draft for a surah. Never throws. */
-export function loadTadabburDrafts(
-  surah: number,
-  store: DraftStore | null = defaultStore()
-): Record<string, ReflectionDraft> {
-  if (!store) {
-    return {};
-  }
-  try {
-    return parseTadabburDrafts(store.getItem(tadabburDraftKey(surah)));
-  } catch {
-    return {};
-  }
-}
-
-/** Set (or, when empty, clear) one verse's draft. Never throws. */
-export function saveTadabburDraft(
-  surah: number,
-  verseKey: string,
-  draft: ReflectionDraft,
-  store: DraftStore | null = defaultStore()
-): void {
-  if (!store) {
-    return;
-  }
-  try {
-    const all = loadTadabburDrafts(surah, store);
-    if (hasReflection(draft)) {
-      all[verseKey] = { ...draft, feelings: [...draft.feelings] };
-    } else {
-      // oxlint-disable-next-line typescript/no-dynamic-delete -- removing one verse draft by key
-      delete all[verseKey];
-    }
-    const key = tadabburDraftKey(surah);
-    if (Object.keys(all).length === 0) {
-      store.removeItem(key);
-    } else {
-      store.setItem(key, JSON.stringify(all));
-    }
-  } catch {
-    /* storage full or blocked — the draft stays in memory */
-  }
-}
+const STEPS = [0, 1, 2, 3];
 
 function QuestionFields({
   step,
   inputId,
   draft,
   edit,
+  replace,
   cloudOptIn,
   onCloudOptIn,
 }: {
@@ -358,6 +193,7 @@ function QuestionFields({
   inputId: string;
   draft: ReflectionDraft;
   edit: (patch: Partial<ReflectionDraft>) => void;
+  replace: (d: ReflectionDraft) => void;
   cloudOptIn: boolean;
   onCloudOptIn: (on: boolean) => void;
 }) {
@@ -374,7 +210,7 @@ function QuestionFields({
           Pick up to three.
         </p>
         <div
-          className="ci-chips tad-feelings"
+          className="ci-words"
           role="group"
           aria-labelledby={promptId}
           aria-describedby={hintId}
@@ -385,17 +221,23 @@ function QuestionFields({
               <button
                 key={word}
                 type="button"
-                className="ci-chip"
+                className="ci-word"
                 aria-pressed={on}
                 disabled={full && !on}
-                onClick={() =>
-                  edit({ feelings: toggleFeeling(draft.feelings, word) })
-                }
+                onClick={() => replace(pickFeeling(draft, word))}
               >
                 {word}
               </button>
             );
           })}
+          <button
+            type="button"
+            className="ci-word"
+            aria-pressed={draft.noFeeling}
+            onClick={() => replace(toggleNoFeeling(draft))}
+          >
+            {NO_FEELING}
+          </button>
         </div>
         <label className="tad-cloud-opt" htmlFor={`${inputId}-cloud`}>
           <input
@@ -491,14 +333,30 @@ function ReflectionArea({
   draft: ReflectionDraft;
   onDraft: (d: ReflectionDraft) => void;
 }) {
-  const [kept, setKept] = useState(false);
+  // What was just kept, shown read-only until the reader edits or moves on.
+  const [kept, setKept] = useState<{
+    id: string;
+    draft: ReflectionDraft;
+  } | null>(null);
   const [cloudOptIn, setCloudOptInState] = useState(getCloudOptIn);
+  const [saveFailed, setSaveFailed] = useState(false);
   const [step, setStep] = useState(() => firstAnsweredStep(draft));
+  const [freeMode, setFreeMode] = useState(() => opensAsFreeWrite(draft));
   const questionRef = useRef<HTMLDivElement>(null);
   const moved = useRef(false);
+  const toWords = useRef(false);
+  const editRef = useRef<HTMLButtonElement>(null);
+
+  // The Keep button is gone once kept: hold focus on Edit in its place.
+  useEffect(() => {
+    if (kept) {
+      editRef.current?.focus();
+    }
+  }, [kept]);
 
   const last = step === STEP_COUNT - 1;
   const answered = stepAnswered(draft, step);
+  const answeredCount = STEPS.filter((i) => stepAnswered(draft, i)).length;
   const canKeep = hasReflection(draft);
 
   // After moving between questions, carry focus to the new question's first
@@ -508,10 +366,12 @@ function ReflectionArea({
       return;
     }
     moved.current = false;
-    questionRef.current
-      ?.querySelector<HTMLElement>("button.ci-chip:not(:disabled), textarea")
-      ?.focus();
-  }, [step]);
+    const first = toWords.current
+      ? "textarea"
+      : "button.ci-word:not(:disabled), textarea";
+    toWords.current = false;
+    questionRef.current?.querySelector<HTMLElement>(first)?.focus();
+  }, [step, kept]);
 
   function go(to: number) {
     moved.current = true;
@@ -519,27 +379,67 @@ function ReflectionArea({
   }
 
   function edit(patch: Partial<ReflectionDraft>) {
+    setSaveFailed(false);
     onDraft({ ...draft, ...patch });
-    setKept(false);
+  }
+
+  function replace(next: ReflectionDraft) {
+    onDraft(next);
+  }
+
+  function switchMode(free: boolean) {
+    setFreeMode(free);
+    // Focus moves to the first control of the mode just opened.
+    setTimeout(() => {
+      questionRef.current
+        ?.querySelector<HTMLElement>("button.ci-word:not(:disabled), textarea")
+        ?.focus();
+    }, 0);
   }
 
   function keep() {
     if (!canKeep) {
       return;
     }
-    addEntry({
-      body: reflectionBody(draft),
-      context: { kind: "tadabbur", ref: ayah.verseKey },
-      prompt: `Tadabbur on ${ayah.verseKey}`,
-    });
-    track({ context: "tadabbur", type: "journal_save" });
+    let entry;
+    try {
+      entry = addEntry({
+        body: reflectionBody(draft),
+        context: { kind: "tadabbur", ref: ayah.verseKey },
+        prompt: `Tadabbur on ${ayah.verseKey}`,
+      });
+    } catch {
+      setSaveFailed(true);
+      return;
+    }
+    if (draft.replaces) {
+      try {
+        deleteEntry(draft.replaces);
+      } catch {
+        // The new words are saved: keep both rather than save them twice on a retry.
+      }
+    }
+    recordSurahTadabbur(surah, ayah.ayah);
+    setSaveFailed(false);
     if (cloudOptIn && draft.feelings.length > 0) {
       // Fire and forget: the entry is already saved, sharing never blocks it.
       void shareFeelings(surah, draft.feelings);
     }
+    setKept({ draft, id: entry.id });
     onDraft(EMPTY_REFLECTION);
     setStep(0);
-    setKept(true);
+    setFreeMode(false);
+  }
+
+  function editKept() {
+    if (!kept) {
+      return;
+    }
+    onDraft({ ...kept.draft, replaces: kept.id });
+    setStep(firstAnsweredStep(kept.draft));
+    setFreeMode(opensAsFreeWrite(kept.draft));
+    setKept(null);
+    moved.current = true;
   }
 
   function changeCloudOptIn(on: boolean) {
@@ -549,9 +449,47 @@ function ReflectionArea({
 
   const inputId = `tad-q-${ayah.verseKey}`;
 
+  if (kept) {
+    const view = viewReflection(reflectionBody(kept.draft));
+    return (
+      <section
+        className="reflection-card tad-kept"
+        aria-label="Your reflection"
+      >
+        <div className="reflection-head">
+          <p className="eyebrow">Your reflection</p>
+          <button
+            ref={editRef}
+            type="button"
+            className="link-btn"
+            aria-label="Edit your reflection"
+            onClick={editKept}
+          >
+            Edit
+          </button>
+        </div>
+        <ReflectionText view={view} />
+        {view.words.length === 0 && (
+          <button
+            type="button"
+            className="link-btn tad-add-words"
+            onClick={() => {
+              toWords.current = true;
+              editKept();
+            }}
+          >
+            Add a few words
+          </button>
+        )}
+        <p className="muted tad-kept-status" role="status">
+          Kept in your journal ✓
+        </p>
+      </section>
+    );
+  }
+
   return (
-    <div className="stack tad-reflect">
-      <DyeRule />
+    <div className="stack tad-section">
       <p className="eyebrow" style={{ margin: 0 }}>
         Your tadabbur
       </p>
@@ -559,73 +497,158 @@ function ReflectionArea({
         Sit with {name} {ayah.verseKey}. {PROMPT_INTRO}
       </p>
       <div className="tad-question" ref={questionRef}>
-        <div
-          className="tad-steps"
-          role="img"
-          aria-label={`Question ${step + 1} of ${STEP_COUNT}`}
-        >
-          {Array.from({ length: STEP_COUNT }, (_, i) => (
-            <span
-              key={i}
-              className={`tad-step${i === step ? " is-current" : ""}`}
+        {freeMode ? (
+          <>
+            <label htmlFor={`${inputId}-free`} className="tad-prompt">
+              {PROMPTS.freeWrite}
+            </label>
+            <textarea
+              id={`${inputId}-free`}
+              rows={6}
+              value={draft.freeWrite}
+              onChange={(e) => edit({ freeWrite: e.target.value })}
+              className="tad-input"
             />
-          ))}
-        </div>
-        <QuestionFields
-          step={step}
-          inputId={inputId}
-          draft={draft}
-          edit={edit}
-          cloudOptIn={cloudOptIn}
-          onCloudOptIn={changeCloudOptIn}
-        />
-        <div className="tad-question-nav">
-          {step > 0 && (
-            <button
-              type="button"
-              className="commentary-open"
-              aria-label="Back to the previous question"
-              onClick={() => go(step - 1)}
-            >
-              Back
-            </button>
-          )}
-          <span style={{ flex: 1 }} />
-          {!last &&
-            (answered ? (
+            <div className="tad-question-nav">
               <button
                 type="button"
                 className="commentary-open"
-                onClick={() => go(step + 1)}
+                onClick={() => switchMode(false)}
               >
-                Next question
+                {PROMPTS.freeWriteBack}
               </button>
-            ) : (
+            </div>
+          </>
+        ) : (
+          <>
+            <div
+              className="tad-steps"
+              role="img"
+              aria-label={`Question ${step + 1} of ${STEP_COUNT}${
+                answeredCount > 0 ? `, ${answeredCount} answered` : ""
+              }`}
+            >
+              {STEPS.map((i) => (
+                <StarMark
+                  key={i}
+                  n=""
+                  size={24}
+                  tone={
+                    i === step
+                      ? "today"
+                      : stepAnswered(draft, i)
+                        ? "done"
+                        : "todo"
+                  }
+                />
+              ))}
+            </div>
+            <QuestionFields
+              step={step}
+              inputId={inputId}
+              draft={draft}
+              edit={edit}
+              replace={replace}
+              cloudOptIn={cloudOptIn}
+              onCloudOptIn={changeCloudOptIn}
+            />
+            <div className="tad-question-nav">
+              {step > 0 && (
+                <button
+                  type="button"
+                  className="commentary-open"
+                  onClick={() => go(step - 1)}
+                >
+                  Previous question
+                </button>
+              )}
+              <span style={{ flex: 1 }} />
+              {!last &&
+                (answered ? (
+                  <button
+                    type="button"
+                    className="commentary-open"
+                    onClick={() => go(step + 1)}
+                  >
+                    Next question
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="commentary-open tad-skip"
+                    aria-label="Skip this question"
+                    onClick={() => go(step + 1)}
+                  >
+                    Skip
+                  </button>
+                ))}
+            </div>
+            <div>
               <button
                 type="button"
-                className="commentary-open tad-skip"
-                aria-label="Skip this question"
-                onClick={() => go(step + 1)}
+                className="commentary-open tad-free-open"
+                onClick={() => switchMode(true)}
               >
-                Skip
+                {PROMPTS.freeWriteOpen}
               </button>
-            ))}
-        </div>
+            </div>
+          </>
+        )}
       </div>
       <div className="tad-keep">
         <button
           type="button"
-          className="btn secondary"
+          className="link-btn tad-word"
           onClick={keep}
           disabled={!canKeep}
         >
           Keep in journal
         </button>
         <span className="muted tad-keep-note" role="status">
-          {kept ? "Kept in your journal ✓" : canKeep ? "Draft kept" : ""}
+          {canKeep ? "Draft saved on this device" : ""}
         </span>
       </div>
+      {saveFailed && <SaveFailed />}
     </div>
+  );
+}
+
+const TITLE_COLUMNS = 4;
+
+/** The surah's name between two bands of stars, which the page edge cuts. */
+function SurahTitle({ surah, name }: { surah: number; name: string }) {
+  const arabic = arabicSurahName(surah);
+  const details = [`Surah ${surah}`, revelationPlace(surah)]
+    .filter(Boolean)
+    .join(", ");
+  return (
+    <header className="tad-title">
+      <div className="tad-title-side">
+        <StarPattern
+          columns={TITLE_COLUMNS}
+          rows={2}
+          pitch={65}
+          opacity={(column) => (column === TITLE_COLUMNS - 1 ? 0.6 : 1)}
+        />
+      </div>
+      <div className="tad-title-text">
+        {arabic ? (
+          <div className="tad-title-ar" lang="ar" dir="rtl" aria-hidden="true">
+            {arabic}
+          </div>
+        ) : null}
+        <h1>{name}</h1>
+        <p className="soft">{details}</p>
+      </div>
+      <div className="tad-title-side">
+        <StarPattern
+          columns={TITLE_COLUMNS}
+          rows={2}
+          pitch={65}
+          opacity={(column) => (column === 0 ? 0.6 : 1)}
+        />
+      </div>
+    </header>
   );
 }
 
@@ -658,18 +681,31 @@ function SurahTadabburPage() {
 
   /** -1 = about screen, 0..count-1 = a verse, count = completion. */
   const [phase, setPhase] = useState(-1);
-  const [, setPageTick] = useState(0);
-  const [started, setStarted] = useState(false);
+  const [intentionDraft, setIntentionDraft] = useState(() =>
+    validSurah ? readIntentionDraft(surahNumber) : ""
+  );
   // Restored from storage; every change is written back (saveTadabburDraft),
   // so leaving never loses words and needs no warning.
   const [drafts, setDrafts] = useState<Record<string, ReflectionDraft>>(() =>
     validSurah ? loadTadabburDrafts(surahNumber) : {}
   );
-  const reduce = useMemo(prefersReducedMotion, []);
+  // "Add a few words" in the journal: open that reflection to add to, unless
+  // there is already a draft on the verse.
+  const editId = params.get("edit");
+  const [editOpened, setEditOpened] = useState(false);
+  if (!editOpened) {
+    setEditOpened(true);
+    const verseKey = `${surahNumber}:${params.get("v") ?? ""}`;
+    const draft = draftToAddWords(getEntries(), editId, verseKey);
+    if (draft && !drafts[verseKey]) {
+      setDrafts({ ...drafts, [verseKey]: draft });
+    }
+  }
+  const reduce = usePrefersReducedMotion();
   // Re-read on every phase change so returning to the about screen offers the
   // latest resume point, not the one from when the page opened.
   const saved = useMemo(
-    () => (validSurah ? getSurahTadabbur(surahNumber) : undefined),
+    () => (validSurah ? surahResumeAyah(surahNumber) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [validSurah, surahNumber, phase]
   );
@@ -681,7 +717,6 @@ function SurahTadabburPage() {
     let active = true;
     setStatus("loading");
     setPhase(-1);
-    setStarted(false);
     setTafsir(null);
     tafsirPromise.current = null;
     setInfo(null);
@@ -743,29 +778,40 @@ function SurahTadabburPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, params, ayahs.length]);
 
-  // Remember the furthest verse pondered (recordSurahTadabbur never regresses).
+  // Remember the verse moved to. Opening one verse for a look isn't counted;
+  // writing on it is (see keep).
+  const lastPhase = useRef(-1);
   useEffect(() => {
-    if (status !== "ready" || phase < 0 || ayahs.length === 0) {
+    const from = lastPhase.current;
+    lastPhase.current = phase;
+    if (from < 0 || phase < 0 || from === phase) {
       return;
     }
     const a = ayahs[Math.min(phase, ayahs.length - 1)];
-    if (a.surah !== surahNumber) {
+    if (a?.surah !== surahNumber) {
       return;
     }
-    recordSurahTadabbur(surahNumber, a.ayah);
-  }, [phase, status, ayahs, surahNumber]);
+    recordSurahTadabbur(surahNumber, a.ayah, phase >= ayahs.length);
+  }, [phase, ayahs, surahNumber]);
 
   // Each verse starts at the top — Next sits below the reflection area.
   useEffect(() => {
-    window.scrollTo({ top: 0 });
+    scrollToTop();
   }, [phase]);
 
   const mounted = useMounted(phase);
 
+  function changeIntentionDraft(d: string) {
+    writeIntentionDraft(surahNumber, d);
+    setIntentionDraft(d);
+  }
+
   function begin(at: number) {
-    if (!started) {
-      track({ sessionId: `surah-${surahNumber}`, type: "session_start" });
-      setStarted(true);
+    try {
+      keepIntention(surahNumber, name, intentionDraft);
+      changeIntentionDraft("");
+    } catch {
+      // Storage is full or blocked: the draft stays, and the surah still opens.
     }
     setPhase(at);
   }
@@ -790,11 +836,11 @@ function SurahTadabburPage() {
   if (!validSurah) {
     return (
       <div>
-        <div className="card stack">
+        <div className="stack">
           <h2>That surah isn’t here</h2>
           <p className="muted">That surah doesn’t exist.</p>
           <div>
-            <Link to="/sessions" className="btn secondary">
+            <Link to="/sessions" className="link-btn tad-word">
               Tadabbur
             </Link>
           </div>
@@ -814,11 +860,11 @@ function SurahTadabburPage() {
   if (status === "error" || ayahs.length === 0) {
     return (
       <div>
-        <div className="card stack">
+        <div className="stack">
           <h2>We couldn’t open this surah</h2>
           <p className="muted">Check your connection and try again.</p>
           <div>
-            <Link to="/sessions" className="btn secondary">
+            <Link to="/sessions" className="link-btn tad-word">
               Tadabbur
             </Link>
           </div>
@@ -831,64 +877,55 @@ function SurahTadabburPage() {
 
   // About screen: background first, then the way in.
   if (phase < 0) {
-    const resumeAyah =
-      saved !== null &&
-      saved !== undefined &&
-      saved.ayah >= 1 &&
-      saved.ayah <= count
-        ? saved.ayah
-        : null;
+    const resumeAyah = saved !== null && saved <= count ? saved : null;
     const hasPage = !surahJournal(getEntries(), surahNumber).isEmpty;
     return (
       <div className="stack">
-        <BackLink to="/sessions">Tadabbur</BackLink>
+        <BackBar to="/sessions" title={name}>
+          Tadabbur
+        </BackBar>
         <FadeRise show={mounted} reduce={reduce}>
           <div className="stack">
-            <TitlePlate surah={surahNumber} name={name} />
-            <p className="muted" style={{ margin: "10px 0 0" }}>
+            <SurahTitle surah={surahNumber} name={name} />
+            <p className="muted tad-count">
               {count} {count === 1 ? "verse" : "verses"}, one at a time.
             </p>
           </div>
         </FadeRise>
         {info && (
           <FadeRise show={mounted} reduce={reduce} delay={reduce ? 0 : 60}>
-            <div className="card stack tad-about">
+            <div className="stack">
               <p className="eyebrow" style={{ margin: 0 }}>
                 About this surah
               </p>
-              <InfoText text={info.text} />
+              <IntroSections text={info.text} />
             </div>
           </FadeRise>
         )}
+        <FadeRise show={mounted} reduce={reduce} delay={reduce ? 0 : 75}>
+          <SurahInBrief surah={surahNumber} ayahCount={count} />
+        </FadeRise>
         <FadeRise show={mounted} reduce={reduce} delay={reduce ? 0 : 90}>
           <IntentionField
             surah={surahNumber}
-            surahName={name}
-            onSaved={() => setPageTick((n) => n + 1)}
+            draft={intentionDraft}
+            onDraft={changeIntentionDraft}
           />
         </FadeRise>
         <FadeRise show={mounted} reduce={reduce} delay={reduce ? 0 : 120}>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
+          <div className="tad-nav">
             {resumeAyah === null || resumeAyah === undefined ? (
-              <button type="button" className="btn" onClick={() => begin(0)}>
-                Begin pondering
-              </button>
+              <Cartouche onClick={() => begin(0)}>Begin pondering</Cartouche>
             ) : (
               <>
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() => begin(resumeAyah - 1)}
-                >
-                  Continue from verse {resumeAyah}
-                </button>
-                <button
-                  type="button"
-                  className="btn ghost"
-                  onClick={() => begin(0)}
-                >
-                  Start from verse 1
-                </button>
+                <Cartouche onClick={() => begin(resumeAyah - 1)}>
+                  {`Continue from verse ${resumeAyah}`}
+                </Cartouche>
+                {resumeAyah > 1 && (
+                  <Cartouche second onClick={() => begin(0)}>
+                    Start from verse 1
+                  </Cartouche>
+                )}
               </>
             )}
           </div>
@@ -896,7 +933,10 @@ function SurahTadabburPage() {
         {hasPage && (
           <FadeRise show={mounted} reduce={reduce} delay={reduce ? 0 : 150}>
             <div>
-              <Link to={`/tadabbur/${surahNumber}/journal`} className="sj-link">
+              <Link
+                to={`/tadabbur/${surahNumber}/journal`}
+                className="link-btn tad-word"
+              >
                 {`Your page on ${name}`}
               </Link>
             </div>
@@ -930,23 +970,30 @@ function SurahTadabburPage() {
             </div>
           </FadeRise>
         )}
+        <FadeRise show={mounted} reduce={reduce} delay={reduce ? 0 : 45}>
+          <SurahReflection
+            key={surahNumber}
+            surah={surahNumber}
+            ayahCount={count}
+          />
+        </FadeRise>
         <FadeRise show={mounted} reduce={reduce} delay={reduce ? 0 : 60}>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
+          <div className="tad-nav">
             {surahNumber < 114 && (
-              <Link to={`/tadabbur/${surahNumber + 1}`} className="btn">
+              <Cartouche to={`/tadabbur/${surahNumber + 1}`}>
                 Next surah
-              </Link>
+              </Cartouche>
             )}
-            <Link
-              to={`/tadabbur/${surahNumber}/journal`}
-              className="btn secondary"
-            >
-              {`See your page on ${name}`}
-            </Link>
-            <Link to="/sessions" className="btn secondary">
+            <Cartouche second to="/sessions">
               Tadabbur
-            </Link>
+            </Cartouche>
           </div>
+          <Link
+            to={`/tadabbur/${surahNumber}/journal`}
+            className="link-btn tad-word"
+          >
+            {`See your page on ${name}`}
+          </Link>
         </FadeRise>
         <FadeRise show={mounted} reduce={reduce} delay={reduce ? 0 : 90}>
           <FeelingCloud surah={surahNumber} />
@@ -957,21 +1004,26 @@ function SurahTadabburPage() {
 
   // One verse per step.
   const a = ayahs[phase];
-  const covering = coveringAyah(indexed, a.ayah);
+  const group = tafsirGroup(indexed, ayahs, a.ayah);
 
   return (
     <div className="stack">
-      <BackLink to="/sessions">Tadabbur</BackLink>
+      <BackBar to="/sessions" title={name}>
+        Tadabbur
+      </BackBar>
 
-      <p className="eyebrow" aria-live="polite">
+      <p className="sr-only" aria-live="polite">
         Verse {phase + 1} of {count}
       </p>
+      <div className="tad-progress" aria-hidden="true">
+        <span style={{ transform: `scaleX(${(phase + 1) / count})` }} />
+      </div>
 
       <FadeRise key={phase} show={mounted} reduce={reduce}>
         <div className="stack">
-          <div className="verse" style={{ paddingTop: 0 }}>
+          <div className="verse tad-verse">
             <div className="verse-head">
-              <Diamond n={a.ayah} />
+              <StarMark n={a.ayah} />
               <span className="eyebrow">
                 {name}, {a.verseKey}
               </span>
@@ -986,8 +1038,7 @@ function SurahTadabburPage() {
           </div>
 
           <VerseCommentary
-            ayah={a}
-            covering={covering}
+            group={group}
             ensureTafsir={ensureTafsir}
             tafsir={tafsir}
             indexUnavailable={indexFailed}
@@ -1008,20 +1059,12 @@ function SurahTadabburPage() {
       </FadeRise>
 
       <div className="tad-nav">
-        <button
-          type="button"
-          className="btn secondary"
-          onClick={() => setPhase((p) => Math.max(-1, p - 1))}
-        >
-          Back
-        </button>
-        <button
-          type="button"
-          className="btn"
-          onClick={() => setPhase((p) => p + 1)}
-        >
+        <Cartouche onClick={() => setPhase((p) => p + 1)}>
           {phase + 1 === count ? "Finish" : "Next verse"}
-        </button>
+        </Cartouche>
+        <Cartouche second onClick={() => setPhase((p) => Math.max(-1, p - 1))}>
+          {phase === 0 ? "About this surah" : "Previous verse"}
+        </Cartouche>
       </div>
     </div>
   );

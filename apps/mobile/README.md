@@ -8,27 +8,31 @@ From the repo root:
 
 ```bash
 npm install                                  # installs every workspace
-cp apps/mobile/.env.example apps/mobile/.env # then fill in the two values
+cp apps/mobile/.env.example apps/mobile/.env # then fill in the four values
 ```
 
 ### Environment
 
 | Var | What |
 | --- | --- |
-| `EXPO_PUBLIC_INSFORGE_URL` | InsForge API base (same value as the root `.env`'s `VITE_INSFORGE_URL`) |
-| `EXPO_PUBLIC_INSFORGE_ANON_KEY` | InsForge anon key (same as `VITE_INSFORGE_ANON_KEY`) |
+| `EXPO_PUBLIC_NEON_AUTH_BASE_URL` | Neon sign-in address |
+| `EXPO_PUBLIC_NEON_DATA_API_URL` | Neon database address for apps |
+| `EXPO_PUBLIC_NEON_BRANCH_ID` | Neon branch, part of each server function's address |
+| `EXPO_PUBLIC_NEON_FUNCTION_HOST_SUFFIX` | The rest of that address |
+
+Each has the same value as the variable without `EXPO_PUBLIC_` in the root `.env`. The app sends `https://mindfulverse.app` as its origin, so that address must be a trusted domain on the Neon branch.
 
 `apps/mobile/.env` is gitignored. Expo inlines `EXPO_PUBLIC_*` values into the JS bundle at build time, so they are public by design. Never put a secret there. To fill `.env` from the root file without printing the values:
 
 ```bash
-sed -n -E 's/^VITE_INSFORGE_URL=/EXPO_PUBLIC_INSFORGE_URL=/p; s/^VITE_INSFORGE_ANON_KEY=/EXPO_PUBLIC_INSFORGE_ANON_KEY=/p' .env > apps/mobile/.env
+sed -n -E 's/^(NEON_(AUTH_BASE_URL|DATA_API_URL|BRANCH_ID|FUNCTION_HOST_SUFFIX)=)/EXPO_PUBLIC_\1/p' .env > apps/mobile/.env
 ```
 
-For EAS cloud builds, set the same two vars as EAS environment variables (`eas env:create`), because `.env` is not uploaded.
+For EAS cloud builds, set the same four vars as EAS environment variables (`eas env:create`), because `.env` is not uploaded.
 
 ## Bundled data (`sync-data`)
 
-The app ships all of `apps/web/public/data` (349 JSON files, about 16MB) inside the APK and reads it lazily per file. It is not duplicated in git:
+The app ships all of `apps/web/public/data` (579 JSON files, about 19MB) inside the APK and reads it lazily per file. It is not duplicated in git:
 
 ```bash
 npm run sync-data -w @mindfulverse/mobile
@@ -67,6 +71,7 @@ App id `dev.mindfulverse.app`, deep-link scheme `mindfulverse://`.
 
 ```bash
 npm run typecheck -w @mindfulverse/mobile      # tsc --noEmit (strict)
+npm run typecheck:routes -w @mindfulverse/mobile # writes the route types first, so a wrong href fails
 npm run export:android -w @mindfulverse/mobile # expo export with asset map + source maps
 npm run check:bundle -w @mindfulverse/mobile   # one React copy, data as assets, bundle size
 npm run doctor -w @mindfulverse/mobile         # expo-doctor
@@ -76,7 +81,7 @@ npm run doctor -w @mindfulverse/mobile         # expo-doctor
 
 ## Push (daily reminders): Android
 
-`src/push.ts` implements registration per the Phase 3 contract. `pushSupport()` is `"ok"` on Android once the app config has `android.googleServicesFile`, which `app.config.js` sets from the `GOOGLE_SERVICES_JSON` EAS file env var (cloud builds) or `./google-services.json` (local, gitignored). iOS still returns `"not-configured"`.
+`src/push.ts` registers the phone for reminders. `pushSupport()` is `"ok"` on Android once the app config has `android.googleServicesFile`, which `app.config.js` sets from the `GOOGLE_SERVICES_JSON` EAS file env var (cloud builds) or `./google-services.json` (local, gitignored). iOS still returns `"not-configured"`.
 
 When `pushSupport()` is anything but `"ok"`, the reminder is scheduled on the phone instead (`src/localReminder.ts`): a daily local notification at the chosen time that opens `/checkin`. It works offline but cannot carry the day's verse text.
 
@@ -87,22 +92,24 @@ Status:
 1. **Firebase project** `mindfulverse-824bd` with Android app `dev.mindfulverse.app`: done. `google-services.json` is in `apps/mobile/` (gitignored) and uploaded to EAS as the secret file `GOOGLE_SERVICES_JSON` (development, preview, production).
 2. **App config:** done (`app.config.js`). Needs a new native build.
 3. **FCM V1 key:** in Firebase, create a service-account key (Project settings → Service accounts), then upload it with `npx eas credentials` (Android → production → Google Service Account → FCM V1). Expo's push service uses it to deliver to FCM.
-4. **Backend:** the push_subscriptions migration and the `send-reminders` function must be applied to the InsForge project with the InsForge CLI.
+4. **Backend:** the push_subscriptions migration and the `send-reminders` function must be on the Neon branch the app uses.
 5. Test end to end on a device: turn the reminder on (the welcome push should arrive), tap it (opens `/checkin`), change the time, turn it off.
 
 For iOS later: APNs credentials via `eas credentials`, then change `fcmConfigured()` in `src/push.ts` to accept iOS.
 
 ## Not in scope yet
 
-- OAuth (Google/GitHub). The SDK's PKCE needs `crypto.subtle`, which Hermes lacks, plus a redirect flow (`expo-web-browser`). Only email/password is wired.
+- Sign in with Apple, which iOS will need. Email with a password and Google both work on Android.
 
 ## Design language
 
-The app carries the web's West African indigo identity (see the header of `apps/web/src/index.css`) a little further, using the ornaments in `src/ui/adire.tsx`:
+The app has the same look as the web, with the same colours (`src/theme.ts` mirrors `apps/web/src/index.css`). The pieces are in `src/ui`:
 
-- **Adire band** across the top of every tab screen (`TopBand`), as on the web.
-- **Dyed cloth** (`AdireCloth`) only for the verse that matters: the surah lead card on Home, today's verse on Check-in, Continue reading, and each surah's `TitlePlate`. Text on cloth uses `useOnCloth()`; buttons on it use `Button kind="cloth"`.
-- **Diamond** numerals for surahs, juz and verses; **DyeRule** for section breaks.
-- Icons in `src/ui/icons.tsx` share the band's line weight. Haptics live in `src/platform/haptics.ts` (selection on choices, success on save).
+- **Stars** (`stars.tsx`) show progress, never decoration. Blue is finished, gold is the current one, a gold outline is begun or still waiting, a pale outline is not started. A plain blue outline holds a number that isn't progress, such as a verse. Say the state in words for screen readers too.
+- **Main button** (`CartoucheButton.tsx`): pointed ends, as wide as its words, one per section. The action right beside it uses `second`, the same shape as an outline. Links on their own stay as words. Buttons look 38 high but keep a 44 tap area.
+- **Open sections** with thin lines between them, not boxes or cards. Patterns stay pale and never sit behind words.
+- Icons are in `src/ui/icons.tsx`. Haptics are in `src/platform/haptics.ts` (selection on choices, success on save).
+
+The web versions are `Star.tsx` and `Cartouche.tsx` in `apps/web/src/components`. Change both apps together.
 
 Design review in a browser: `npx expo start --web` (web-only shims: `src/platform/data.web.ts`, and storage/notifications skip themselves on web).

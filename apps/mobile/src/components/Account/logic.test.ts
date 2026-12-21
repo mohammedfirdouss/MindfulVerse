@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  deletedCircleCodes,
+  circleCodes,
   feedbackMailto,
   formatTime,
   normalizeOtp,
@@ -10,30 +10,36 @@ import {
   shiftTime,
   spokenTime,
   toTime,
-  validateCredentials,
+  validateEmail,
   validateOtp,
+  validatePassword,
 } from "./logic";
 
-describe(validateCredentials, () => {
+describe(validateEmail, () => {
   it("requires an email", () => {
-    expect(validateCredentials("  ", "pw")).toBe("Enter your email.");
+    expect(validateEmail("  ")).toBe("Enter your email.");
   });
 
   it("rejects an obviously malformed email", () => {
-    expect(validateCredentials("me@home", "pw")).toMatch(/doesn't look right/u);
-    expect(validateCredentials("me home@x.io", "pw")).toMatch(
-      /doesn't look right/u
-    );
+    expect(validateEmail("me@home")).toMatch(/doesn't look right/u);
+    expect(validateEmail("me home@x.io")).toMatch(/doesn't look right/u);
   });
 
-  it("requires a password", () => {
-    expect(validateCredentials("me@example.com", "")).toBe(
-      "Enter your password."
-    );
+  it("accepts a plausible one, trimmed", () => {
+    expect(validateEmail(" me@example.com ")).toBeNull();
+  });
+});
+
+describe(validatePassword, () => {
+  it("requires one", () => {
+    expect(validatePassword("", false)).toBe("Enter your password.");
+    expect(validatePassword("", true)).toBe("Choose a password.");
   });
 
-  it("accepts a plausible pair, trimming the email", () => {
-    expect(validateCredentials(" me@example.com ", "secret")).toBeNull();
+  it("asks for 8 characters only when it is new", () => {
+    expect(validatePassword("1234567", true)).toMatch(/at least 8/u);
+    expect(validatePassword("12345678", true)).toBeNull();
+    expect(validatePassword("123456", false)).toBeNull();
   });
 });
 
@@ -67,23 +73,23 @@ describe("time arithmetic", () => {
     expect(toTime(1440 + 30)).toBe("00:30");
   });
 
-  it("steps by 15 minutes and an hour, wrapping midnight", () => {
-    expect(shiftTime("07:00", 15)).toBe("07:15");
-    expect(shiftTime("07:00", -15)).toBe("06:45");
-    expect(shiftTime("23:45", 15)).toBe("00:00");
-    expect(shiftTime("00:00", -15)).toBe("23:45");
+  it("steps by 30 minutes and an hour, wrapping midnight", () => {
+    expect(shiftTime("07:00", 30)).toBe("07:30");
+    expect(shiftTime("07:00", -30)).toBe("06:30");
+    expect(shiftTime("23:30", 30)).toBe("00:00");
+    expect(shiftTime("00:00", -30)).toBe("23:30");
     expect(shiftTime("23:30", 60)).toBe("00:30");
     expect(shiftTime("00:30", -60)).toBe("23:30");
   });
 
-  it("snaps an off-grid time to the next slot on a 15-minute step", () => {
-    expect(shiftTime("07:10", 15)).toBe("07:15");
-    expect(shiftTime("07:10", -15)).toBe("07:00");
+  it("snaps an off-grid time to the next slot on a 30-minute step", () => {
+    expect(shiftTime("07:15", 30)).toBe("07:30");
+    expect(shiftTime("07:15", -30)).toBe("07:00");
     expect(shiftTime("07:10", 60)).toBe("08:10");
   });
 
   it("falls back to the default for a malformed time", () => {
-    expect(shiftTime("bogus", 15)).toBe("07:00");
+    expect(shiftTime("bogus", 30)).toBe("07:00");
   });
 
   it("displays 12-hour time", () => {
@@ -124,7 +130,7 @@ describe(feedbackMailto, () => {
     const href = feedbackMailto("About my MindfulVerse account");
     expect(
       href.startsWith(
-        "mailto:mohammedfirdous682@gmail.com?subject=About%20my%20MindfulVerse%20account&body="
+        "mailto:mindfulverse.app@gmail.com?subject=About%20my%20MindfulVerse%20account&body="
       )
     ).toBeTruthy();
     expect(decodeURIComponent(href.split("body=")[1])).toBe(
@@ -133,15 +139,15 @@ describe(feedbackMailto, () => {
   });
 });
 
-describe(deletedCircleCodes, () => {
+describe(circleCodes, () => {
   it("lists every deleted circle's code", () => {
-    expect(
-      deletedCircleCodes([{ code: "zzz999" }, { code: "abc234" }])
-    ).toStrictEqual(["zzz999", "abc234"]);
+    expect(circleCodes([{ code: "zzz999" }, { code: "abc234" }])).toStrictEqual(
+      ["zzz999", "abc234"]
+    );
   });
 
   it("skips rows without a code and anything that isn't a list", () => {
-    expect(deletedCircleCodes([null, { code: 4 }, {}])).toStrictEqual([]);
-    expect(deletedCircleCodes(null)).toStrictEqual([]);
+    expect(circleCodes([null, { code: 4 }, {}])).toStrictEqual([]);
+    expect(circleCodes(null)).toStrictEqual([]);
   });
 });

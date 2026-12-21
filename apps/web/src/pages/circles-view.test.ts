@@ -5,7 +5,8 @@ import {
   circleShareMessage,
   circleShareUrl,
   circleSummary,
-  passageOptionLabel,
+  passagePlace,
+  passageStars,
   portionValue,
   whatsappUrl,
 } from "./circles-view";
@@ -37,7 +38,7 @@ describe("circle share link", () => {
     ).toBe(`Read Al-Kahf with “Friday friends” on MindfulVerse.\n${url}`);
     expect(
       circleShareMessage({ name: "Friday friends", verse: 10 }, "Al-Kahf", url)
-    ).toContain("Read Al-Kahf, from verse 10, with");
+    ).toContain("Read Al-Kahf, verse 10, with");
   });
 
   it("encodes the WhatsApp message", () => {
@@ -108,13 +109,33 @@ describe("portion values", () => {
     expect(portionValue({ verse: 7, verseEnd: null })).toBe("7");
     expect(portionValue({ verse: 7, verseEnd: 12 })).toBe("7-12");
   });
+});
 
-  it("labels a passage", () => {
-    expect(passageOptionLabel({ from: 7, theme: "The cave", to: 12 })).toBe(
-      "Verses 7 to 12: The cave"
-    );
-    expect(passageOptionLabel({ from: 3, theme: "One", to: 3 })).toBe(
-      "Verse 3: One"
-    );
+describe("passage stars", () => {
+  const passages = [
+    { from: 1, to: 6 },
+    { from: 7, to: 12 },
+    { from: 13, to: 17 },
+  ];
+
+  it("finds the passage the circle has reached", () => {
+    expect(passagePlace(passages, { verse: 7, verseEnd: 12 })).toBe(2);
+    expect(passagePlace(passages, { verse: 14, verseEnd: null })).toBe(3);
+  });
+
+  it("is unknown for a whole surah, a wider portion or no passages", () => {
+    expect(passagePlace(passages, { verse: null, verseEnd: null })).toBeNull();
+    expect(passagePlace(passages, { verse: 5, verseEnd: 9 })).toBeNull();
+    expect(passagePlace([], { verse: 1, verseEnd: 6 })).toBeNull();
+  });
+
+  it("shows every passage up to thirty", () => {
+    expect(passageStars(18, 9)).toHaveLength(18);
+    expect(passageStars(30, 30)).toHaveLength(30);
+  });
+
+  it("shows only the row around the current one above thirty", () => {
+    expect(passageStars(141, 9)).toStrictEqual([7, 8, 9, 10, 11, 12]);
+    expect(passageStars(31, 31)).toStrictEqual([26, 27, 28, 29, 30, 31]);
   });
 });

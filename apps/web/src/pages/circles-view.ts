@@ -1,5 +1,4 @@
 import { portionLabel } from "@mindfulverse/core/circlePortion";
-import type { Passage } from "@mindfulverse/core/circlePortion";
 import { circlePath, normalizeName } from "@mindfulverse/core/circles";
 import type { CircleDraft } from "@mindfulverse/core/circles";
 
@@ -11,8 +10,13 @@ interface PortionOf {
 const portionOf = (c: { verse: number | null; verseEnd?: number | null }) =>
   portionLabel({ surah: 0, verse: c.verse, verseEnd: c.verseEnd ?? null });
 
-export const PRIVACY_LINE =
-  "Your reflections stay private. Only the surah is shared.";
+export const PRIVACY_LINE = "Your reflections stay private.";
+
+/** What a circle is, first on the page. */
+export const CIRCLES_INTRO = "Read a surah with friends, a portion a week.";
+
+/** Where "Next week's verses" was, once the surah's last passage is reached. */
+export const FINISHED_SURAH = "You’ve finished the surah.";
 
 const TRAILING_SLASHES = /\/+$/u;
 
@@ -28,13 +32,7 @@ export function circleShareMessage(
   url: string
 ): string {
   const label = portionOf(circle);
-  let focus = "";
-  if (label !== null) {
-    focus =
-      circle.verseEnd === null || circle.verseEnd === undefined
-        ? `, from verse ${circle.verse},`
-        : `, ${label},`;
-  }
+  const focus = label === null ? "" : `, ${label},`;
   return `Read ${surahName}${focus} with “${circle.name}” on MindfulVerse.\n${url}`;
 }
 
@@ -64,13 +62,6 @@ export function portionValue(p: PortionOf): string {
     return "";
   }
   return p.verseEnd === null ? String(p.verse) : `${p.verse}-${p.verseEnd}`;
-}
-
-/** "Verses 7 to 12: Story of the Companions of the Cave". */
-export function passageOptionLabel(p: Passage): string {
-  const range =
-    p.from === p.to ? `Verse ${p.from}` : `Verses ${p.from} to ${p.to}`;
-  return p.theme ? `${range}: ${p.theme}` : range;
 }
 
 const PORTION = /^(\d{1,3})(?:-(\d{1,3}))?$/u;
@@ -112,4 +103,42 @@ export function checkCircleForm(
     };
   }
   return { draft: { name, surah, verse, verseEnd: end }, ok: true };
+}
+
+interface Range {
+  from: number;
+  to: number;
+}
+
+/** Where the circle's portion sits in the surah's passages, counted from 1.
+ *  Null for a whole surah, or a portion that isn't inside one passage. */
+export function passagePlace(
+  passages: Range[],
+  { verse, verseEnd }: PortionOf
+): number | null {
+  if (verse === null) {
+    return null;
+  }
+  const end = verseEnd ?? verse;
+  const exact = passages.findIndex((p) => p.from === verse && p.to === end);
+  const index =
+    exact === -1
+      ? passages.findIndex((p) => p.from <= verse && p.to >= end)
+      : exact;
+  return index === -1 ? null : index + 1;
+}
+
+export const STAR_COLUMNS = 6;
+const MAX_STARS = 30;
+
+/** The passage numbers drawn as stars: all of them, or only the row around
+ *  the current one in a surah with more than thirty. */
+export function passageStars(total: number, current: number): number[] {
+  const whole = total <= MAX_STARS;
+  const rowStart = Math.floor((current - 1) / STAR_COLUMNS) * STAR_COLUMNS + 1;
+  const first = whole ? 1 : Math.min(rowStart, total - STAR_COLUMNS + 1);
+  return Array.from(
+    { length: whole ? total : STAR_COLUMNS },
+    (_, i) => first + i
+  );
 }

@@ -1,57 +1,35 @@
-import { track } from "@mindfulverse/core/analytics";
-import { todayVerseKey } from "@mindfulverse/core/dailyVerse";
 import {
   loadAyahsByKeys,
   loadEmotions,
   loadSurahs,
 } from "@mindfulverse/core/data";
+import { readCheckinDraft, writeCheckinDraft } from "@mindfulverse/core/drafts";
+import {
+  FEELING_TEXT_MAX,
+  FEELING_TEXT_MIN,
+  matchFeelings,
+} from "@mindfulverse/core/feelingMatch";
 import { addEntry, checkedInToday } from "@mindfulverse/core/journal";
-import { useAccount } from "@mindfulverse/core/sync/auth";
 import type { Ayah, EmotionEntry } from "@mindfulverse/core/types";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties, FormEvent, ReactNode } from "react";
 
-import { DyeRule } from "../components/Adire";
+import Cartouche from "../components/Cartouche";
+import SaveFailed from "../components/SaveFailed";
+import { onConnectionOrTabBack, retryWhenBack } from "../lib/retryWhenBack";
 import { shareVerse } from "../lib/share";
+import { usePrefersReducedMotion } from "../lib/usePrefersReducedMotion";
+import { useVerseOfTheDay } from "../lib/useVerseOfTheDay";
 
 import "./checkin.css";
 
 const VERSE_PROMPT = "What stays with you from this verse?";
-// An unsaved reflection survives leaving the page (or the OS killing the PWA).
-const DRAFT_KEY = "mindfulverse.checkinDraft.v1";
-
-function readDraft(): string {
-  try {
-    return localStorage.getItem(DRAFT_KEY) ?? "";
-  } catch {
-    return "";
-  }
-}
-
-function writeDraft(v: string): void {
-  try {
-    if (v) {
-      localStorage.setItem(DRAFT_KEY, v);
-    } else {
-      localStorage.removeItem(DRAFT_KEY);
-    }
-  } catch {
-    /* storage full or blocked — the draft is a convenience */
-  }
-}
 
 // One tasteful motion: a short staggered reveal. Each item fades and rises in
 // with a small per-index delay, capped so nothing waits long, and opacity only
 // under prefers-reduced-motion. Kept under 240ms so each step feels immediate.
 const STAGGER_MS = 40;
 const MAX_STAGGER_MS = 120;
-
-function prefersReducedMotion(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  );
-}
 
 function revealStyle(
   index: number,
@@ -79,27 +57,25 @@ function revealStyle(
 // written, opens straight on the verse (mobile: CheckIn/flow.ts).
 type Stage = "feel" | "verse";
 
-/** A verse as the check-in shows it. `onCloth` lays it on the dyed cloth (the
- *  verse of the day); the reference row can carry a trailing action. */
+/** A verse as the check-in shows it. The reference row can carry a trailing
+ *  action. */
 function AyahView({
   ayah,
   surahName,
-  onCloth = false,
   trailing,
 }: {
   ayah: Ayah;
   surahName?: string;
-  onCloth?: boolean;
   trailing?: ReactNode;
 }) {
   return (
-    <div className={`ci-ayah${onCloth ? " on-cloth" : ""}`}>
+    <div className="ci-ayah">
       <div className="arabic" lang="ar" dir="rtl">
         {ayah.arabic}
       </div>
       <div className="translation">{ayah.translation}</div>
       <div className="ci-ref-row">
-        <span className={onCloth ? "ci-ref cloth-soft" : "ci-ref muted"}>
+        <span className="ci-ref muted">
           {surahName ? `${surahName} ` : ""}
           {ayah.verseKey}
         </span>
@@ -112,35 +88,14 @@ function AyahView({
 /** Verses shown for a feeling before "Show more". */
 const FIRST_VERSES = 3;
 
+/** Pause in typing before the suggestions update. */
+const MATCH_DEBOUNCE_MS = 250;
+
 export default function CheckIn() {
   // Shared with the Home hero — one verse of the day across the app.
-  const [dailyKey, setDailyKey] = useState<string | null>(null);
-  const { user, loading: accountLoading } = useAccount();
-  const accountId = user?.id ?? null;
-  useEffect(() => {
-    // Each person has their own verse; wait for the account so it doesn't flip.
-    if (accountLoading) {
-      return;
-    }
-    let alive = true;
-    const refresh = () => {
-      // oxlint-disable-next-line promise/catch-or-return -- todayVerseKey is pure hashing and cannot reject
-      todayVerseKey(accountId).then((k) => alive && setDailyKey(k));
-    };
-    refresh();
-    // A tab left open past midnight should greet the new day's verse, not
-    // tag a fresh reflection with yesterday's.
-    const onVisible = () => {
-      if (document.visibilityState === "visible") {
-        refresh();
-      }
-    };
-    document.addEventListener("visibilitychange", onVisible);
-    return () => {
-      alive = false;
-      document.removeEventListener("visibilitychange", onVisible);
-    };
-  }, [accountId, accountLoading]);
+  // A tab left open past midnight greets the new day's verse rather than tag
+  // a fresh reflection with yesterday's.
+  const dailyKey = useVerseOfTheDay();
 
   useEffect(() => {
     document.title = "Daily check-in | MindfulVerse";
@@ -160,7 +115,7 @@ export default function CheckIn() {
     };
   }, []);
 
-  const reduced = useMemo(() => prefersReducedMotion(), []);
+  const reduced = usePrefersReducedMotion();
 
   // Verse of the day.
   const [dailyAyah, setDailyAyah] = useState<Ayah | null>(null);
@@ -169,11 +124,14 @@ export default function CheckIn() {
 
   // Journal for the verse of the day. The draft is written on every change,
   // so nothing typed is lost to a reload or a closed tab.
-  const [journalBody, setJournalBody] = useState(readDraft);
+  const [journalBody, setJournalBody] = useState(readCheckinDraft);
   const [doneToday] = useState(() => checkedInToday());
-  const [saved, setSaved] = useState(() => doneToday && !readDraft().trim());
+  const [saved, setSaved] = useState(
+    () => doneToday && !readCheckinDraft().trim()
+  );
+  const [saveFailed, setSaveFailed] = useState(false);
   const [stage, setStage] = useState<Stage>(() =>
-    doneToday || readDraft().trim() ? "verse" : "feel"
+    doneToday || readCheckinDraft().trim() ? "verse" : "feel"
   );
   const verseRef = useRef<HTMLElement>(null);
 
@@ -196,9 +154,23 @@ export default function CheckIn() {
   // not land under a newer framing.
   const emotionReq = useRef(0);
 
+  // A feeling in the reader's own words. It is matched on the device against
+  // the chips and never sent, saved or tracked; only a tapped chip's id is.
+  const [ownWords, setOwnWords] = useState("");
+  const [settledWords, setSettledWords] = useState("");
   useEffect(() => {
-    track({ type: "checkin_view" });
-  }, []);
+    const id = setTimeout(() => setSettledWords(ownWords), MATCH_DEBOUNCE_MS);
+    return () => clearTimeout(id);
+  }, [ownWords]);
+  const suggestions = useMemo(() => {
+    const byId = new Map(emotions.map((e) => [e.id, e]));
+    return matchFeelings(settledWords, [...byId.keys()]).flatMap((m) => {
+      const entry = byId.get(m.id);
+      return entry ? [entry] : [];
+    });
+  }, [emotions, settledWords]);
+  const noMatch =
+    suggestions.length === 0 && settledWords.trim().length >= FEELING_TEXT_MIN;
 
   useEffect(() => {
     if (!dailyKey) {
@@ -206,23 +178,29 @@ export default function CheckIn() {
     }
     let alive = true;
     setDailyError(false);
-    loadAyahsByKeys([dailyKey])
-      .then((ayahs) => {
-        if (!alive) {
-          return;
+    // Yesterday's verse must not be saved with today's words.
+    setDailyAyah(null);
+    setSaved(checkedInToday() && !readCheckinDraft().trim());
+    const cancel = retryWhenBack(
+      async () => {
+        try {
+          return await loadAyahsByKeys([dailyKey]);
+        } catch (error) {
+          if (alive) {
+            setDailyError(true);
+          }
+          throw error;
         }
+      },
+      (ayahs) => {
         setDailyAyah(ayahs[0] ?? null);
-        if (!ayahs[0]) {
-          setDailyError(true);
-        }
-      })
-      .catch(() => {
-        if (alive) {
-          setDailyError(true);
-        }
-      });
+        setDailyError(!ayahs[0]);
+      },
+      onConnectionOrTabBack
+    );
     return () => {
       alive = false;
+      cancel();
     };
   }, [dailyKey]);
 
@@ -273,7 +251,6 @@ export default function CheckIn() {
     setShowAllVerses(false);
     setEmotionLoading(true);
     setEmotionMounted(false);
-    track({ emotion: entry.id, type: "checkin_view" });
     const req = ++emotionReq.current;
     loadAyahsByKeys(entry.verseKeys)
       .then((ayahs) => {
@@ -292,6 +269,22 @@ export default function CheckIn() {
       });
   }
 
+  // "Find a verse" (or Enter) goes straight to the closest feeling, without
+  // waiting for the pause in typing.
+  function findOwnWords(e: FormEvent): void {
+    e.preventDefault();
+    const [best] = matchFeelings(
+      ownWords,
+      emotions.map((x) => x.id)
+    );
+    const entry = best && emotions.find((x) => x.id === best.id);
+    if (entry) {
+      selectEmotion(entry);
+    } else {
+      setSettledWords(ownWords);
+    }
+  }
+
   // "Just show me today's verse": the skip link leaves the page, so carry
   // focus to the verse it opened.
   function skipToVerse(): void {
@@ -304,16 +297,21 @@ export default function CheckIn() {
     if (!body) {
       return;
     }
-    addEntry({
-      prompt: VERSE_PROMPT,
-      body,
-      // ref carries the verse this reflection was written about, so the
-      // journal can show the ayah alongside the entry.
-      context: { kind: "checkin", ref: dailyAyah?.verseKey },
-    });
-    track({ context: "checkin", type: "journal_save" });
+    try {
+      addEntry({
+        prompt: VERSE_PROMPT,
+        body,
+        // ref carries the verse this reflection was written about, so the
+        // journal can show the ayah alongside the entry.
+        context: { kind: "checkin", ref: dailyAyah?.verseKey },
+      });
+    } catch {
+      setSaveFailed(true);
+      return;
+    }
+    setSaveFailed(false);
     setJournalBody("");
-    writeDraft("");
+    writeCheckinDraft("");
     setSaved(true);
   }
 
@@ -323,38 +321,27 @@ export default function CheckIn() {
   return (
     <div className={`stack ci-page${atVerse ? " at-verse" : ""}`}>
       <header>
-        {atVerse ? (
-          <h1>A quiet moment</h1>
-        ) : (
-          <>
-            <h1 id="ci-heart-title">How is your heart today?</h1>
-            <p className="soft ci-lede">Tap a word if one fits.</p>
-          </>
-        )}
+        <h1 id="ci-heart-title">How is your heart today?</h1>
+        {!atVerse && <p className="soft ci-lede">Tap a word if one fits.</p>}
       </header>
 
-      {/* The heart: one tap, no typing, and optional. Once the verse is open
-          the chips stay here, compact, so a feeling can always be changed.
+      {/* The heart: one tap, optional, with room to say it in other words. Once the verse is open
+          the words stay here, compact, so a feeling can always be changed.
           Kept in the app's quiet indigo voice. */}
       <section className="ci-feel" aria-labelledby="ci-heart-title">
-        {atVerse && (
-          <h2 className="ci-feel-label" id="ci-heart-title">
-            How is your heart today?
-          </h2>
-        )}
         {emotionsError ? (
           <p className="muted">Not ready yet. Try again shortly.</p>
         ) : emotions.length === 0 ? (
           <p className="muted">Gathering a few words for you&hellip;</p>
         ) : (
-          <div className="ci-chips">
+          <div className="ci-words">
             {emotions.map((entry) => {
               const isActive = entry.id === selectedId;
               return (
                 <button
                   key={entry.id}
                   type="button"
-                  className="ci-chip"
+                  className="ci-word"
                   aria-pressed={isActive}
                   onClick={() => selectEmotion(entry)}
                 >
@@ -364,8 +351,58 @@ export default function CheckIn() {
             })}
           </div>
         )}
+        {emotions.length > 0 && (
+          <form className="ci-own" onSubmit={findOwnWords}>
+            <label htmlFor="ci-own-words" className="ci-own-label">
+              Or describe it in your own words
+            </label>
+            <div className="ci-own-row">
+              <input
+                id="ci-own-words"
+                type="text"
+                className="ci-own-input"
+                value={ownWords}
+                onChange={(e) => setOwnWords(e.target.value)}
+                maxLength={FEELING_TEXT_MAX}
+                placeholder="I feel…"
+                autoComplete="off"
+                enterKeyHint="search"
+              />
+              {ownWords.trim() !== "" && (
+                <button type="submit" className="link-btn ci-plain">
+                  Find a verse
+                </button>
+              )}
+            </div>
+            <div className="ci-own-results" aria-live="polite">
+              {suggestions.length > 0 ? (
+                <div className="ci-words">
+                  {suggestions.map((entry) => (
+                    <button
+                      key={entry.id}
+                      type="button"
+                      className="link-btn ci-plain"
+                      onClick={() => selectEmotion(entry)}
+                    >
+                      Sounds like: {entry.label}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+              {noMatch ? (
+                <p className="muted ci-own-none">
+                  No close match. Pick the feeling that&rsquo;s nearest above.
+                </p>
+              ) : null}
+            </div>
+          </form>
+        )}
         {!atVerse && (
-          <button type="button" className="ci-skip" onClick={skipToVerse}>
+          <button
+            type="button"
+            className="link-btn ci-plain ci-today"
+            onClick={skipToVerse}
+          >
             Just show me today&rsquo;s verse
           </button>
         )}
@@ -373,70 +410,7 @@ export default function CheckIn() {
 
       {atVerse && (
         <div className="ci-reveal">
-          {/* Verse of the day: the anchor, laid on the dyed cloth. */}
-          <section
-            className="cloth ci-verse"
-            aria-labelledby="ci-verse-title"
-            ref={verseRef}
-            tabIndex={-1}
-          >
-            <h2 className="sr-only" id="ci-verse-title">
-              Verse of the day
-            </h2>
-            {dailyError ? (
-              <p className="cloth-soft ci-note">
-                Today’s verse isn’t ready yet. Try again shortly.
-              </p>
-            ) : dailyAyah ? (
-              <div style={revealStyle(0, dailyMounted, reduced)}>
-                <AyahView
-                  ayah={dailyAyah}
-                  surahName={surahNames.get(dailyAyah.surah)}
-                  onCloth
-                  trailing={
-                    <span className="ci-share">
-                      {shareResult && (
-                        <span
-                          className="cloth-soft ci-share-status"
-                          role="status"
-                        >
-                          {shareResult === "shared"
-                            ? "Shared"
-                            : shareResult === "copied"
-                              ? "Copied to clipboard"
-                              : "Couldn’t share"}
-                        </span>
-                      )}
-                      <button
-                        type="button"
-                        className="ci-share-btn"
-                        onClick={() => {
-                          void shareVerse(dailyAyah, "checkin").then(
-                            (r: string) => {
-                              // Closing the share sheet is not an outcome worth confirming.
-                              if (r !== "cancelled") {
-                                setShareResult(
-                                  r as "shared" | "copied" | "failed"
-                                );
-                              }
-                            }
-                          );
-                        }}
-                      >
-                        Share this verse
-                      </button>
-                    </span>
-                  }
-                />
-              </div>
-            ) : (
-              <p className="cloth-soft ci-note">
-                Bringing today&rsquo;s verse to you&hellip;
-              </p>
-            )}
-          </section>
-
-          {/* The feeling's verses: a gentle follow-on beneath the anchor. */}
+          {/* The feeling's verses first: they answer the tap. */}
           {selected && (
             <section
               className="ci-framed"
@@ -457,7 +431,7 @@ export default function CheckIn() {
                     .map((ayah, i) => (
                       <div
                         key={ayah.verseKey}
-                        className="card stack"
+                        className="ci-item"
                         style={revealStyle(
                           i < FIRST_VERSES ? i : i - FIRST_VERSES,
                           emotionMounted,
@@ -473,7 +447,7 @@ export default function CheckIn() {
                   {!showAllVerses && emotionAyahs.length > FIRST_VERSES ? (
                     <button
                       type="button"
-                      className="ci-skip ci-more"
+                      className="link-btn ci-plain"
                       aria-expanded={false}
                       onClick={() => setShowAllVerses(true)}
                     >
@@ -488,9 +462,67 @@ export default function CheckIn() {
             </section>
           )}
 
-          <DyeRule className="ci-rule" />
+          {/* Verse of the day, after them. */}
+          <section
+            className="ci-verse"
+            aria-labelledby="ci-verse-title"
+            ref={verseRef}
+            tabIndex={-1}
+          >
+            <h2
+              className={selected ? "ci-heading" : "sr-only"}
+              id="ci-verse-title"
+            >
+              Verse of the day
+            </h2>
+            {dailyError ? (
+              <p className="muted ci-note">
+                Today’s verse isn’t ready yet. Try again shortly.
+              </p>
+            ) : dailyAyah ? (
+              <div style={revealStyle(0, dailyMounted, reduced)}>
+                <AyahView
+                  ayah={dailyAyah}
+                  surahName={surahNames.get(dailyAyah.surah)}
+                  trailing={
+                    <span className="ci-share">
+                      {shareResult && (
+                        <span className="muted ci-share-status" role="status">
+                          {shareResult === "shared"
+                            ? "Shared"
+                            : shareResult === "copied"
+                              ? "Copied to clipboard"
+                              : "Couldn’t share"}
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        className="link-btn ci-plain"
+                        onClick={() => {
+                          void shareVerse(dailyAyah).then((r: string) => {
+                            // Closing the share sheet is not an outcome worth confirming.
+                            if (r !== "cancelled") {
+                              setShareResult(
+                                r as "shared" | "copied" | "failed"
+                              );
+                            }
+                          });
+                        }}
+                      >
+                        Share this verse
+                      </button>
+                    </span>
+                  }
+                />
+              </div>
+            ) : (
+              <p className="muted ci-note">
+                Bringing today&rsquo;s verse to you&hellip;
+              </p>
+            )}
+          </section>
 
-          {/* An optional reflection, last, on the open cotton. */}
+          {/* An optional reflection, last, on the page. */}
           <section className="ci-section">
             <label htmlFor="checkin-journal" className="ci-heading">
               {VERSE_PROMPT}
@@ -504,7 +536,7 @@ export default function CheckIn() {
               value={journalBody}
               onChange={(e) => {
                 setJournalBody(e.target.value);
-                writeDraft(e.target.value);
+                writeCheckinDraft(e.target.value);
                 if (saved) {
                   setSaved(false);
                 }
@@ -514,19 +546,23 @@ export default function CheckIn() {
               className="ci-textarea"
             />
             <div className="ci-actions">
-              <button
-                type="button"
-                className="btn ci-save"
-                onClick={saveJournal}
-                disabled={!hasDraft}
-              >
-                Keep in journal
-              </button>
-              {hasDraft && <span className="muted ci-draft">Draft kept</span>}
+              {hasDraft ? (
+                <Cartouche onClick={saveJournal}>Keep in journal</Cartouche>
+              ) : (
+                <button type="button" className="link-btn ci-plain" disabled>
+                  Keep in journal
+                </button>
+              )}
+              {hasDraft && (
+                <span className="muted ci-draft">
+                  Draft saved on this device
+                </span>
+              )}
               <span className="soft ci-kept" role="status">
                 {saved && !hasDraft ? "Kept in your journal ✓" : ""}
               </span>
             </div>
+            {saveFailed && <SaveFailed />}
           </section>
         </div>
       )}

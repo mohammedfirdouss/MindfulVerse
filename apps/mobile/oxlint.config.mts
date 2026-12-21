@@ -9,5 +9,37 @@ export default defineConfig({
   env: root.env,
   extends: [root, reactNative],
   ignorePatterns: root.ignorePatterns,
+  overrides: [
+    {
+      // Tests may compare the two apps.
+      excludeFiles: ["**/*.test.{ts,tsx}"],
+      files: ["**"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            patterns: [
+              {
+                message:
+                  "apps/mobile must not import apps/web. Put shared code in packages/core.",
+                regex: "\\.\\./(?:apps/)?web(?:/|$)|^@mindfulverse/web(?:/|$)",
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      // no-restricted-imports doesn't see require(), so allow only these.
+      excludeFiles: ["**/*.test.{ts,tsx}"],
+      files: ["app/**", "src/**"],
+      rules: {
+        "typescript/no-require-imports": [
+          "error",
+          { allow: ["^(?:\\.\\./)+assets/", "^react-native-mmkv$"] },
+        ],
+      },
+    },
+  ],
   settings: root.settings,
 });

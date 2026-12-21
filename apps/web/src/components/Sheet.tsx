@@ -1,5 +1,7 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import type { ReactNode } from "react";
+
+import "./sheet.css";
 
 /** Bottom sheet: focus moves in and back out, Escape and the phone's back
  *  gesture close it, and the page behind stops scrolling while it's open. */
@@ -16,6 +18,12 @@ export default function Sheet({
 }) {
   const sheetRef = useRef<HTMLElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+  // The latest onClose, so the listeners below subscribe once and never call
+  // a stale callback when the parent passes a new function each render.
+  const onCloseRef = useRef(onClose);
+  useLayoutEffect(() => {
+    onCloseRef.current = onClose;
+  });
 
   // Move focus into the dialog, and hand it back to the opener on close.
   useEffect(() => {
@@ -27,7 +35,7 @@ export default function Sheet({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (e.key === "Tab" && sheetRef.current) {
@@ -70,7 +78,7 @@ export default function Sheet({
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = prev;
     };
-  }, [onClose]);
+  }, []);
 
   // The phone's back button/gesture must close the sheet, not leave the page.
   useEffect(() => {
@@ -78,10 +86,11 @@ export default function Sheet({
       // StrictMode's dev double-mount pushes a second sheet entry; the stray
       // back() from the first cleanup lands on it — that is not a real "back".
       if (!window.history.state?.mvSheet) {
-        onClose();
+        onCloseRef.current();
       }
     };
-    window.history.pushState({ mvSheet: true }, "");
+    // The page's own state stays on the entry, so the router still knows it.
+    window.history.pushState({ ...window.history.state, mvSheet: true }, "");
     window.addEventListener("popstate", onPop);
     return () => {
       window.removeEventListener("popstate", onPop);
@@ -97,7 +106,6 @@ export default function Sheet({
         }
       });
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (
@@ -114,10 +122,8 @@ export default function Sheet({
         <div className="sheet-grip" />
         {/* Compact fixed header — label + close only, so the ✕ is always
             visible and tappable; long content scrolls in the body. */}
-        <div className="sheet-head" style={{ alignItems: "center" }}>
-          <p className="eyebrow" style={{ margin: 0 }}>
-            {title}
-          </p>
+        <div className="sheet-head">
+          <p className="sheet-title">{title}</p>
           <button
             type="button"
             ref={closeRef}

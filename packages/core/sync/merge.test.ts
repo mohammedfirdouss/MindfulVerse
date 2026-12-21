@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 
+import { setDone, startPlan } from "../khatm";
 import type { JournalEntry, LocalProgress } from "../types";
 import {
   adoptEntries,
@@ -66,6 +67,25 @@ describe(mergeJournal, () => {
   });
 });
 
+describe("an account date sent as text", () => {
+  it("becomes a number", () => {
+    const row = {
+      ...entryToRow(e("a", 7)),
+      created_at: "7" as unknown as number,
+      deleted_at: null,
+    };
+    expect(rowToEntry(row).createdAt).toBe(7);
+  });
+});
+
+describe("a deleted entry still on this device", () => {
+  it("is never pushed to the account", () => {
+    const res = mergeJournal([e("a", 1)], [{ deletedAt: 5, id: "a" }], []);
+    expect(res.toInsert).toStrictEqual([]);
+    expect(res.entries).toStrictEqual([]);
+  });
+});
+
 describe(adoptEntries, () => {
   const ids = () => {
     let n = 0;
@@ -113,8 +133,77 @@ describe(adoptEntries, () => {
   });
 });
 
+describe("mergeProgress and the Khatm plan", () => {
+  const empty: LocalProgress = {
+    khatm: null,
+    lastRead: null,
+    sessionProgress: {},
+    surahTadabbur: {},
+    visits: [],
+  };
+
+  it("keeps a plan only one side has, and merges marks when both do", () => {
+    const plan = startPlan("2027-02-08", 1);
+    expect(mergeProgress({ ...empty, khatm: plan }, empty).khatm).toStrictEqual(
+      plan
+    );
+    expect(mergeProgress(empty, { ...empty, khatm: plan }).khatm).toStrictEqual(
+      plan
+    );
+    const phone = setDone(plan, 1, true, 5);
+    const web = setDone(plan, 2, true, 6);
+    const merged = mergeProgress(
+      { ...empty, khatm: phone },
+      { ...empty, khatm: web }
+    );
+    expect(Object.keys(merged.khatm?.juz ?? {}).sort()).toStrictEqual([
+      "1",
+      "2",
+    ]);
+  });
+
+  it("treats a remote row from before Khatm as having no plan", () => {
+    const plan = startPlan("2027-02-08", 1);
+    const old = { ...empty } as Partial<LocalProgress>;
+    delete old.khatm;
+    expect(
+      mergeProgress({ ...empty, khatm: plan }, old as LocalProgress).khatm
+    ).toStrictEqual(plan);
+  });
+
+  it("keeps the later tadabbur mark when both sides are on the same verse", () => {
+    const older = {
+      ...empty,
+      surahTadabbur: { "2": { ayah: 7, updatedAt: 1 } },
+    };
+    const newer = {
+      ...empty,
+      surahTadabbur: { "2": { ayah: 7, updatedAt: 9 } },
+    };
+    expect(mergeProgress(older, newer).surahTadabbur["2"]).toStrictEqual({
+      ayah: 7,
+      updatedAt: 9,
+    });
+    expect(mergeProgress(newer, older).surahTadabbur["2"]).toStrictEqual({
+      ayah: 7,
+      updatedAt: 9,
+    });
+  });
+
+  it("settles a last-read tie the same way from either side", () => {
+    const a = { ...empty, lastRead: { at: 50, ayah: 3, surah: 2 } };
+    const b = { ...empty, lastRead: { at: 50, ayah: 1, surah: 18 } };
+    const c = { ...empty, lastRead: { at: 50, ayah: 9, surah: 18 } };
+    expect(mergeProgress(a, b).lastRead).toStrictEqual(b.lastRead);
+    expect(mergeProgress(b, a).lastRead).toStrictEqual(b.lastRead);
+    expect(mergeProgress(b, c).lastRead).toStrictEqual(c.lastRead);
+    expect(mergeProgress(c, b).lastRead).toStrictEqual(c.lastRead);
+  });
+});
+
 describe(mergeProgress, () => {
   const base: LocalProgress = {
+    khatm: null,
     lastRead: { at: 100, ayah: 5, surah: 2 },
     sessionProgress: { s1: { step: 2 } },
     surahTadabbur: { "2": { ayah: 10, updatedAt: 100 } },
@@ -164,9 +253,28 @@ describe(mergeProgress, () => {
       },
     };
     const m = mergeProgress(base, remote);
-    expect(m.surahTadabbur["2"]).toStrictEqual({ ayah: 20, updatedAt: 90 });
+    expect(m.surahTadabbur["2"]).toStrictEqual({ ayah: 20, updatedAt: 100 });
     expect(m.surahTadabbur["3"]).toStrictEqual({ ayah: 1, updatedAt: 1 });
     expect(m.lastRead).toStrictEqual({ at: 200, ayah: 1, surah: 4 });
+  });
+
+  it("keeps the furthest ayah and the latest time per surah", () => {
+    const local = {
+      ...base,
+      surahTadabbur: { "2": { ayah: 4, updatedAt: 300 } },
+    };
+    const remote = {
+      ...base,
+      surahTadabbur: { "2": { ayah: 20, updatedAt: 90 } },
+    };
+    expect(mergeProgress(local, remote).surahTadabbur["2"]).toStrictEqual({
+      ayah: 20,
+      updatedAt: 300,
+    });
+    expect(mergeProgress(remote, local).surahTadabbur["2"]).toStrictEqual({
+      ayah: 20,
+      updatedAt: 300,
+    });
   });
 });
 

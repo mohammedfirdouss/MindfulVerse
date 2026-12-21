@@ -1,90 +1,14 @@
 import { markBounds, markPath } from "@mindfulverse/core/brand";
-import {
-  arabicSurahName,
-  revelationPlace,
-} from "@mindfulverse/core/surahNames";
-// The adire language, shared with the mobile app (apps/mobile/src/ui/adire.tsx):
-// diamond numerals, the dye-rule, the surah title plate, and the section icons.
-// Styles live in index.css under "Adire language".
+// The section icons and the mark on dyed cloth.
 import type { ReactNode } from "react";
 
-/** A numeral in the adire diamond: solid indigo, or an indigo outline. */
-export function Diamond({
-  n,
-  outline = false,
-  className = "",
-}: {
-  n: number | string;
-  outline?: boolean;
-  className?: string;
-}) {
-  const small = String(n).length >= 3 ? " small" : "";
-  if (!outline) {
-    return (
-      <span className={`diamond${small} ${className}`} aria-hidden="true">
-        {n}
-      </span>
-    );
-  }
-  return (
-    <span className={`diamond outline${small} ${className}`} aria-hidden="true">
-      <svg width="40" height="40" viewBox="0 0 40 40" focusable="false">
-        <path
-          d="M20 1 39 20 20 39 1 20Z"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.4"
-        />
-      </svg>
-      <span>{n}</span>
-    </span>
-  );
-}
-
-/** Section break: a hairline with a kola diamond at its centre. */
-export function DyeRule({ className = "" }: { className?: string }) {
-  return (
-    <div className={`dye-rule ${className}`} role="presentation">
-      <i />
-    </div>
-  );
-}
-
-/** The surah's opening on dyed cloth: Arabic name, English name, details. */
-export function TitlePlate({
-  surah,
-  name,
-  ayahCount,
+export function Icon({
   children,
+  size = 22,
 }: {
-  surah: number;
-  name?: string;
-  ayahCount?: number;
-  children?: ReactNode;
+  children: ReactNode;
+  size?: number;
 }) {
-  const arabic = arabicSurahName(surah);
-  const details = [
-    `Surah ${surah}`,
-    revelationPlace(surah),
-    ayahCount ? `${ayahCount} verses` : null,
-  ]
-    .filter(Boolean)
-    .join(", ");
-  return (
-    <header className="cloth title-plate fade-rise">
-      {arabic ? (
-        <div className="plate-arabic" lang="ar" dir="rtl" aria-hidden="true">
-          {arabic}
-        </div>
-      ) : null}
-      {name ? <h1 className="plate-name">{name}</h1> : null}
-      <p className="plate-meta">{details}</p>
-      {children}
-    </header>
-  );
-}
-
-function Icon({ children, size = 22 }: { children: ReactNode; size?: number }) {
   return (
     <svg
       aria-hidden="true"
@@ -118,12 +42,11 @@ export function TadabburIcon() {
   );
 }
 
-/** Read: an open mushaf. */
-export function ReadIcon() {
+/** A heart: turning toward the day's verse. */
+export function HeartIcon() {
   return (
     <Icon>
-      <path d="M2.8 5.6C6 4.6 9.2 5 12 6.8c2.8-1.8 6-2.2 9.2-1.2v13c-3.2-1-6.4-.6-9.2 1.2-2.8-1.8-6-2.2-9.2-1.2Z" />
-      <path d="M12 6.8v13" />
+      <path d="M12 20.2S3.6 15.2 3.6 9.5c0-2.8 2.2-4.7 4.5-4.7 1.6 0 3 .9 3.9 2.2.9-1.3 2.3-2.2 3.9-2.2 2.3 0 4.5 1.9 4.5 4.7 0 5.7-8.4 10.7-8.4 10.7Z" />
     </Icon>
   );
 }
@@ -163,6 +86,21 @@ export function BrandMark({ size = 28 }: { size?: number }) {
         fill="var(--indigo)"
       />
       <path d={markPath()} fill="var(--cotton)" />
+    </svg>
+  );
+}
+
+/** The same mark woven into dyed cloth, without its tile. */
+export function ClothMark() {
+  const b = markBounds();
+  return (
+    <svg
+      className="cloth-mark"
+      aria-hidden="true"
+      focusable="false"
+      viewBox={`${b.minX} ${b.minY} ${b.width} ${b.height}`}
+    >
+      <path d={markPath()} fill="currentColor" />
     </svg>
   );
 }

@@ -28,6 +28,8 @@ import {
   turnOffTargets,
 } from "./reminderModel";
 
+/** Throws when the server can't be asked and no on-device reminder stands in, so "couldn't check" isn't shown as
+ *  "off": turning it on again then would leave two reminders. */
 export async function currentReminder(): Promise<{ time: string } | null> {
   const support = pushSupport();
   const backstop = getBackstop();
@@ -35,7 +37,16 @@ export async function currentReminder(): Promise<{ time: string } | null> {
   if (isLeftoverLocal(support, backstop, local !== null)) {
     void disableLocalReminder();
   }
-  const push = support === "ok" ? await getReminder().catch(() => null) : null;
+  let push: { time: string } | null = null;
+  if (support === "ok") {
+    try {
+      push = await getReminder();
+    } catch (error) {
+      if (backstop === "none" || !local) {
+        throw error;
+      }
+    }
+  }
   return shownReminder(support, backstop, push, local);
 }
 

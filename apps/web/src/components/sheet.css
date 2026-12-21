@@ -1,0 +1,22 @@
+/* A light page with thin lines. */
+.sheet.sheet {
+  border-top: 1px solid var(--line-strong);
+}
+.sheet .sheet-head {
+  align-items: center;
+  padding-block: 4px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.sheet .sheet-title {
+  min-width: 0;
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--indigo-deep);
+}
+.sheet .sheet-close {
+  margin-right: -12px;
+  background: none;
+  color: var(--indigo);
+}

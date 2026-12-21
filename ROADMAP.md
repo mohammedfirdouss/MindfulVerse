@@ -4,79 +4,80 @@ A menu, not a to-do list. Having the data is not a reason to build.
 
 ## What MindfulVerse is
 
-Quran.com is where you read. **MindfulVerse is where you sit with one surah, write what it means to you, and get asked a week later whether you did what you wrote.** Everything comes from real sources, never AI. Free for everyone, with no ads and no paywall.
+Quran.com is where you read. **MindfulVerse is where you sit with one surah, write what it means to you, and get asked a week later if you did what you wrote.** Everything comes from real sources, never AI. Free, with no ads.
 
 ## The launch test
 
-|  |  |
-| --- | --- |
-| **Who** | 50+ installs from 3+ Qur'an study circles (Nigeria and diaspora) |
-| **Where** | Android app (Play testing) and the web app for iPhone |
-| **Pass** | 30% or more come back on day 7, over 4 weeks |
-| **Also watch** | 20% or more answer their week-later follow-up |
-| **Below 15%** | Stop building. Talk to 5 people who left and fix the first session |
-| **Measured by** | The anonymous `active_days` signal (`scripts/retention.sql`) |
+|             |                                                |
+| ----------- | ---------------------------------------------- |
+| Who         | 50 testers from 3 or more Qur'an study circles |
+| Where       | Android app and the web app (for iPhone)       |
+| Pass        | 30% or more come back on day 7, over 4 weeks   |
+| Below 15%   | Stop building. Talk to 5 people who left       |
+| Measured by | `scripts/retention.sql`                        |
 
 ## Now
 
-1. **Get the testers.** 27 so far (22 November); the aim is 50 from real study circles. This is the actual bottleneck.
-2. **Read the first clean numbers.** Only real visits count since 22 November (#74), so day-7 return for real testers can be read from early December.
-3. **Ship the Android build** with the latest changes, then Play closed testing. The reader passage map, the welcome back and the spacing fixes are web only until then.
-4. **Move to mindfulverse.app.** Register the domain, then update the links.
+| What | Status |
+| --- | --- |
+| Get testers | 33 of 50 (16 December) |
+| Read the day-7 numbers | From early December |
+| Android on Play | The last build is from 1 December. Next: a new build with everything since, the Data safety form, then a 14-day closed test |
 
-## Next, in order
+## Next
 
-| # | What | Why | Uses | Effort |
-| --- | --- | --- | --- | --- |
-| 1 | **Type your own feeling in Check-in** | People rarely feel exactly one of 12 words. What they type is matched on the phone to the approved feelings; nothing leaves the device | Emotions list plus a word list | Low |
-| 2 | **New sessions, two a week** | The strongest reason to come back | Themes and tafsir | Low (writing) |
-| 3 | **Khatm plan** | Finish the Qur'an in 30 days (a juz a day) or 7 days (a manzil a day), with a gentle daily marker | Juz (shipped) and manzil (in QUL) | Low |
-| 4 | **More topics** | The index shows 499 named topics. About 840 have 2 or more verses; the rest were left out for having more than 15, which a topic page needs a way to handle | Topics | Low |
-| 5 | **Related wording** | Verses with near-identical wording, labelled "similar wording", not "similar meaning" | Similar ayahs (1,162 entries) | Low |
-| 6 | **Passage map on Android** | The web reader's map of titled passages, on the app | Ayah themes (shipped) | Low |
+| # | What | Why | Effort |
+| --- | --- | --- | --- |
+| 1 | Promote the Khatm plan | Ramadan starts around 8 February. 30 or 7 days | Not code |
 
 ## Later
 
-| What | For | Note |
-| --- | --- | --- |
-| Hausa and Yoruba | The Nigerian base | Next after the launch test. Needs a licensed translation first |
-| Scholar-reviewed feelings | Everyone | A named scholar reviews new feelings and verse pairings |
-| Arabic tafsirs (Sa'di, Ibn Uthaymeen) | Arabic readers | Data in hand |
-| Mutashabihat practice | People memorising | 2,232 entries in hand. Narrow but loyal audience |
-| Mushaf page view | Traditional readers | Layouts and fonts in hand. Heavy |
-| Recitation with word highlighting | Everyone | **Licence first.** The audio is on Tarteel's servers, not ours |
-
-## QUL data: what we use
-
-| Dataset | Status |
+| What | Note |
 | --- | --- |
-| Quran text and metadata | Used: reader, search, juz, hizb, quarters |
-| Ibn Kathir | Used: reader and Deeper look |
-| Al-Mukhtasar | Used: short explanations |
-| Surah info (English) | Used: surah introductions |
-| Word by word | Used: Deeper look, with Dr Shehnaz's permission |
-| Ayah themes | Used: Themes page, Circles portions, and the reader's passage map (1,049 passages; the file lists each twice). 36 verses have no passage in the source (2:134, 40:61, 54:45 to 55, 55:56 to 78); the map shows them as "No title in the source" |
-| Topics | Partly used: 499 shown. The file has 2,512 rows, but only about 840 are named topics with 2 or more verses |
-| Manzil | Not used. **Next: 7-day khatm** |
-| Similar ayahs | Not used. **Next: related wording** |
-| Ruku | Not used. Ayah themes split surahs more finely and have titles, so they come first |
-| Mutashabihat | Not used. Later |
-| Sa'di and Ibn Uthaymeen tafsirs (Arabic) | Not used. Later |
-| Mushaf layouts and fonts | Not used. Later |
-| Recitation and timing | Not used. Licence first |
-| Surah info (Urdu), Albanian tafsir | Not planned |
+| A dua for each feeling | From OpenDua. Check with a scholar first. After Ramadan |
+| More theme sessions | Paused. Decide after the day-7 numbers |
+| Hausa and Yoruba | Needs a licensed translation |
+| Scholar-checked feelings | A named scholar checks new feelings and verses |
+| Arabic tafsirs | Sa'di and Ibn Uthaymeen. Data in hand |
+| Memorising practice | Similar verses (mutashabihat). Data in hand |
+
+## QUL data
+
+| Data | Used for |
+| --- | --- |
+| Quran text | Reader, search, juz, hizb |
+| Ibn Kathir | Deeper look, Tadabbur and sessions, with the verses he explains together |
+| Al-Mukhtasar | Short explanations and the surah in brief |
+| Surah info | Surah introductions |
+| Word by word | Deeper look (with Dr Shehnaz's permission) |
+| Ayah themes | Passages, Contents, Circles and the surah in brief |
+| Topics | Mentioned elsewhere: 720 topics, up to 50 verses each |
+| Juz | Reader and the Khatm plan |
+| Manzil | The 7-day Khatm plan |
+| Similar ayahs | Similar wording in Deeper look |
+| Mutashabihat, Arabic tafsirs | Not yet. Later |
+| Mushaf layouts | Not used. See Dropped |
+| Recitation | Not used. QUL’s timings are for Tarteel’s audio and their licence is unconfirmed, so the reader takes al-Husary, al-Minshawi, as-Sudais and ash-Shuraym from Quran Foundation’s API instead |
 
 ## Shipped
 
-- **v0 (2026-09):** reader with Arabic, ClearQuran and Ibn Kathir; daily check-in; 20 tadabbur sessions; dhikr; journal; search; offline web app.
-- **v1 (2026-09-15):** accounts, journal sync, daily reminders, Android app (built, not yet on the Play Store).
-- **Oct to Nov 2026:** surah journal on Home, week-later follow-up, Circles with QR invites, rhythm and a gentle streak, word by word, daily verse API, privacy policy and full account deletion.
-- **22 November 2026 (web):**
-  - **Passage map in the reader:** "In this surah: N passages" opens a list of titled passages; a tap goes to the first verse. Titles exactly as written, credited to QUL inside the map.
-  - **Gentler streak:** after a break Home says "Welcome back to the Qur'an", with no count; Stats hides "Days in a row" under 2.
-  - **Returning devices get new data:** Qur'an and feelings files refresh in the background instead of staying a year old.
-  - **Only real visits count** toward the launch test: the live site, no automated browsers, release Android builds.
-  - **Reading view on phones:** natural word spacing and tighter lines.
-  - **Smaller polish:** an empty Journal with two ways to begin, tidier Circles dropdowns, a more readable faint text colour, robots.txt and a sitemap, no failed sign-in check for people who never signed in.
-  - **Video:** "Passage by passage", 45 s, Yusuf, Al-A'raf and Al-Ma'idah.
-- **Dropped:** subscriptions. MindfulVerse stays free.
+| When | What |
+| --- | --- |
+| September 2026 | Reader, check-in, sessions, journal, search, offline web app |
+| 15 September | Accounts, journal sync, reminders, Android app |
+| October to November | Surah journal, week-later question, Circles, word by word, privacy policy |
+| 22 November | Passage map, gentler streak, phone reading view |
+| 23 to 28 November | New reflection questions, type your own feeling, new domain, Dhikr removed |
+| 29 November | Understand the whole surah, Contents on web, shorter theme list, Stats removed |
+| 29 November to 1 December | Khatm plan, 720 topics, search by Arabic names, Circles fixes, new feedback email |
+| 6 December | Contents on Android |
+| 10 December | 7-day Khatm plan (a manzil a day), similar wording |
+| 8 to 10 December | Accounts, reminders and backups moved to Neon; new look on web and Android |
+| 11 December | Recitation with four reciters, welcome page |
+| 13 December | Reflections from others (QuranReflect) in Deeper look, Google sign-in on Android, listening with the screen locked, Islamic dates in the Khatm plan |
+| 14 December | Faster start on web; Android catches up on check-in, kept reflections and following the recitation |
+| 16 December | Verses Ibn Kathir explains together, tidier Arabic spacing, Light and Night beside sign-in |
+| 17 December | Share kit, new look for journal downloads, the place in a page kept on Back, many fixes from a full check |
+| 20 December | New look on web and in the app: stars for progress, pointed buttons, no boxes. Android needs a new build |
+| Dropped | Subscriptions. MindfulVerse stays free |
+| Dropped | Mushaf page view. Built and tried on 16 December, then left out |

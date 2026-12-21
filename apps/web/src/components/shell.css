@@ -30,7 +30,8 @@
     background 0.15s ease;
 }
 .tab-label {
-  font-size: 0.75rem;
+  /* Five labels share the width, however large the text is set. */
+  font-size: min(0.75rem, 3.6vw);
   line-height: 1.2;
   white-space: nowrap;
 }
@@ -64,7 +65,7 @@
 
   .sidebar {
     position: fixed;
-    top: 12px;
+    top: 0;
     bottom: 0;
     left: 0;
     width: var(--sidebar-w);
@@ -196,27 +197,12 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: 48px;
   }
-  /* Rows in a grid each draw their own line, so both columns match. */
-  .wide .index-list.wide-grid > li {
-    position: relative;
-  }
-  .wide .index-list.wide-grid > li::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    right: 0;
-    left: 54px;
-    height: 1px;
-    background: var(--line);
-  }
-  .wide .index-list.wide-grid > li:nth-child(-n + 2)::before {
-    content: none;
-  }
 
   /* Home: what to do now on the left, today's verse on the right. */
   .wide .home {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(9, auto) 1fr;
     grid-auto-flow: row dense;
     column-gap: 40px;
     align-items: start;
@@ -228,30 +214,18 @@
   .wide .home > footer {
     grid-column: 1 / -1;
   }
-  /* The surah card and today's verse share a row, so they match in width
-     and height. */
-  /* The streak stays under the greeting, as on phones. */
-  .wide .home > .home-streak {
-    grid-column: 1 / -1;
+  .wide .home > .home-lead-slot {
     grid-row: 2;
   }
-  /* No streak yet: the greeting takes its row too, so nothing else can slip
-     in above the cards. */
-  .wide .home:not(:has(> .home-streak)) > header {
-    grid-row: 1 / 3;
-  }
-  .wide .home > .home-lead {
-    grid-row: 3;
-    align-self: stretch;
-    /* Matches the verse card, but a very long verse doesn't leave the
-       surah card as a tall empty block. */
-    max-height: 560px;
-  }
+  /* The verse runs beside everything on the left, so each section is only as
+     tall as what is in it. The last row before the footer takes any height
+     left. */
   .wide .home > .home-verse {
     grid-column: 2;
-    grid-row: 3;
-    align-self: stretch;
-    margin: 22px 0 18px;
+    grid-row: 2 / 11;
+  }
+  .wide .home > footer {
+    grid-row: 11;
   }
 }
 

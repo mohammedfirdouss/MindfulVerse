@@ -15,6 +15,11 @@ export function localDay(now: Date): string {
   return `${y}-${m}-${d}`;
 }
 
+/** Now, or just after `previous` when that is later: a change must look newer
+ *  than what it replaces, even if a clock was once set ahead. */
+export const timeAfter = (previous = 0, now = Date.now()): number =>
+  Math.max(now, previous + 1);
+
 /** A UUID, with a fallback where crypto.randomUUID is missing. */
 export function randomId(): string {
   const host = globalThis as { crypto?: Partial<Crypto> };

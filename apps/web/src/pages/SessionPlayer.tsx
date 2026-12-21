@@ -1,8 +1,8 @@
-import { track } from "@mindfulverse/core/analytics";
 import { commentaryParagraphs } from "@mindfulverse/core/commentaryText";
 import {
   loadSessions,
   loadAyahsByKeys,
+  loadSurahAyahs,
   loadSurahs,
   loadSurahTafsir,
   parseVerseKey,
@@ -20,62 +20,27 @@ import {
 } from "@mindfulverse/core/sessionDraft";
 import { formatSessionBody } from "@mindfulverse/core/tadabburBody";
 import { TAFSIR_CREDIT } from "@mindfulverse/core/tafsirCredit";
+import { tafsirGroup, tafsirHeading } from "@mindfulverse/core/tafsirGroup";
 import type {
   Ayah,
   SessionStep,
   TadabburSession,
 } from "@mindfulverse/core/types";
 import { useEffect, useId, useMemo, useState } from "react";
-import type { CSSProperties, ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 
+import BackBar from "../components/BackBar";
 import BackLink from "../components/BackLink";
+import Cartouche from "../components/Cartouche";
+import { FadeRise, useMounted } from "../components/FadeRise";
 import FeedbackLink from "../components/FeedbackLink";
-import { coveringAyah } from "../lib/tafsirCovering";
+import SaveFailed from "../components/SaveFailed";
+import { StarMark } from "../components/Star";
+import TafsirGroup from "../components/TafsirGroup";
 import { usePrefersReducedMotion } from "../lib/usePrefersReducedMotion";
+import { scrollToTop } from "../lib/useScrollPlace";
 
-// Motion helpers — transform + opacity only, all under 400ms. No index.css edits.
-
-/**
- * Fades + rises its children in when `show` becomes true. Re-triggering is the
- * caller's job: give the wrapper a `key` and flip `show` on mount so each step
- * plays the entrance fresh. When reduced motion is requested, no transform is
- * applied — content simply appears.
- */
-function FadeRise({
-  show,
-  delay = 0,
-  reduce,
-  children,
-  style,
-}: {
-  show: boolean;
-  delay?: number;
-  reduce: boolean;
-  children: ReactNode;
-  style?: CSSProperties;
-}) {
-  const hidden = !show && !reduce;
-  const motion: CSSProperties = reduce
-    ? {}
-    : {
-        opacity: show ? 1 : 0,
-        transform: hidden ? "translateY(8px)" : "translateY(0)",
-        transition: `opacity .34s var(--ease-out) ${delay}ms, transform .34s var(--ease-out) ${delay}ms`,
-      };
-  return <div style={{ ...motion, ...style }}>{children}</div>;
-}
-
-/** Fires once after mount so a CSS transition has a start and end frame. */
-function useMounted(resetKey: unknown): boolean {
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => {
-    setMounted(false);
-    const raf = requestAnimationFrame(() => setMounted(true));
-    return () => cancelAnimationFrame(raf);
-  }, [resetKey]);
-  return mounted;
-}
+import "./tadabbur.css";
 
 // Session loading
 
@@ -127,10 +92,10 @@ export default function SessionPlayer() {
   if (status.kind === "error") {
     return (
       <div>
-        <div className="card stack">
+        <div className="stack">
           <h2>We couldn’t open this session</h2>
           <p className="muted">Check your connection and try again.</p>
-          <Link to="/sessions" className="btn secondary">
+          <Link to="/sessions" className="link-btn tad-word">
             Tadabbur
           </Link>
         </div>
@@ -141,10 +106,10 @@ export default function SessionPlayer() {
   if (status.kind === "notfound") {
     return (
       <div>
-        <div className="card stack">
-          <h2>This session isn’t here</h2>
-          <p className="muted">This session couldn’t be found.</p>
-          <Link to="/sessions" className="btn secondary">
+        <div className="stack">
+          <h2>This theme isn’t here</h2>
+          <p className="muted">Choose another one in Tadabbur.</p>
+          <Link to="/sessions" className="link-btn tad-word">
             Tadabbur
           </Link>
         </div>
@@ -160,7 +125,6 @@ export default function SessionPlayer() {
 // Phase index: -1 = intro, 0..steps.length-1 = a step, steps.length = final.
 function SessionFlow({ session }: { session: TadabburSession }) {
   const [phase, setPhase] = useState<number>(-1);
-  const [started, setStarted] = useState(false);
   const reduce = usePrefersReducedMotion();
 
   // Saved progress, read once when the session opens.
@@ -182,7 +146,7 @@ function SessionFlow({ session }: { session: TadabburSession }) {
 
   // Each step starts at the top — Next sits below the step's content.
   useEffect(() => {
-    window.scrollTo({ top: 0 });
+    scrollToTop();
   }, [phase]);
 
   // Remember the furthest step reached (recordSessionStep never regresses).
@@ -192,19 +156,13 @@ function SessionFlow({ session }: { session: TadabburSession }) {
     }
   }, [phase, stepCount, session.id]);
 
-  function beginSteps(at = 0) {
-    if (!started) {
-      track({ sessionId: session.id, type: "session_start" });
-      setStarted(true);
-    }
-    setPhase(at);
-  }
-
   // Intro screen
   if (phase < 0) {
     return (
       <div className="stack">
-        <BackLink to="/sessions">Tadabbur</BackLink>
+        <BackBar to="/sessions" title={session.title}>
+          Tadabbur
+        </BackBar>
         <FadeRise show={mounted} reduce={reduce}>
           <div className="stack">
             <h1>{session.title}</h1>
@@ -219,31 +177,17 @@ function SessionFlow({ session }: { session: TadabburSession }) {
               </p>
             )}
             {resumeStep === null || resumeStep === undefined ? (
-              <div>
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() => beginSteps()}
-                >
-                  Begin
-                </button>
-              </div>
+              <Cartouche onClick={() => setPhase(0)}>Begin</Cartouche>
             ) : (
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() => beginSteps(resumeStep)}
-                >
-                  Continue from step {resumeStep + 1}
-                </button>
-                <button
-                  type="button"
-                  className="btn secondary"
-                  onClick={() => beginSteps()}
-                >
-                  Start from the beginning
-                </button>
+              <div className="tad-nav">
+                <Cartouche onClick={() => setPhase(resumeStep)}>
+                  {`Continue from step ${resumeStep + 1}`}
+                </Cartouche>
+                {resumeStep > 0 && (
+                  <Cartouche second onClick={() => setPhase(0)}>
+                    Start from the beginning
+                  </Cartouche>
+                )}
               </div>
             )}
           </div>
@@ -261,7 +205,9 @@ function SessionFlow({ session }: { session: TadabburSession }) {
   const step = session.steps[phase];
   return (
     <div className="stack">
-      <BackLink to="/sessions">Tadabbur</BackLink>
+      <BackBar to="/sessions" title={session.title}>
+        Tadabbur
+      </BackBar>
 
       <p className="eyebrow" aria-live="polite">
         Step {phase + 1} of {stepCount}
@@ -272,21 +218,13 @@ function SessionFlow({ session }: { session: TadabburSession }) {
         <StepView step={step} reduce={reduce} />
       </FadeRise>
 
-      <div style={{ display: "flex", gap: 12 }}>
-        <button
-          type="button"
-          className="btn secondary"
-          onClick={() => setPhase((p) => Math.max(-1, p - 1))}
-        >
-          Back
-        </button>
-        <button
-          type="button"
-          className="btn"
-          onClick={() => setPhase((p) => p + 1)}
-        >
+      <div className="tad-nav">
+        <Cartouche onClick={() => setPhase((p) => p + 1)}>
           {phase + 1 === stepCount ? "Finish" : "Next"}
-        </button>
+        </Cartouche>
+        <Cartouche second onClick={() => setPhase((p) => Math.max(-1, p - 1))}>
+          Back
+        </Cartouche>
       </div>
     </div>
   );
@@ -354,9 +292,7 @@ function StepView({ step, reduce }: { step: SessionStep; reduce: boolean }) {
         <p className="muted">Bringing the verses in…</p>
       )}
       {status.kind === "error" && (
-        <div className="card">
-          <p className="muted">Couldn’t load these verses. Try again.</p>
-        </div>
+        <p className="muted">Couldn’t load these verses. Try again.</p>
       )}
       {status.kind === "ready" &&
         status.ayahs.map((a, i) => {
@@ -370,11 +306,11 @@ function StepView({ step, reduce }: { step: SessionStep; reduce: boolean }) {
               delay={i * 50}
             >
               <div
-                className="verse"
+                className="verse tad-step-verse"
                 style={{ paddingTop: i === 0 ? 0 : undefined }}
               >
                 <div className="verse-head">
-                  <span className="roundel">{ayah}</span>
+                  <StarMark n={ayah} />
                   <span className="eyebrow">
                     {surahName ? `${surahName} ` : ""}
                     {a.verseKey}
@@ -393,13 +329,7 @@ function StepView({ step, reduce }: { step: SessionStep; reduce: boolean }) {
         })}
 
       {step.reflection && (
-        <div
-          className="card stack"
-          style={{
-            background: "var(--surface-2)",
-            borderColor: "var(--line-strong)",
-          }}
-        >
+        <div className="stack tad-section">
           <p className="eyebrow" style={{ margin: 0 }}>
             Sit with this
           </p>
@@ -416,9 +346,8 @@ function StepView({ step, reduce }: { step: SessionStep; reduce: boolean }) {
 
 interface TafsirEntry {
   verseKey: string;
-  /** The ayah the commentary is stored under: the verse itself, or the first
-   *  verse of the passage that covers it. */
-  source: number;
+  /** The verses the commentary explains together, this one included. */
+  group: Ayah[];
   text: string;
 }
 type TafsirStatus =
@@ -487,6 +416,8 @@ function TafsirDisclosure({ verseKeys }: { verseKeys: string[] }) {
       ];
       const maps = await Promise.all(surahs.map((s) => loadSurahTafsir(s)));
       const bySurah = new Map(surahs.map((s, i) => [s, maps[i]]));
+      const whole = await Promise.all(surahs.map((s) => loadSurahAyahs(s)));
+      const ayahsOf = new Map(surahs.map((s, i) => [s, whole[i]]));
       const entries: TafsirEntry[] = [];
       // Two verses of one passage share an entry; show it once.
       const shown = new Set<string>();
@@ -495,12 +426,12 @@ function TafsirDisclosure({ verseKeys }: { verseKeys: string[] }) {
         const map = bySurah.get(surah) ?? {};
         // Integer keys come back in ascending order.
         const indexed = Object.keys(map).map(Number);
-        const source = coveringAyah(indexed, ayah);
-        const text = source === null ? undefined : map[String(source)];
-        const id = `${surah}:${source}`;
-        if (source !== null && text && !shown.has(id)) {
+        const group = tafsirGroup(indexed, ayahsOf.get(surah) ?? [], ayah);
+        const id = group[0]?.verseKey;
+        const text = id && map[String(group[0].ayah)];
+        if (text && !shown.has(id)) {
           shown.add(id);
-          entries.push({ source, text, verseKey: vk });
+          entries.push({ group, text, verseKey: vk });
         }
       }
       setStatus({ entries, kind: "ready" });
@@ -513,14 +444,14 @@ function TafsirDisclosure({ verseKeys }: { verseKeys: string[] }) {
     <div className="stack">
       <button
         type="button"
-        className="commentary-open"
+        className="commentary-open tad-word"
         onClick={toggle}
         aria-expanded={open}
       >
         {open ? "Hide the commentary" : "Read the commentary"}
       </button>
       {open && (
-        <div className="card tafsir stack">
+        <div className="tafsir stack">
           {status.kind === "loading" && (
             <p className="muted">Fetching the commentary…</p>
           )}
@@ -537,14 +468,16 @@ function TafsirDisclosure({ verseKeys }: { verseKeys: string[] }) {
               return (
                 <div key={e.verseKey} className="stack">
                   <div className="verse-head" style={{ marginBottom: 4 }}>
-                    <span className="roundel">{ayah}</span>
+                    <StarMark n={ayah} />
                     <span className="eyebrow">
-                      {surahName ? `${surahName} ` : ""}
-                      {e.verseKey}
-                      {e.source === ayah ? "" : ` (with verse ${e.source})`}
+                      {surahName ? `${surahName}, ` : ""}
+                      {tafsirHeading(e.group)}
                     </span>
                     <span className="rule" />
                   </div>
+                  {!e.group.every((a) => verseKeys.includes(a.verseKey)) && (
+                    <TafsirGroup group={e.group} />
+                  )}
                   <TafsirExcerpt text={e.text} />
                 </div>
               );
@@ -562,17 +495,6 @@ function TafsirDisclosure({ verseKeys }: { verseKeys: string[] }) {
 
 // Final screen: journal entry
 
-const textareaStyle: CSSProperties = {
-  background: "var(--surface)",
-  border: "1px solid var(--line)",
-  borderRadius: "var(--radius)",
-  color: "var(--ink)",
-  font: "inherit",
-  padding: 12,
-  resize: "vertical",
-  width: "100%",
-};
-
 function FinalScreen({
   session,
   reduce,
@@ -584,13 +506,12 @@ function FinalScreen({
   const [body, setBody] = useState(draft.body);
   const [action, setAction] = useState(draft.action);
   const [saved, setSaved] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
   const actionId = useId();
   const mounted = useMounted("final");
 
-  // Fire session_complete exactly once when the final screen mounts, and
-  // remember the completion locally so the session can be resumed as "done".
+  // Remember the completion locally so the session can be resumed as "done".
   useEffect(() => {
-    track({ sessionId: session.id, type: "session_complete" });
     recordSessionComplete(session.id);
   }, [session.id]);
 
@@ -603,13 +524,17 @@ function FinalScreen({
     if (!canSave) {
       return;
     }
-    addEntry({
-      body: formatSessionBody(body, action),
-      context: { kind: "session", ref: session.id },
-      prompt: session.journalPrompt,
-    });
+    try {
+      addEntry({
+        body: formatSessionBody(body, action),
+        context: { kind: "session", ref: session.id },
+        prompt: session.journalPrompt,
+      });
+    } catch {
+      setSaveFailed(true);
+      return;
+    }
     clearSessionDraft(session.id);
-    track({ context: "session", type: "journal_save" });
     setSaved(true);
   }
 
@@ -623,7 +548,7 @@ function FinalScreen({
       </FadeRise>
 
       <FadeRise show={mounted} reduce={reduce} delay={reduce ? 0 : 60}>
-        <div className="card stack">
+        <div className="stack">
           <p className="soft" style={{ margin: 0 }}>
             {session.journalPrompt}
           </p>
@@ -633,7 +558,7 @@ function FinalScreen({
                 Kept in your journal.
               </p>
               <div>
-                <Link to="/journal" className="btn secondary">
+                <Link to="/journal" className="link-btn tad-word">
                   Go to journal
                 </Link>
               </div>
@@ -652,7 +577,7 @@ function FinalScreen({
                 }}
                 placeholder="Write what stayed with you…"
                 rows={6}
-                style={textareaStyle}
+                className="tad-input"
               />
               <label htmlFor={actionId} style={{ display: "block" }}>
                 <span
@@ -672,19 +597,17 @@ function FinalScreen({
                     });
                   }}
                   rows={2}
-                  style={textareaStyle}
+                  className="tad-input"
                 />
               </label>
-              <div>
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={save}
-                  disabled={!canSave}
-                >
+              {canSave ? (
+                <Cartouche onClick={save}>Save reflection</Cartouche>
+              ) : (
+                <button type="button" className="link-btn tad-word" disabled>
                   Save reflection
                 </button>
-              </div>
+              )}
+              {saveFailed && <SaveFailed />}
             </div>
           )}
         </div>

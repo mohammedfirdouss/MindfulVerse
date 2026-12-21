@@ -2,7 +2,6 @@
 // prompt, the reflection, and an optional "What will you do?" that the
 // follow-up asks about a week later. Saved with the same prompt, body and
 // context as web.
-import { track } from "@mindfulverse/core/analytics";
 import { addEntry } from "@mindfulverse/core/journal";
 import { recordSessionComplete } from "@mindfulverse/core/progress";
 import {
@@ -13,71 +12,20 @@ import {
 import { formatSessionBody } from "@mindfulverse/core/tadabburBody";
 import type { TadabburSession } from "@mindfulverse/core/types";
 import { router } from "expo-router";
-import { useEffect, useRef, useState } from "react";
-import { TextInput, View } from "react-native";
+import { useEffect, useState } from "react";
+import { View } from "react-native";
 import type { TextInputInstance } from "react-native";
 
 import { tapSuccess } from "../../platform/haptics";
-import { fonts, radius, space, useTheme } from "../../theme";
-import { Button, Card, Text } from "../../ui";
+import { space, useTheme } from "../../theme";
+import { Button, CartoucheButton, Text } from "../../ui";
 import { FadeRise } from "../../ui/FadeRise";
-
-function Field({
-  id,
-  label,
-  value,
-  onChangeText,
-  minHeight,
-  placeholder,
-  onFocusInput,
-}: {
-  id: string;
-  label: string;
-  value: string;
-  onChangeText: (v: string) => void;
-  minHeight: number;
-  placeholder?: string;
-  onFocusInput: (input: TextInputInstance) => void;
-}) {
-  const { colors } = useTheme();
-  const [focused, setFocused] = useState(false);
-  const input = useRef<TextInputInstance | null>(null);
-  return (
-    <TextInput
-      ref={input}
-      nativeID={id}
-      value={value}
-      onChangeText={onChangeText}
-      onFocus={() => {
-        setFocused(true);
-        if (input.current) {
-          onFocusInput(input.current);
-        }
-      }}
-      onBlur={() => setFocused(false)}
-      multiline
-      textAlignVertical="top"
-      accessibilityLabel={label}
-      placeholder={placeholder}
-      placeholderTextColor={colors.inkFaint}
-      selectionColor={colors.indigo}
-      style={{
-        backgroundColor: colors.cottonRaised,
-        borderColor: focused ? colors.indigo : colors.lineStrong,
-        borderRadius: radius.md,
-        borderWidth: 1,
-        color: colors.ink,
-        fontFamily: fonts.read,
-        fontSize: 17,
-        lineHeight: 26,
-        minHeight,
-        paddingBottom: space.sm + 4,
-        paddingHorizontal: space.md,
-        paddingTop: space.sm + 4,
-      }}
-    />
-  );
-}
+import {
+  HEADING_MAX_SCALE,
+  pageHeading,
+  wordActions,
+} from "../Tadabbur/layout";
+import { LineField } from "../Tadabbur/LineField";
 
 export function FinalScreen({
   session,
@@ -99,7 +47,6 @@ export function FinalScreen({
   const canSave = body.trim().length > 0 && !saved;
 
   useEffect(() => {
-    track({ sessionId: session.id, type: "session_complete" });
     recordSessionComplete(session.id);
   }, [session.id]);
 
@@ -118,7 +65,6 @@ export function FinalScreen({
       return;
     }
     clearSessionDraft(session.id);
-    track({ context: "session", type: "journal_save" });
     tapSuccess();
     setStatus("saved");
   }
@@ -127,14 +73,20 @@ export function FinalScreen({
     <>
       <FadeRise reduce={reduce} style={{ gap: space.xs }}>
         <Text variant="eyebrow">{session.title}</Text>
-        <Text variant="h1">A moment to reflect</Text>
+        <Text
+          variant="h1"
+          maxFontSizeMultiplier={HEADING_MAX_SCALE}
+          style={pageHeading}
+        >
+          A moment to reflect
+        </Text>
       </FadeRise>
 
       <FadeRise reduce={reduce} delay={reduce ? 0 : 60}>
-        <Card>
+        <View style={{ gap: space.md }}>
           <Text variant="soft">{session.journalPrompt}</Text>
           {saved ? (
-            <View style={{ alignItems: "flex-start", gap: space.md }}>
+            <View style={{ gap: space.xs }}>
               <Text
                 variant="soft"
                 accessibilityLiveRegion="polite"
@@ -142,24 +94,27 @@ export function FinalScreen({
               >
                 Kept in your journal.
               </Text>
-              <Button
-                kind="secondary"
-                title="Go to journal"
-                onPress={() => router.navigate("/journal")}
-              />
+              <View style={wordActions}>
+                <Button
+                  kind="ghost"
+                  title="Go to journal"
+                  onPress={() => router.navigate("/journal")}
+                />
+              </View>
             </View>
           ) : (
             <View style={{ gap: space.md }}>
-              <Field
-                id="session-reflection"
-                label={session.journalPrompt}
+              <LineField
+                nativeID="session-reflection"
+                multiline
+                accessibilityLabel={session.journalPrompt}
                 value={body}
                 onChangeText={(v) => {
                   setBody(v);
                   setStatus("idle");
                   writeSessionDraft(session.id, { action, body: v });
                 }}
-                minHeight={150}
+                minHeight={104}
                 placeholder="Write what stayed with you…"
                 onFocusInput={onFocusInput}
               />
@@ -171,25 +126,23 @@ export function FinalScreen({
                 >
                   What will you do? (optional)
                 </Text>
-                <Field
-                  id="session-action"
-                  label="What will you do? (optional)"
+                <LineField
+                  nativeID="session-action"
+                  multiline
+                  accessibilityLabel="What will you do? (optional)"
                   value={action}
                   onChangeText={(v) => {
                     setAction(v);
                     writeSessionDraft(session.id, { action: v, body });
                   }}
-                  minHeight={72}
                   onFocusInput={onFocusInput}
                 />
               </View>
-              <View style={{ alignItems: "flex-start" }}>
-                <Button
-                  title="Save reflection"
-                  onPress={save}
-                  disabled={!canSave}
-                />
-              </View>
+              <CartoucheButton
+                title="Save reflection"
+                onPress={save}
+                disabled={!canSave}
+              />
               {status === "failed" ? (
                 <Text
                   variant="soft"
@@ -202,14 +155,10 @@ export function FinalScreen({
               ) : null}
             </View>
           )}
-        </Card>
+        </View>
       </FadeRise>
 
-      <FadeRise
-        reduce={reduce}
-        delay={reduce ? 0 : 120}
-        style={{ alignItems: "flex-start" }}
-      >
+      <FadeRise reduce={reduce} delay={reduce ? 0 : 120} style={wordActions}>
         <Button kind="ghost" title="Tadabbur" onPress={onDone} />
       </FadeRise>
     </>

@@ -6,7 +6,7 @@ import {
   parseSurahNumber,
   STARTER_SURAHS,
 } from "@mindfulverse/core/circleSurah";
-import type { SessionProgress } from "@mindfulverse/core/progress";
+import type { SessionProgress, SurahMark } from "@mindfulverse/core/progress";
 import type { SurahMeta, TadabburSession } from "@mindfulverse/core/types";
 
 import type { VersePos } from "./homeModel";
@@ -30,21 +30,18 @@ export function namedLine(
 }
 
 export const CONTINUE_EYEBROW = "Your surah";
-export const RESUME_ACTION = "Resume";
+export const RESUME_ACTION = "Continue";
 /** "Your circle", or "Your circles" when the device is in more than one. */
 export const yourCircleLink = (joinedCount: number): string =>
   joinedCount > 1 ? "Your circles" : "Your circle";
 
-/** Where the surah in progress stands, under "Continue Al-Kahf". */
+/** Where the surah in progress stands, under its name. */
 export function whereYouAre(
   ayah: number,
   meta: Pick<SurahMeta, "ayahCount"> | undefined
 ): string {
   if (!meta) {
     return `You’ve pondered up to verse ${ayah}.`;
-  }
-  if (ayah >= meta.ayahCount) {
-    return `You’ve pondered all ${meta.ayahCount} verses.`;
   }
   return `Verse ${ayah} of ${meta.ayahCount}`;
 }
@@ -101,12 +98,32 @@ export function surahName(
   return surahs.get(surah)?.name ?? `Surah ${surah}`;
 }
 
-/** A starter surah's button text: just its name, "Al-'Asr". */
+/** A starter surah's row: just its name, "Al-'Asr". */
 export function starterLabel(
   surah: number,
   surahs: Map<number, SurahMeta>
 ): string {
   return surahName(surah, surahs);
+}
+
+/** "3 verses", or null before the list loads. */
+export function verseCount(
+  surah: number,
+  surahs: Map<number, SurahMeta>
+): string | null {
+  const count = surahs.get(surah)?.ayahCount;
+  return count === undefined ? null : `${count} verses`;
+}
+
+const SPOKEN_MARK = {
+  current: "in progress",
+  done: "finished",
+  started: "begun",
+} as const;
+
+/** What a surah's star shows, in words: "Al-Kahf, finished". */
+export function withMark(label: string, mark: SurahMark | undefined): string {
+  return mark ? `${label}, ${SPOKEN_MARK[mark]}` : label;
 }
 
 export const THEME_PICKS = 3;

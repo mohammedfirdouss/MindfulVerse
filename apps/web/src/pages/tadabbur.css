@@ -1,46 +1,176 @@
-/* Surah tadabbur: light About box, open reflection section (mobile parity). */
-.card.tad-about {
-  background: var(--cotton-raised);
-  border: 1px solid var(--line);
+/* Tadabbur: the surah and theme lists, a surah verse by verse, its reflections. */
+.link-btn.tad-word,
+.commentary-open.tad-word {
+  min-width: 44px;
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.35;
+  text-align: left;
+  text-underline-offset: 3px;
 }
-.tad-about-clamp > p:last-child {
-  display: -webkit-box;
-  -webkit-line-clamp: 4;
-  -webkit-box-orient: vertical;
+.link-btn.tad-word:disabled {
+  color: var(--ink-faint);
+  cursor: default;
+  text-decoration: none;
+}
+.stack > .tad-section,
+.tad-section {
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.tad-nav,
+.tad-keep {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.stack > .tad-nav {
+  margin-top: 22px;
+}
+.tad-keep-note {
+  font-size: 0.9rem;
+}
+
+/* The surah list. */
+.tad-surahs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.stack > .tad-surahs {
+  margin-top: 0;
+}
+.tad-surahs > li {
+  border-bottom: 1px solid var(--line);
+}
+.tad-surah {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 0;
+  color: var(--ink);
+}
+.tad-surah > svg {
+  flex: none;
+  color: var(--ink-faint);
+}
+.tad-surah-text {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+.tad-surah-name {
+  font-size: 1.0625rem;
+  font-weight: 500;
+}
+@media (hover: hover) {
+  .tad-surah:hover .tad-surah-name {
+    color: var(--indigo);
+  }
+}
+.stack > .tad-themes {
+  margin-top: 34px;
+}
+
+/* The surah's name between two bands of stars. */
+.tad-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+  color: var(--indigo-deep);
+  text-align: center;
+}
+.tad-title-side {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  justify-content: flex-end;
   overflow: hidden;
 }
-.tad-reflect .dye-rule {
-  margin: 6px 0 4px;
+.tad-title-side:last-child {
+  justify-content: flex-start;
 }
+.tad-title-text {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.tad-title-ar {
+  font-family: var(--font-arabic);
+  font-size: 2.4rem;
+  line-height: 1.6;
+}
+.tad-title h1 {
+  font-size: 1.35rem;
+}
+.tad-title p {
+  margin: 2px 0 0;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+.tad-count {
+  margin: 14px 0 0;
+  text-align: center;
+}
+@media (max-width: 719px) {
+  .tad-title {
+    margin-inline: -18px;
+  }
+}
+
 .tad-prompt {
+  display: block;
   font-weight: 600;
   color: var(--indigo-deep);
-  font-size: 0.98rem;
+  font-size: 1.0625rem;
+  line-height: 1.4;
 }
 .tad-input {
+  display: block;
   width: 100%;
-  min-height: 112px;
+  min-height: 96px;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 1px solid var(--line-strong);
+  border-radius: 0;
+  background: none;
+  color: var(--ink);
   font: inherit;
   font-size: 1rem;
   line-height: 1.6;
-  padding: 12px 14px;
-  border-radius: var(--radius);
-  border: 1px solid var(--line-strong);
-  background: var(--cotton-raised);
-  color: var(--ink);
   resize: vertical;
+  field-sizing: content;
+}
+.tad-input::placeholder {
+  color: var(--ink-faint);
 }
 .tad-input:focus {
   outline: none;
   border-color: var(--indigo);
+  box-shadow: 0 1px 0 var(--indigo);
 }
-.verse-head .diamond {
-  width: 34px;
-  height: 34px;
-  font-size: 0.82rem;
+.tad-input-short {
+  min-height: 60px;
+}
+.tad-input-line {
+  min-height: 44px;
+}
+@supports (field-sizing: content) {
+  .tad-input {
+    resize: none;
+  }
+}
+/* A select, not a text box: one line high. */
+.tad-input.sr-select {
+  min-height: 48px;
+  text-overflow: ellipsis;
+  field-sizing: fixed;
 }
 
-/* One question at a time: step diamonds, the prompt, quiet question nav. */
+/* One question at a time: a star each, the prompt, quiet question nav. */
 .tad-question {
   display: flex;
   flex-direction: column;
@@ -48,121 +178,26 @@
 }
 .tad-steps {
   display: flex;
-  gap: 10px;
-  align-items: center;
-  padding: 4px 2px;
-}
-.tad-step {
-  width: 9px;
-  height: 9px;
-  transform: rotate(45deg);
-  border: 1.5px solid var(--line-strong);
-  background: transparent;
-  transition:
-    background-color 0.2s var(--ease-out),
-    border-color 0.2s var(--ease-out);
-}
-.tad-step.is-current {
-  background: var(--kola);
-  border-color: var(--kola);
+  gap: 7px;
+  padding: 4px 0;
 }
 .tad-question-nav {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 16px;
-  min-height: 44px;
+  gap: 0 16px;
 }
 .tad-question-nav .commentary-open {
   margin-top: 0;
-  min-height: 44px;
-  padding: 0 2px;
-  color: var(--indigo);
 }
 .tad-question-nav .tad-skip {
   color: var(--ink-soft);
 }
-.tad-keep {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  flex-wrap: wrap;
-}
-.tad-nav {
-  display: flex;
-  gap: 12px;
-}
-/* On a phone the actions span the width, within reach of a thumb. */
-@media (max-width: 719px) {
-  .tad-nav .btn {
-    flex: 1 1 0;
-  }
-  .tad-keep .btn {
-    flex: 1 1 100%;
-  }
-}
-.tad-keep-note {
-  font-size: 0.9rem;
-}
-@media (prefers-reduced-motion: reduce) {
-  .tad-step {
-    transition: none;
-  }
-}
-
-/* Optional intention before a surah. */
-.intention {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  align-items: flex-start;
-}
-.intention .tad-input {
-  width: 100%;
-}
-.intention-quote {
-  margin: 0;
-  padding-left: 12px;
-  border-left: 2px solid var(--line);
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
-.intention-actions {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.intention-actions .btn,
-.intention-change {
-  min-height: 44px;
-}
-
-/* First question: feeling chips (Check-in pills), up to three. */
 .tad-hint {
   margin: 0;
-  font-size: 0.85rem;
+  font-size: 0.9rem;
 }
-.tad-feelings {
-  padding: 2px 0 4px;
-}
-.tad-feelings .ci-chip:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-@media (hover: hover) {
-  .tad-feelings .ci-chip:disabled:hover {
-    background: var(--cotton-raised);
-  }
-}
-.tad-feelings .ci-chip:disabled:active {
-  transform: none;
-}
-.tad-input-short {
-  min-height: 72px;
-}
-.tad-input-line {
-  min-height: 44px;
-}
-/* Opt-in to the anonymous feelings cloud, under the feeling chips. */
+/* Opt-in to the anonymous feelings cloud, under the feelings. */
 .tad-cloud-opt {
   display: flex;
   align-items: center;
@@ -180,4 +215,192 @@
 .tad-cloud-help {
   margin: -6px 0 0 30px;
   font-size: 0.82rem;
+}
+.tad-free-open {
+  margin-top: 6px;
+}
+
+/* Optional intention before a surah. */
+.intention {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.intention-quote {
+  margin: 4px 0 0;
+  font-family: var(--font-text);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* Fold-out sections: the surah introduction and the surah in brief. */
+.intro-sections {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.fold {
+  border-bottom: 1px solid var(--line);
+}
+.intro-sections > .fold:first-child {
+  border-top: 1px solid var(--line);
+}
+.tad-section > .fold {
+  margin-top: -18px;
+}
+.fold > summary {
+  position: relative;
+  min-height: 48px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 11px 32px 11px 0;
+  list-style: none;
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--indigo-deep);
+  line-height: 1.4;
+}
+.fold > summary::-webkit-details-marker,
+.theme-done > summary::-webkit-details-marker {
+  display: none;
+}
+.fold > summary::after,
+.theme-done > summary::after {
+  content: "";
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-70%) rotate(45deg);
+  transition: transform 160ms var(--ease-out);
+}
+.fold[open] > summary::after,
+.theme-done[open] > summary::after {
+  transform: translateY(-30%) rotate(-135deg);
+}
+.fold > summary:focus-visible,
+.theme-done > summary:focus-visible {
+  outline: 2px solid var(--indigo);
+  outline-offset: 2px;
+}
+.fold > .tafsir {
+  padding: 0 0 12px;
+}
+.fold-range {
+  font-size: 0.9rem;
+  font-weight: 400;
+  color: var(--ink-faint);
+}
+.stack > .intro-credit {
+  margin: 10px 0 0;
+  font-size: 0.85rem;
+}
+.intro-lead {
+  padding-bottom: 6px;
+}
+.in-brief {
+  padding: 4px 0 14px;
+}
+.in-brief-range {
+  margin: 10px 0 2px;
+  font-size: 0.82rem;
+}
+.in-brief-explanation:first-child .in-brief-range {
+  margin-top: 0;
+}
+
+/* The "By theme" list. CSS columns rather than a grid, so a long name that
+ wraps only makes its own row taller, never the rows beside it. */
+.theme-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  columns: 280px;
+  column-gap: 32px;
+}
+.stack > .theme-list {
+  margin-top: 10px;
+}
+.theme-list li {
+  break-inside: avoid;
+}
+.theme-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  color: inherit;
+}
+.theme-name {
+  font-weight: 500;
+  flex: 1;
+  min-width: 0;
+}
+.theme-status.is-on {
+  color: var(--indigo);
+}
+.theme-done > summary {
+  position: relative;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  padding-right: 32px;
+  border-top: 1px solid var(--line);
+  list-style: none;
+  cursor: pointer;
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+@media (prefers-reduced-motion: reduce) {
+  .fold > summary::after,
+  .theme-done > summary::after {
+    transition: none;
+  }
+}
+
+/* A kept reflection, read-only until Edit. */
+.reflection-card.tad-kept {
+  padding: 18px 0 14px;
+  border-width: 1px 0 0;
+  border-radius: 0;
+  background: none;
+}
+.tad-kept .reflection-head {
+  align-items: center;
+}
+.tad-kept .reflection-head p,
+.tad-kept-status {
+  margin: 0;
+}
+.tad-add-words {
+  align-self: flex-start;
+}
+.tad-kept-status {
+  font-size: 0.85rem;
+}
+/* How far through the surah, above the verse. */
+.tad-progress {
+  height: 3px;
+  background: var(--indigo-wash);
+}
+.tad-progress span {
+  display: block;
+  height: 100%;
+  background: var(--indigo);
+  transform-origin: left;
+}
+.verse.tad-verse {
+  padding: 0;
+}
+.verse.tad-verse + .stack {
+  margin-top: 4px;
+}
+:is(.tad-verse, .tad-step-verse) .rule {
+  height: 1px;
+  background: var(--line);
 }

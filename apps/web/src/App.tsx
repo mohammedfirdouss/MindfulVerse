@@ -1,34 +1,82 @@
-import { lazy, Suspense } from "react";
-import { Routes, Route, Navigate } from "react-router-dom";
+import { useAccount } from "@mindfulverse/core/sync/auth";
+import { onSyncStatus, syncNow } from "@mindfulverse/core/sync/engine";
+import { lazy, Suspense, useEffect } from "react";
+import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 
 import AppShell from "./components/AppShell";
-import CheckIn from "./pages/CheckIn";
 import Home from "./pages/Home";
-import Journal from "./pages/Journal";
 import NotFound from "./pages/NotFound";
 import Reader from "./pages/Reader";
-import Sessions from "./pages/Sessions";
 import Surah from "./pages/Surah";
-import SurahTadabbur from "./pages/SurahTadabbur";
+import { onSessionChange } from "./platform/signedIn";
 
-// Rarely visited pages load on demand; the service worker precaches their
-// chunks, so they still open offline.
+// Every page but Home and the reader loads on demand, so a cold start runs
+// less code. The service worker precaches their chunks, so they still open
+// offline.
+const CheckIn = lazy(() => import("./pages/CheckIn"));
+const Journal = lazy(() => import("./pages/Journal"));
+const Sessions = lazy(() => import("./pages/Sessions"));
+const SurahTadabbur = lazy(() => import("./pages/SurahTadabbur"));
 const Account = lazy(() => import("./pages/Account"));
 const CircleInvite = lazy(() => import("./pages/CircleInvite"));
 const Circles = lazy(() => import("./pages/Circles"));
 const Developers = lazy(() => import("./pages/Developers"));
 const Privacy = lazy(() => import("./pages/Privacy"));
-const Dhikr = lazy(() => import("./pages/Dhikr"));
+const Terms = lazy(() => import("./pages/Terms"));
 const Juz = lazy(() => import("./pages/Juz"));
 const Search = lazy(() => import("./pages/Search"));
 const SessionPlayer = lazy(() => import("./pages/SessionPlayer"));
-const Stats = lazy(() => import("./pages/Stats"));
 const SurahJournal = lazy(() => import("./pages/SurahJournal"));
-const Themes = lazy(() => import("./pages/Themes"));
+const Topics = lazy(() => import("./pages/Topics"));
+const Khatm = lazy(() => import("./pages/Khatm"));
+const Share = lazy(() => import("./pages/Share"));
+const FrontPage = lazy(() => import("./pages/FrontPage"));
 
-// All routes are declared here ONCE so feature agents never touch this file —
-// each agent owns its own page component under src/pages.
+/** The topics page was /themes; old links keep their filter (?q=). */
+function ThemesRedirect() {
+  const { search } = useLocation();
+  return <Navigate to={`/topics${search}`} replace />;
+}
+
 export default function App() {
+  const { refresh, user } = useAccount();
+  const { pathname } = useLocation();
+  useEffect(
+    () =>
+      onSessionChange(() => {
+        void refresh();
+        void syncNow();
+      }),
+    [refresh]
+  );
+  // The server was out of reach when this last asked who is signed in.
+  useEffect(
+    () =>
+      onSyncStatus((status) => {
+        if (status === "synced" && !user) {
+          void refresh();
+        }
+      }),
+    [refresh, user]
+  );
+
+  // The page to share with people who haven't opened the app yet.
+  if (pathname === "/welcome") {
+    return (
+      <Suspense fallback={null}>
+        <FrontPage />
+      </Suspense>
+    );
+  }
+
+  if (pathname.replace(/\/$/u, "") === "/share") {
+    return (
+      <Suspense fallback={null}>
+        <Share />
+      </Suspense>
+    );
+  }
+
   return (
     <AppShell>
       <Suspense fallback={null}>
@@ -49,12 +97,15 @@ export default function App() {
           <Route path="/circles" element={<Circles />} />
           <Route path="/checkin" element={<CheckIn />} />
           <Route path="/journal" element={<Journal />} />
-          <Route path="/stats" element={<Stats />} />
+          <Route path="/stats" element={<Navigate to="/" replace />} />
           <Route path="/search" element={<Search />} />
-          <Route path="/themes" element={<Themes />} />
-          <Route path="/dhikr" element={<Dhikr />} />
+          <Route path="/topics" element={<Topics />} />
+          <Route path="/khatm" element={<Khatm />} />
+          <Route path="/themes" element={<ThemesRedirect />} />
+          <Route path="/dhikr" element={<Navigate to="/" replace />} />
           <Route path="/developers" element={<Developers />} />
           <Route path="/privacy" element={<Privacy />} />
+          <Route path="/terms" element={<Terms />} />
           <Route path="/account" element={<Account />} />
           <Route path="*" element={<NotFound />} />
         </Routes>

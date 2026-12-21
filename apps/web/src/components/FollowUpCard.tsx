@@ -1,8 +1,9 @@
-import { track } from "@mindfulverse/core/analytics";
 import { loadSessions } from "@mindfulverse/core/data";
+import { openFollowUp, writeFollowUpDraft } from "@mindfulverse/core/drafts";
 import {
+  FOLLOW_UP_ANSWERS,
+  FOLLOW_UP_COPY,
   answerFollowUp,
-  dueFollowUp,
   loadFollowUpState,
   saveFollowUpState,
   skipFollowUp,
@@ -13,8 +14,8 @@ import { onSyncStatus } from "@mindfulverse/core/sync/engine";
 import { useEffect, useId, useRef, useState } from "react";
 
 import "./follow-up.css";
+import SaveFailed from "./SaveFailed";
 
-const ANSWERS: FollowUpAnswer[] = ["Yes", "Partly", "Not yet"];
 const ACK_HOLD_MS = 2400;
 const ACK_FADE_MS = 600;
 
@@ -37,19 +38,21 @@ export default function FollowUpCard({
 }: {
   surahNames: Map<number, string>;
 }) {
-  const [due, setDue] = useState<DueFollowUp | null>(() =>
-    dueFollowUp(getEntries(), new Date(), loadFollowUpState())
-  );
-  const [phase, setPhase] = useState<Phase>("ask");
-  const phaseRef = useRef<Phase>("ask");
+  const [opened] = useState(() => openFollowUp());
+  const [due, setDue] = useState<DueFollowUp | null>(opened.due);
+  const firstPhase: Phase = opened.draft ? "note" : "ask";
+  const [phase, setPhase] = useState<Phase>(firstPhase);
+  const phaseRef = useRef<Phase>(firstPhase);
   phaseRef.current = phase;
   const keptRef = useRef<HTMLParagraphElement>(null);
-  const [answer, setAnswer] = useState<FollowUpAnswer | null>(null);
-  const [note, setNote] = useState("");
+  const [answer, setAnswer] = useState<FollowUpAnswer | null>(
+    opened.draft?.answer ?? null
+  );
+  const [note, setNote] = useState(opened.draft?.note ?? "");
+  const [saveFailed, setSaveFailed] = useState(false);
   const [fading, setFading] = useState(false);
   const noteId = useId();
-  const shown = useRef(new Set<string>());
-  const verseKey = due?.verseKey;
+  const questionId = useId();
   const sessionId = due?.kind === "session" ? due.ref : null;
   const [sessionTitles, setSessionTitles] = useState<Map<string, string>>(
     () => new Map()
@@ -72,13 +75,6 @@ export default function FollowUpCard({
     };
   }, [sessionId]);
 
-  useEffect(() => {
-    if (verseKey && !shown.current.has(verseKey)) {
-      shown.current.add(verseKey);
-      track({ type: "followup_shown", verseKey });
-    }
-  }, [verseKey]);
-
   // Entries can arrive after first render (cold-load sync, another device):
   // while still asking, re-pick what is due. Never mid-note or after answering.
   useEffect(() => {
@@ -86,8 +82,13 @@ export default function FollowUpCard({
       if (phaseRef.current !== "ask") {
         return;
       }
-      const next = dueFollowUp(getEntries(), new Date(), loadFollowUpState());
+      const { due: next, draft } = openFollowUp();
       setDue((prev) => (prev?.entry.id === next?.entry.id ? prev : next));
+      if (draft) {
+        setAnswer(draft.answer);
+        setNote(draft.note);
+        setPhase("note");
+      }
     }
     const off = onSyncStatus((s) => {
       if (s === "synced") {
@@ -134,8 +135,15 @@ export default function FollowUpCard({
     }
     const now = new Date();
     saveFollowUpState(skipFollowUp(loadFollowUpState(), due.entry.id, now));
-    track({ type: "followup_skipped" });
+    writeFollowUpDraft(due.entry.id, null);
     setPhase("gone");
+  }
+
+  function editNote(text: string) {
+    setNote(text);
+    if (due && answer) {
+      writeFollowUpDraft(due.entry.id, { answer, note: text });
+    }
   }
 
   function finish(text: string) {
@@ -150,26 +158,33 @@ export default function FollowUpCard({
         (e) => e.context?.kind === "followup" && e.context.ref === due.entry.id
       );
     if (!stillOpen) {
+      writeFollowUpDraft(due.entry.id, null);
       setPhase("gone");
       return;
     }
-    const next = answerFollowUp(
-      due,
-      answer,
-      text,
-      new Date(),
-      loadFollowUpState(),
-      due.kind === "session" ? sessionTitles.get(due.ref) : undefined
-    );
+    let next;
+    try {
+      next = answerFollowUp(
+        due,
+        answer,
+        text,
+        new Date(),
+        loadFollowUpState(),
+        due.kind === "session" ? sessionTitles.get(due.ref) : undefined
+      );
+    } catch {
+      setSaveFailed(true);
+      return;
+    }
     saveFollowUpState(next);
-    track({ type: "followup_answered", answer });
+    writeFollowUpDraft(due.entry.id, null);
     setPhase("kept");
   }
 
   return (
     <section
       aria-label="Follow-up"
-      className={`card followup${phase === "kept" ? "" : " fade-rise"}${fading ? " leaving" : ""}`}
+      className={`home-section followup${phase === "kept" ? "" : " fade-rise"}${fading ? " leaving" : ""}`}
     >
       {phase === "kept" ? (
         <p
@@ -183,7 +198,7 @@ export default function FollowUpCard({
         </p>
       ) : (
         <>
-          <p className="eyebrow">A week on</p>
+          <p className="home-small">A week on</p>
           <h2 className="followup-title">{heading}</h2>
           <p className="soft" style={{ margin: "0 0 4px" }}>
             You wrote:
@@ -192,12 +207,19 @@ export default function FollowUpCard({
 
           {phase === "ask" ? (
             <>
-              <div className="followup-answers">
-                {ANSWERS.map((a) => (
+              <p id={questionId} className="followup-question">
+                {FOLLOW_UP_COPY.question}
+              </p>
+              <div
+                className="followup-answers"
+                role="group"
+                aria-labelledby={questionId}
+              >
+                {FOLLOW_UP_ANSWERS.map((a) => (
                   <button
                     key={a}
                     type="button"
-                    className="btn secondary"
+                    className="link-btn home-word"
                     onClick={() => {
                       setAnswer(a);
                       setPhase("note");
@@ -208,42 +230,40 @@ export default function FollowUpCard({
                 ))}
               </div>
               <div className="followup-quiet">
-                <button type="button" className="btn ghost" onClick={skip}>
-                  Skip for now
+                <button
+                  type="button"
+                  className="link-btn home-word"
+                  onClick={skip}
+                >
+                  {FOLLOW_UP_COPY.later}
                 </button>
               </div>
             </>
           ) : (
             <>
               <p className="soft" style={{ margin: "0 0 8px" }}>
-                {answer}
+                {`${FOLLOW_UP_COPY.question} ${answer}`}
               </p>
               <label className="field" htmlFor={noteId}>
-                <span className="field-label">Anything to add? (optional)</span>
+                <span className="field-label">{FOLLOW_UP_COPY.note}</span>
                 <textarea
                   id={noteId}
                   className="field-input"
                   rows={3}
                   value={note}
-                  onChange={(e) => setNote(e.target.value)}
+                  onChange={(e) => editNote(e.target.value)}
                 />
               </label>
               <div className="followup-actions">
                 <button
                   type="button"
-                  className="btn"
+                  className="link-btn home-word"
                   onClick={() => finish(note)}
                 >
-                  Save
-                </button>
-                <button
-                  type="button"
-                  className="btn ghost"
-                  onClick={() => finish("")}
-                >
-                  Skip
+                  {FOLLOW_UP_COPY.keep}
                 </button>
               </div>
+              {saveFailed && <SaveFailed />}
             </>
           )}
         </>

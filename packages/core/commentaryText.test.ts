@@ -21,6 +21,14 @@ describe(commentaryParagraphs, () => {
     ).toStrictEqual(["He was (59)", "(This is) the truth (60)", "Body."]);
   });
 
+  it("splits where a no-break space follows the verse number", () => {
+    expect(
+      commentaryParagraphs(
+        "He rose. (4)\u00A0 Musa\u00A0 said so. (5)\n\nBody."
+      )
+    ).toStrictEqual(["He rose. (4)", "Musa\u00A0 said so. (5)", "Body."]);
+  });
+
   it("puts each numbered verse on its own line, wherever the list sits", () => {
     const text =
       "In the Name of Allah.\n\n(1. By Al-'Asr.)(2. Verily, man is in loss.)(3. Except those who believe.)\n\nBody (see above).";

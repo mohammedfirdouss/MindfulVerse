@@ -1,4 +1,4 @@
-/* Circles: one plain column. Forms reuse the account fields. */
+/* Circles: one plain column, each circle a section under a thin line. */
 .circles {
   max-width: 560px;
 }
@@ -6,146 +6,229 @@
   margin: 8px 0 0;
   line-height: 1.55;
 }
+.circles-privacy {
+  margin: 0;
+  line-height: 1.55;
+}
 /* Room between the page intro and the first circle. */
 .circles > header + * {
-  margin-top: 24px;
+  margin-top: 26px;
 }
-.circles-heading {
-  font-size: 1.15rem;
-  font-weight: 600;
-  margin: 28px 0 0;
+.circles-note {
+  margin: 0;
+  padding: 12px 0;
+  border: solid var(--line);
+  border-width: 1px 0;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.circles-start {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+.circles-start p {
+  margin: 0 0 8px;
+}
+.stack > .circle-list + .circles-start {
+  margin-top: 22px;
 }
 .circle-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  width: 100%;
   max-width: 420px;
+}
+.circle-form .field-label {
+  margin-bottom: 0;
+  color: var(--indigo);
+}
+.circle-form .field-input {
+  min-height: 46px;
+  padding: 8px 0;
+  border-width: 0 0 1px;
+  border-radius: 0;
+  background-color: transparent;
+}
+.circle-form select.field-input {
+  padding-right: 28px;
+  background-position:
+    calc(100% - 9px) 50%,
+    calc(100% - 4px) 50%;
+}
+.circle-form select.field-input option {
+  background: var(--cotton-raised);
+}
+.circle-form .field-input:focus {
+  box-shadow: 0 1px 0 var(--indigo);
 }
 .circle-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 16px;
+  gap: 4px 28px;
 }
-.circle-share {
-  display: grid;
-  gap: 12px;
+.circle-actions .link-btn,
+.circle-next-row .link-btn,
+.circle-discuss .link-btn,
+.circles-add .link-btn {
+  min-width: 44px;
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.4;
+  text-align: start;
 }
-.circle-link {
-  margin: 0;
-  font-size: 0.92rem;
-  color: var(--indigo);
-  overflow-wrap: anywhere;
-  user-select: all;
+.circle-actions .link-btn:disabled,
+.circle-next-row .link-btn:disabled {
+  color: var(--ink-faint);
+  cursor: default;
+}
+.circle-actions .is-danger {
+  color: var(--kola);
+}
+.circle-share ~ .circle-actions .is-danger {
+  margin-inline-start: auto;
 }
 .circle-list {
   list-style: none;
   margin: 0;
   padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 40px;
 }
 .circle-item {
   display: grid;
-  gap: 10px;
-  padding: 16px 0;
-  border-top: 1px solid var(--line);
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+}
+.circle-item > .eyebrow {
+  margin: 0;
 }
 .circle-item-name {
-  font-size: 1.1rem;
-  font-weight: 600;
-  margin: 0;
+  font-size: 1.6rem;
+  overflow-wrap: anywhere;
 }
 .circle-item-line {
   margin: 0;
-}
-.circle-joined {
-  display: grid;
-  gap: 10px;
-}
-.circle-joined .eyebrow {
-  margin: 0;
-}
-.circle-quiet {
-  min-height: 44px;
-  padding: 0;
-  background: none;
-  border: none;
-  font: inherit;
-  font-size: 0.95rem;
-  color: var(--indigo);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-.circle-quiet-danger {
-  color: var(--kola);
-}
-.circles-heading-first {
-  margin-top: 8px;
-}
-.circle-together {
-  display: grid;
-  gap: 10px;
+  font-weight: 500;
+  line-height: 1.5;
 }
 .circle-theme {
   margin: 0;
+  font-family: var(--font-text);
   font-style: italic;
   line-height: 1.5;
 }
 .circle-next {
   margin: 0;
-  font-size: 0.92rem;
+  font-size: 0.95rem;
 }
-.circle-discuss {
-  padding: 0;
+.circle-next-row {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  margin: 10px 0 4px;
 }
-.circle-discuss summary {
-  min-height: 44px;
+.circle-row {
   display: flex;
   align-items: center;
-  cursor: pointer;
-  font-weight: 600;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 0;
+  border: 0;
+  background: none;
   color: var(--indigo);
+  font: inherit;
+  font-weight: 500;
+  line-height: 1.4;
+  text-align: start;
+  cursor: pointer;
+}
+/* The circle's own actions, one under another between thin lines. */
+.circle-discuss,
+.circle-share > .circle-row + * {
+  border-top: 1px solid var(--line);
+}
+.circle-discuss {
+  margin-top: 8px;
+}
+.circle-share {
+  display: grid;
+  margin-top: -6px;
+  border: solid var(--line);
+  border-width: 1px 0;
+}
+.circle-row:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.circle-row svg {
+  flex: none;
+  color: var(--ink-faint);
+}
+.circle-row.is-fold svg {
+  transform: rotate(90deg);
+  transition: transform 0.16s var(--ease-out);
+}
+.circle-row.is-fold[aria-expanded="true"] svg,
+.circle-discuss[open] .circle-row svg {
+  transform: rotate(-90deg);
+}
+.circle-discuss summary {
+  list-style: none;
+  color: var(--indigo-deep);
+  font-weight: 600;
+}
+.circle-discuss summary::-webkit-details-marker {
+  display: none;
 }
 .circle-discuss ol {
-  margin: 4px 0 8px;
-  padding-left: 1.3em;
+  list-style: none;
+  margin: 2px 0 8px;
+  padding: 0;
   display: grid;
-  gap: 6px;
-  line-height: 1.5;
+  gap: 10px;
+  line-height: 1.45;
 }
-/* Inline margins only, so the parent's stack spacing still separates it. */
+.circle-discuss li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.circle-discuss > .link-btn {
+  margin-bottom: 8px;
+}
+.circle-ask {
+  padding-top: 12px;
+}
+.circle-ask p {
+  margin: 0;
+}
 .circle-qr-figure {
-  margin-inline: 0;
   display: grid;
   justify-items: start;
   gap: 8px;
+  margin: 0;
+  padding: 14px 0;
 }
 .circle-qr {
   width: 168px;
   height: auto;
-  border-radius: 10px;
 }
 .circle-qr-figure figcaption {
   font-size: 0.92rem;
+  line-height: 1.5;
 }
-.circle-card {
-  display: grid;
-  gap: 10px;
-}
-.circle-card .eyebrow {
-  margin: 0;
-}
-.circle-next-row {
-  display: grid;
-  gap: 6px;
-  justify-items: start;
-}
-.circle-quiet-row {
-  gap: 0 20px;
-}
-.circle-share .btn {
-  padding: 8px 14px;
-  font-size: 0.92rem;
-}
-.circle-share .circle-actions {
-  gap: 8px;
+@media (prefers-reduced-motion: reduce) {
+  .circle-row.is-fold svg {
+    transition: none;
+  }
 }
 
 /* Wide screens: circles side by side, two to a row. */
@@ -154,12 +237,8 @@
     max-width: none;
   }
   .wide .circle-list {
-    display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 20px;
+    gap: 48px 56px;
     align-items: start;
-  }
-  .wide .circle-list.stack > * {
-    margin: 0;
   }
 }

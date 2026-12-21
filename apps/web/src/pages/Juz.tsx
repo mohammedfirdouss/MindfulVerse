@@ -18,7 +18,7 @@ import type { Ayah, Division } from "@mindfulverse/core/types";
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 
-import BackLink from "../components/BackLink";
+import BackBar from "../components/BackBar";
 import { CommentarySheet, useTafsir } from "../components/Commentary";
 import type { TafsirIndex } from "../components/Commentary";
 import ReaderTools from "../components/ReaderTools";
@@ -27,6 +27,7 @@ import VerseBlock from "../components/VerseBlock";
 import VerseSheet from "../components/VerseSheet";
 import { useHoldVerse } from "../lib/useHoldVerse";
 import { useLastReadTracker } from "../lib/useLastReadTracker";
+import { isReturning, scrollToVerse } from "../lib/useScrollPlace";
 import NotFound from "./NotFound";
 
 import "./reader.css";
@@ -136,6 +137,9 @@ function JuzReader() {
       return;
     }
     jumpedTo.current = key;
+    if (isReturning()) {
+      return;
+    }
     if (!key || !VERSE_KEY_RE.test(key)) {
       return;
     }
@@ -144,7 +148,7 @@ function JuzReader() {
     if (!el) {
       return;
     }
-    el.scrollIntoView({ block: "start" });
+    scrollToVerse(el);
     recordLastRead(s, a);
     setFlashKey(key);
   }, [status, params]);
@@ -193,29 +197,19 @@ function JuzReader() {
 
   return (
     <div style={{ ["--read-scale" as string]: String(scaleFor(sizeKey)) }}>
-      <header style={{ marginBottom: 12 }}>
-        <BackLink to="/read?tab=juz">All juz</BackLink>
-        <p className="eyebrow" style={{ marginTop: 14 }}>
-          Juz
-        </p>
-        <h1 style={{ marginTop: 2 }}>Juz {juz}</h1>
-        {range && (
-          <p className="muted" style={{ margin: "4px 0 0" }}>
-            {rangeLabel}
-          </p>
-        )}
+      <BackBar to="/read?tab=juz" title={`Juz ${juz}`}>
+        All juz
+      </BackBar>
+      <header className="read-juz-title">
+        <p className="eyebrow">Juz</p>
+        <h1>Juz {juz}</h1>
+        {range && <p className="soft">{rangeLabel}</p>}
         {hizbs.length > 0 && (
-          <p
-            style={{
-              display: "flex",
-              flexWrap: "wrap",
-              gap: 16,
-              margin: "8px 0 0",
-            }}
-          >
+          <p className="read-hizbs">
             {hizbs.map((h) => (
               <Link
                 key={h.n}
+                className="read-word"
                 to={
                   range && h.first === range.first
                     ? `/read/juz/${juz}`
@@ -231,32 +225,25 @@ function JuzReader() {
       </header>
 
       {status === "ready" && (
-        <div
-          className="surah-toolbar"
-          style={{ borderBottom: "1px solid var(--line)" }}
-        >
-          <ReaderTools
-            sizeKey={sizeKey}
-            onSize={chooseSize}
-            view={view}
-            onView={chooseView}
-          />
-        </div>
+        <ReaderTools
+          sizeKey={sizeKey}
+          onSize={chooseSize}
+          view={view}
+          onView={chooseView}
+        />
       )}
 
       {status === "loading" && <p className="muted">Loading…</p>}
 
       {status === "error" && (
-        <div className="card">
-          <p className="soft" style={{ margin: 0 }}>
-            This juz isn’t available right now. Please try again in a little
-            while.
-          </p>
-        </div>
+        <p className="soft">
+          This juz isn’t available right now. Please try again in a little
+          while.
+        </p>
       )}
 
       {status === "ready" && missing.length > 0 && (
-        <p className="soft" style={{ fontSize: ".9rem" }}>
+        <p className="soft read-missing">
           Part of this juz ({missing.map(name).join(", ")}) couldn’t be loaded
           right now.
         </p>
@@ -291,12 +278,7 @@ function JuzReader() {
               {sec.ayahs[0].ayah === 1 &&
                 sec.surah !== 1 &&
                 sec.surah !== 9 && (
-                  <p
-                    className="arabic"
-                    lang="ar"
-                    dir="rtl"
-                    style={{ padding: "10px 0 4px", textAlign: "center" }}
-                  >
+                  <p className="arabic read-basmalah" lang="ar" dir="rtl">
                     {BASMALAH}
                   </p>
                 )}
@@ -315,8 +297,8 @@ function JuzReader() {
         ))}
 
       {status === "ready" && juz < 30 && (
-        <div style={{ padding: "28px 0 8px" }}>
-          <Link to={`/read/juz/${juz + 1}`} className="btn secondary">
+        <div className="read-next">
+          <Link to={`/read/juz/${juz + 1}`} className="read-word">
             Next juz
           </Link>
         </div>

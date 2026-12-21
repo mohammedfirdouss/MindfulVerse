@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { ReactNode } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 
+import { useScrollPlace } from "../lib/useScrollPlace";
 import { BrandMark } from "./Adire";
 import InstallPrompt from "./InstallPrompt";
 
@@ -135,8 +136,8 @@ function PersonIcon({ active }: NavIconProps) {
   );
 }
 
-// The desktop sidebar lists every section. The phone tab bar keeps four, as
-// the mobile app does: check-in and tadabbur both start from Home.
+// The desktop sidebar lists every section. The phone tab bar keeps five:
+// check-in and circles start from Home.
 const tabs = [
   { Icon: HomeIcon, end: true, label: "Home", phone: true, to: "/" },
   { Icon: HeartIcon, label: "Check-in", phone: false, to: "/checkin" },
@@ -144,7 +145,7 @@ const tabs = [
     Icon: TadabburNavIcon,
     also: "/tadabbur",
     label: "Tadabbur",
-    phone: false,
+    phone: true,
     to: "/sessions",
   },
   { Icon: CirclesNavIcon, label: "Circles", phone: false, to: "/circles" },
@@ -153,12 +154,19 @@ const tabs = [
   { Icon: PersonIcon, label: "Account", phone: true, to: "/account" },
 ];
 
-/** A section can own a second route prefix: surah tadabbur lives under
- *  /tadabbur but belongs to the Tadabbur item, which links to /sessions. */
 /** Pages of lists and choices, which use the extra room on a wide screen.
  *  Reading pages keep a comfortable line length. */
-const WIDE_PATHS = new Set(["/", "/read", "/sessions", "/themes", "/circles"]);
+const WIDE_PATHS = new Set([
+  "/",
+  "/account",
+  "/circles",
+  "/read",
+  "/sessions",
+  "/topics",
+]);
 
+/** A section can own a second route prefix: surah tadabbur lives under
+ *  /tadabbur but belongs to the Tadabbur item, which links to /sessions. */
 function ownsPath(also: string | undefined, pathname: string): boolean {
   return (
     also !== undefined && (pathname === also || pathname.startsWith(`${also}/`))
@@ -176,25 +184,19 @@ function readCollapsed(): boolean {
 }
 
 export default function AppShell({ children }: { children: ReactNode }) {
-  // A new page starts at the top. Keyed on the path only, so in-page query
-  // changes (?v= deep links, ?set=, ?q=) keep their scroll position.
   const { pathname } = useLocation();
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [pathname]);
+  useScrollPlace();
 
   const [collapsed, setCollapsed] = useState<boolean>(readCollapsed);
 
   function toggleCollapsed() {
-    setCollapsed((c) => {
-      const next = !c;
-      try {
-        localStorage.setItem(COLLAPSE_KEY, next ? "1" : "0");
-      } catch {
-        /* private mode — non-fatal */
-      }
-      return next;
-    });
+    const next = !collapsed;
+    setCollapsed(next);
+    try {
+      localStorage.setItem(COLLAPSE_KEY, next ? "1" : "0");
+    } catch {
+      /* private mode — non-fatal */
+    }
   }
 
   return (

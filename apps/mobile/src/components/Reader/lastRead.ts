@@ -30,20 +30,6 @@ export function topmostRow(rows: Iterable<RowRange>): RowRange | null {
 
 export const LAST_READ_DEBOUNCE_MS = 800;
 
-/** The topmost (lowest-numbered) ayah among the visible rows, or null. */
-export function topmostAyah(visible: Iterable<number>): number | null {
-  let best: number | null = null;
-  for (const n of visible) {
-    if (!Number.isFinite(n) || n < 1) {
-      continue;
-    }
-    if (best === null || n < best) {
-      best = n;
-    }
-  }
-  return best;
-}
-
 export interface Timers {
   set: (fn: () => void, ms: number) => unknown;
   clear: (handle: unknown) => void;

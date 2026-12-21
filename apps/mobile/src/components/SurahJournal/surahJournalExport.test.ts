@@ -1,15 +1,10 @@
+import { surahJournalSections } from "@mindfulverse/core/journalExport";
 import { surahJournal } from "@mindfulverse/core/surahJournal";
 import type { JournalEntry } from "@mindfulverse/core/types";
 import { describe, expect, it } from "vitest";
 
-import * as web from "../../../../web/src/lib/surahJournalExport";
 import { buildSurahJournalHtml, escapeHtml, fontFaceCss } from "./pdfHtml";
-import {
-  exportBaseName,
-  followUpLine,
-  surahJournalSections,
-  titledJournalText,
-} from "./sections";
+import { exportBaseName, followUpLine } from "./sections";
 
 const day = (d: number) => new Date(2026, 9, d, 9, 30).getTime();
 
@@ -59,12 +54,6 @@ const verses = new Map([
 const page = surahJournal(entries, 94);
 
 describe(surahJournalSections, () => {
-  it("matches the web export section by section", () => {
-    expect(surahJournalSections(page, "Ash-Sharh", verses)).toStrictEqual(
-      web.surahJournalSections(page, "Ash-Sharh", verses)
-    );
-  });
-
   it("orders intention, verses by number with follow-ups, then the rest", () => {
     const sections = surahJournalSections(page, "Ash-Sharh", verses);
     expect(sections.map((s) => s.title)).toStrictEqual([
@@ -89,22 +78,10 @@ describe("helpers", () => {
 
   it("writes a follow-up the way the page shows it", () => {
     expect(followUpLine("Did it", "She laughed", "x")).toBe(
-      "A week on: Did it — She laughed"
+      "A week on: Did it. She laughed"
     );
     expect(followUpLine("Not yet", "", "x")).toBe("A week on: Not yet");
     expect(followUpLine(null, "raw", "raw body")).toBe("A week on: raw body");
-  });
-
-  it("puts the page title on the plain text", () => {
-    const text = titledJournalText(
-      {
-        exportedAt: new Date(day(10)),
-        sections: surahJournalSections(page, "Ash-Sharh", verses),
-      },
-      "Ash-Sharh — my tadabbur"
-    );
-    expect(text.split("\n")[0]).toBe("MindfulVerse | Ash-Sharh — my tadabbur");
-    expect(text).toContain("Call <mum>");
   });
 
   it("embeds fonts as data URIs", () => {
@@ -119,7 +96,6 @@ describe("helpers", () => {
 describe(buildSurahJournalHtml, () => {
   const html = buildSurahJournalHtml(
     {
-      exportedAt: new Date(day(10)),
       sections: surahJournalSections(page, "Ash-Sharh", verses),
       title: "Ash-Sharh — my tadabbur",
     },
@@ -140,15 +116,42 @@ describe(buildSurahJournalHtml, () => {
     const order = [
       "My intention",
       "Free words",
-      "Lessons: Ease follows.",
+      "Ease follows.",
       "Did it",
       "Also written on Ash-Sharh",
       "A check-in",
-      "English translation by Talal Itani",
     ].map((s) => html.indexOf(s));
     expect(order.every((i) => i >= 0)).toBeTruthy();
     expect([...order].sort((a, b) => a - b)).toStrictEqual(order);
+    expect(html).toContain("English translation by Talal Itani");
     expect(html).toContain("/*fonts*/");
     expect(html).toContain("<h1>Ash-Sharh — my tadabbur</h1>");
+  });
+});
+
+describe("whole-surah reflections in the export", () => {
+  it("come after the intention and before the verses", () => {
+    const withSurah: JournalEntry[] = [
+      ...entries,
+      {
+        body: "Connected most to: Verses 5 to 6\n\nWhy: Ease.",
+        context: { kind: "surah", ref: "94" },
+        createdAt: day(5),
+        id: "s",
+        prompt: "Reflecting on the whole surah",
+      },
+    ];
+    const sections = surahJournalSections(
+      surahJournal(withSurah, 94),
+      "Ash-Sharh",
+      new Map()
+    );
+    expect(sections.map((s) => s.title)).toStrictEqual([
+      "My intention",
+      "On the whole surah",
+      "Verse by verse",
+      "Also written on Ash-Sharh",
+    ]);
+    expect(sections[1].items.map((i) => i.entry.id)).toStrictEqual(["s"]);
   });
 });

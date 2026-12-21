@@ -3,7 +3,6 @@ import {
   isCountedWebVisit,
   pingActiveDay,
 } from "@mindfulverse/core/activeDays";
-import { trackAppOpen } from "@mindfulverse/core/analytics";
 import { wireCircleReflections } from "@mindfulverse/core/circles";
 import { allowFeelingSharing } from "@mindfulverse/core/feelingCloud";
 import { recordVisit } from "@mindfulverse/core/progress";
@@ -16,10 +15,29 @@ import { BrowserRouter } from "react-router-dom";
 
 import App from "./App";
 import ErrorBoundary from "./components/ErrorBoundary";
+import { hideAddressDetails } from "./lib/countedAddress";
 import { moveToNewAddress } from "./lib/move";
 import { applyTheme, getTheme } from "./lib/theme";
 
 import "./index.css";
+
+const IDLE_FALLBACK_MS = 2000;
+
+/** After the page has loaded and the browser has nothing else to do. */
+function whenIdle(run: () => void): void {
+  const schedule = () => {
+    if ("requestIdleCallback" in window) {
+      requestIdleCallback(run, { timeout: IDLE_FALLBACK_MS });
+    } else {
+      setTimeout(run, IDLE_FALLBACK_MS);
+    }
+  };
+  if (document.readyState === "complete") {
+    schedule();
+  } else {
+    window.addEventListener("load", schedule, { once: true });
+  }
+}
 
 /** Everything that starts the app. Runs only when the page is staying. */
 function boot() {
@@ -37,14 +55,14 @@ function boot() {
   }
 
   applyTheme(getTheme()); // index.html sets data-theme; this also syncs the status-bar colour
-  trackAppOpen();
   // Only the live site, opened by a person, counts toward the launch test.
   const countVisit = isCountedWebVisit(
     window.location.hostname,
     navigator.webdriver === true
   );
   if (countVisit) {
-    pingActiveDay("web");
+    // Sending it loads the account code, so it waits until the page is drawn.
+    whenIdle(() => pingActiveDay("web"));
   }
   // The same rule keeps test and preview browsers out of the feelings cloud.
   allowFeelingSharing(countVisit);
@@ -59,7 +77,8 @@ function boot() {
       }
     }
   });
-  inject(); // Vercel visit analytics — anonymous page views, no cookies
+  // Vercel visit analytics: anonymous page views, no cookies
+  inject({ beforeSend: hideAddressDetails });
   initSync();
   wireCircleReflections();
 
@@ -80,20 +99,15 @@ function boot() {
     </React.StrictMode>
   );
 
-  // Dismiss the inline splash once the app has painted — but hold it on screen
-  // for a minimum beat so the mark registers instead of blinking away.
-  const SPLASH_MIN_MS = 1400;
+  // Dismiss the inline splash as soon as the app has painted. It used to stay
+  // for at least 1.4 s, which held back the page and ate the first taps.
   requestAnimationFrame(() => {
     const splash = document.querySelector("#splash");
     if (!splash) {
       return;
     }
-    const elapsed = performance.now();
-    const wait = Math.max(0, SPLASH_MIN_MS - elapsed);
-    setTimeout(() => {
-      splash.classList.add("done");
-      setTimeout(() => splash.remove(), 450);
-    }, wait);
+    splash.classList.add("done");
+    setTimeout(() => splash.remove(), 450);
   });
 }
 

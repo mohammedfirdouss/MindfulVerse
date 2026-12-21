@@ -6,13 +6,12 @@
 // throws and never blocks saving.
 import { randomId } from "./installId";
 import { FEELINGS, MAX_FEELINGS } from "./reflectionPrompts";
-import { insforge, insforgePublicConfig } from "./sync/insforge";
+import { backend } from "./sync/backend";
 
 export const CLOUD_OPT_IN_KEY = "mindfulverse.feelingCloud.v1";
 /** A random id used only by the cloud, so its rows can't be joined to the
  *  install id other anonymous signals send. */
 export const CLOUD_ID_KEY = "mindfulverse.feelingCloudId.v1";
-const TRAILING_SLASHES = /\/+$/u;
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 export const CLOUD_MIN_READERS = 10;
@@ -20,7 +19,7 @@ export const CLOUD_TIMEOUT_MS = 8000;
 const SURAH_COUNT = 114;
 
 export const CLOUD_COPY = {
-  offline: "The cloud couldn't load. Check your connection and try again.",
+  offline: "The cloud couldn’t load. Check your connection and try again.",
   optIn: "Add my feelings to the anonymous cloud",
   optInHelp: "Only the words you tap are shared, never what you write.",
   retry: "Try again",
@@ -61,6 +60,17 @@ export function getFeelingCloudId(): string {
   return id;
 }
 
+/** Unticks the box and forgets the cloud's random id, so the next person on
+ *  this device chooses for themselves and is counted apart. */
+export function forgetCloudChoice(): void {
+  setCloudOptIn(false);
+  try {
+    localStorage.removeItem(CLOUD_ID_KEY);
+  } catch {
+    /* storage blocked */
+  }
+}
+
 // Off until the app says otherwise. Like the "opened today" ping, only the
 // live site (not a dev server, preview or test browser) and release builds
 // write to the shared table, so test runs never pollute real clouds.
@@ -91,30 +101,13 @@ export type FetchFeelingCloud = (
   surah: number
 ) => Promise<{ data: unknown; error: unknown }>;
 
-// A plain request with the public anon key, not the shared SDK client: the
-// client attaches a signed-in reader's access token, which would tie the
-// anonymous row to their account.
-const sendToInsforge: SendSurahFeeling = async (row) => {
-  const { anonKey, baseUrl } = insforgePublicConfig();
-  if (!(anonKey && baseUrl)) {
-    return new Error("InsForge is not configured");
-  }
-  const res = await fetch(
-    `${baseUrl.replace(TRAILING_SLASHES, "")}/api/database/records/surah_feelings`,
-    {
-      body: JSON.stringify([row]),
-      headers: {
-        Authorization: `Bearer ${anonKey}`,
-        "Content-Type": "application/json",
-      },
-      method: "POST",
-    }
-  );
-  return res.ok ? null : { code: String(res.status), statusCode: res.status };
-};
+const sendToServer: SendSurahFeeling = async (row) =>
+  await backend.insertAnonymously("surah_feelings", { ...row });
 
-const fetchFromInsforge: FetchFeelingCloud = async (surah) =>
-  await insforge.database.rpc("surah_feeling_cloud", { p_surah: surah });
+const fetchFromServer: FetchFeelingCloud = async (surah) => {
+  const db = await backend.database();
+  return await db.rpc("surah_feeling_cloud", { p_surah: surah });
+};
 
 function isSurah(n: number): boolean {
   return Number.isInteger(n) && n >= 1 && n <= SURAH_COUNT;
@@ -134,7 +127,7 @@ function approvedWords(feelings: readonly string[]): string[] {
 export async function shareFeelings(
   surah: number,
   feelings: readonly string[],
-  send: SendSurahFeeling = sendToInsforge
+  send: SendSurahFeeling = sendToServer
 ): Promise<void> {
   try {
     if (!(sharingAllowed && getCloudOptIn() && isSurah(surah))) {
@@ -187,7 +180,7 @@ function toTotals(data: unknown): FeelingTotal[] {
  */
 export async function fetchFeelingCloud(
   surah: number,
-  fetchCloud: FetchFeelingCloud = fetchFromInsforge,
+  fetchCloud: FetchFeelingCloud = fetchFromServer,
   timeoutMs: number = CLOUD_TIMEOUT_MS
 ): Promise<FeelingCloud> {
   if (!isSurah(surah)) {

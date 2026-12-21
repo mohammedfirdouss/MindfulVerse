@@ -1,7 +1,7 @@
 // The text of a shared verse, the same from web and Android: the verse, where
 // it is from, the translator's credit (the licence asks for it wherever the
 // translation goes) and a link that opens the verse in the reader.
-import { TRANSLATION_CREDIT } from "./translation";
+import { TRANSLATOR } from "./translation";
 import type { Ayah } from "./types";
 
 export const SITE_ORIGIN = "https://mindfulverse.app";
@@ -11,19 +11,32 @@ export function verseUrl(a: Pick<Ayah, "surah" | "ayah">): string {
   return `${SITE_ORIGIN}/read/${a.surah}?v=${a.ayah}`;
 }
 
+/** Speech can run over several verses, so one verse alone may open a quotation
+ *  it doesn't close, or close one it didn't open. Adds only the missing mark;
+ *  the licence doesn't allow changing the words. */
+export function withWholeQuotes(translation: string): string {
+  const marks: string[] = translation.match(/[“”]/gu) ?? [];
+  // A few verses end with “ where ” was meant.
+  if (translation.endsWith("“")) {
+    marks[marks.length - 1] = "”";
+  }
+  // 27:69 lacks the mark after its "Say,", not one before it.
+  const opening =
+    marks[0] === "”" && !translation.startsWith("Say,") ? "“" : "";
+  const closing = marks.at(-1) === "“" ? "”" : "";
+  return `${opening}${translation}${closing}`;
+}
+
 /** `surahName` is left out when the surah list hasn't loaded in time. */
 export function verseShareText(
   a: Pick<Ayah, "arabic" | "translation" | "surah" | "ayah">,
   surahName?: string
 ): string {
-  const reference = surahName
-    ? `Qur’an, ${surahName} ${a.surah}:${a.ayah}`
-    : `Qur’an ${a.surah}:${a.ayah}`;
+  const reference = `${surahName ?? "Qur’an"} ${a.surah}:${a.ayah}`;
   return [
     a.arabic,
-    `“${a.translation}”`,
-    `${reference}\n${TRANSLATION_CREDIT}`,
-    `Read it on MindfulVerse:\n${verseUrl(a)}`,
+    withWholeQuotes(a.translation),
+    `${reference}, translated by ${TRANSLATOR}\n${verseUrl(a)}`,
   ].join("\n\n");
 }
 

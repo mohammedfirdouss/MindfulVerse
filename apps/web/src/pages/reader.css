@@ -1,393 +1,519 @@
-/* Read index (Reader.tsx) and the surah reader (Surah.tsx).
-   Mirrors apps/mobile: app/(tabs)/read.tsx + src/components/Reader/IndexRows.tsx. */
+/* The Read index (Reader.tsx) and the surah and juz readers. */
 
-/* --- Continue reading: a cloth panel, the whole panel is the link --- */
-.continue-cloth {
+.read-top {
   display: flex;
-  align-items: center;
-  gap: 14px;
-  text-decoration: none;
-  transition: transform 0.15s var(--ease-out, ease);
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
 }
-.cloth.continue-cloth {
-  color: var(--on-cloth);
+.read-top p {
+  margin: 4px 0 0;
 }
-.continue-cloth:active {
-  transform: scale(0.98);
-}
-.continue-cloth .continue-text {
-  flex: 1;
-  min-width: 0;
-}
-.continue-cloth .continue-name {
-  display: block;
-  font-size: 1.25rem;
-  font-weight: 600;
-  line-height: 1.35;
-  margin-top: 2px;
-  color: var(--on-cloth);
-}
-.continue-cloth .cloth-soft {
-  display: block;
-  font-size: 0.92rem;
-  line-height: 1.4;
-}
-.continue-cloth svg {
+.read-search-link {
   flex: none;
-  color: var(--on-cloth);
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: -6px -11px 0 0;
 }
-@media (prefers-reduced-motion: reduce) {
-  .continue-cloth:active {
-    transform: none;
-  }
+.stack > .read-links {
+  margin-top: 8px;
 }
-
-/* --- Search field --- */
-.index-search {
-  width: 100%;
-  padding: 12px 14px;
-  border-radius: var(--radius);
-  border: 1px solid var(--line);
-  background: var(--cotton-raised);
-  color: var(--ink);
-  font: inherit;
-}
-
-/* --- Index rows: light rows, hairlines start under the text column --- */
-.index-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.index-list > li + li {
-  position: relative;
-}
-.index-list > li + li::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  right: 0;
-  left: 54px;
-  height: 1px;
-  background: var(--line);
-}
-
-.index-row {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 12px 8px;
-  margin: 0 -8px;
-  border-radius: 8px;
-  color: var(--ink);
-  transition: background 0.15s ease;
-}
-.index-row:hover,
-.index-row:active {
-  background: var(--indigo-wash);
-}
-.index-row:focus-visible {
-  outline-offset: 0;
-  border-radius: 8px;
-}
-.index-row .row-text {
-  flex: 1;
-  min-width: 0;
-}
-.index-row .row-title {
-  display: block;
-  font-weight: 600;
-  font-size: 1.03rem;
-  line-height: 1.4;
-}
-.index-row .row-meta {
-  display: block;
-  font-size: 0.85rem;
-  line-height: 1.4;
-  color: var(--ink-faint);
-}
-.index-row .row-arabic {
-  flex: none;
-  max-width: 40%;
-  font-family: var(--font-arabic);
-  font-size: 1.4rem;
-  line-height: 1.8;
-  color: var(--indigo-deep);
-  direction: rtl;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* --- Juz rows --- */
-.juz-row {
-  padding: 12px 0;
-}
-.juz-row .index-row {
-  display: block;
-  padding-top: 4px;
-  padding-bottom: 4px;
-}
-.juz-row .row-head {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-.juz-row .row-meta > span {
-  white-space: nowrap;
-}
-.juz-row .juz-open {
-  display: block;
-  margin-left: 54px;
-  font-family: var(--font-arabic);
-  font-size: 1.3rem;
-  line-height: 1.9;
-  color: var(--indigo-deep);
-  direction: rtl;
-  text-align: right;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.hizb-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 4px 0 0 54px;
-  padding: 0;
-}
-.hizb-pill {
-  display: inline-block;
-  padding: 3px 12px;
-  border: 1px solid var(--line-strong);
-  border-radius: 14px;
-  background: var(--cotton-raised);
-  color: var(--indigo);
-  font-size: 0.85rem;
-  line-height: 1.45;
-  transition: background 0.15s ease;
-}
-.hizb-pill:hover,
-.hizb-pill:active {
-  background: var(--indigo-wash);
-}
-.hizb-pill:focus-visible {
-  border-radius: 14px;
-}
-
-/* --- Surah reader --- */
-.surah-plate {
-  margin-top: 14px;
-}
-/* One quiet row under the title plate: just two small buttons, right-aligned. */
-.surah-toolbar {
+.read-link {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 6px 0 2px;
-  margin-bottom: 0;
-}
-/* Translation / Reading, in plain sight: one quiet two-option switch. */
-.view-switch {
-  display: inline-flex;
-  padding: 3px;
-  gap: 2px;
-  border: 1px solid var(--line-strong);
-  border-radius: 6px;
-  background: var(--cotton-raised);
-}
-.view-switch-btn {
-  min-height: 38px;
-  padding: 0 14px;
-  font: inherit;
-  font-size: 0.92rem;
-  cursor: pointer;
-  border: none;
-  border-radius: 4px;
-  background: none;
-  color: var(--ink-soft);
-  transition:
-    background-color 140ms ease,
-    color 140ms ease;
-}
-.view-switch-btn[aria-pressed="true"] {
-  background: var(--indigo-wash);
-  color: var(--indigo);
+  min-height: 44px;
   font-weight: 500;
 }
-.reader-tools {
-  display: flex;
-  align-items: center;
-  gap: 4px;
+.read-link svg {
+  flex: none;
 }
-.reader-tool {
-  position: relative;
-  width: 44px;
-  height: 44px;
+.read-word {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
   background: none;
-  border: none;
-  border-radius: 50%;
-  cursor: pointer;
   color: var(--indigo);
-  font-family: var(--font-read);
-  transition:
-    background 0.15s ease,
-    transform 0.15s var(--ease-out, ease);
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
 }
-.reader-tool:hover {
-  background: var(--indigo-wash);
-}
-.reader-tool:active {
-  transform: scale(0.94);
-}
-.reader-tool svg {
-  position: absolute;
-}
-.reader-tool-hash {
-  position: relative;
-  font-size: 0.9rem;
-  font-weight: 600;
-  line-height: 1;
-}
-.reader-tool-aa > span {
-  font-size: 1.12rem;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  line-height: 1;
-}
-@media (prefers-reduced-motion: reduce) {
-  .reader-tool:active {
-    transform: none;
+@media (hover: hover) {
+  .read-link:hover,
+  .read-word:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
 }
 
-/* Text size sheet and the go-to-verse sheet. */
-.display-choices {
-  display: flex;
-  flex-direction: column;
-  gap: 22px;
-}
-.display-choice-label {
-  margin: 0 0 8px;
-  font-size: 0.88rem;
-  font-weight: 600;
-  color: var(--ink-soft);
-}
-.display-choice .reading-controls {
-  gap: 0;
-}
-.display-choice .size-btn {
-  min-height: 44px;
-  min-width: 52px;
-  padding: 8px 16px;
-}
-.display-done {
-  margin-top: 26px;
-}
-.jump-row {
-  display: flex;
-  gap: 10px;
-  align-items: stretch;
-}
-.jump-row .field-input {
-  width: 120px;
-  flex: none;
-  font-size: 1.05rem;
-}
-.jump-row .btn {
-  padding: 10px 22px;
-}
-.surah-opening .dye-rule,
-.dye-rule.reading-rule {
-  margin: 10px 0 0;
-}
-.surah-opening .arabic {
-  text-align: center;
-  padding: 10px 0 4px;
-  margin: 0;
-}
-
-.jump-row .field-input {
-  -moz-appearance: textfield;
-  appearance: textfield;
-}
-.jump-row .field-input::-webkit-outer-spin-button,
-.jump-row .field-input::-webkit-inner-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
-}
-
-.reader-links {
+/* Underlined tabs, with room for tools at the end of the same line. */
+.read-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 18px;
-  margin: 10px 0 0;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0 12px;
+  border-bottom: 1px solid var(--line-strong);
 }
-
-/* The surah as titled passages: a folded list under the toolbar. */
-.passage-map {
-  margin: 2px 0 4px;
-}
-.passage-map summary {
-  min-height: 44px;
+.read-tabs-group {
   display: flex;
-  align-items: center;
-  cursor: pointer;
-  font-weight: 600;
-  color: var(--indigo);
+  flex-wrap: wrap;
+  gap: 0 24px;
 }
-.passage-map ol {
-  list-style: none;
-  margin: 0 0 10px;
-  padding: 0;
-  display: grid;
-  gap: 2px;
-}
-.passage-map button {
-  display: grid;
-  gap: 2px;
-  width: 100%;
-  min-height: 44px;
-  padding: 8px 10px;
+.read-tab {
+  position: relative;
+  min-height: 46px;
+  margin-bottom: -1px;
+  padding: 4px 0;
   border: 0;
-  border-radius: 6px;
+  border-bottom: 3px solid transparent;
   background: none;
-  color: inherit;
+  color: var(--ink-faint);
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
-/* Only where there is a real pointer: on a touch screen :hover sticks to the
-   last row touched. */
+/* A wider touch area than a short word such as "Juz". */
+.read-tab::after {
+  content: "";
+  position: absolute;
+  inset: 0 -11px;
+}
+.read-tab[aria-pressed="true"] {
+  border-color: var(--indigo);
+  color: var(--indigo-deep);
+  font-weight: 600;
+}
+.read-tools {
+  display: flex;
+  align-items: center;
+  margin-right: -9px;
+}
+.read-tool {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--indigo);
+  font: 600 1.1rem/1 var(--font-read);
+  cursor: pointer;
+}
+.read-tool .star-num {
+  font-size: 0.5em;
+}
+
+/* A line underneath, not a box. */
+.read-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid var(--line-strong);
+  color: var(--ink-faint);
+}
+.read-field:focus-within {
+  border-color: var(--indigo);
+  box-shadow: 0 1px 0 var(--indigo);
+}
+.read-field svg {
+  flex: none;
+}
+.read-field input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  appearance: none;
+}
+.read-field input::placeholder {
+  color: var(--ink-faint);
+  opacity: 1;
+}
+
+.stack > .read-list {
+  margin-top: 0;
+}
+.read-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.read-list > li {
+  border-bottom: 1px solid var(--line);
+}
+.read-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 14px;
+  padding: 11px 0;
+  color: var(--ink);
+}
+.read-row-text {
+  flex: 1 1 7rem;
+  min-width: 0;
+}
+.read-row-title,
+.read-row-meta {
+  display: block;
+  line-height: 1.4;
+}
+.read-row-title {
+  font-size: 1.03rem;
+  font-weight: 600;
+  color: var(--indigo-deep);
+}
+.read-row-meta {
+  font-size: 0.88rem;
+  color: var(--ink-faint);
+}
+/* A surah and its verse stay on one line. */
+.read-row-meta > span {
+  display: inline-block;
+}
+.read-row-arabic {
+  max-width: 100%;
+  margin-left: auto;
+  font-family: var(--font-arabic);
+  font-size: 1.4rem;
+  line-height: 1.8;
+  text-align: right;
+  color: var(--indigo-deep);
+}
 @media (hover: hover) {
-  .passage-map button:hover {
-    background: var(--indigo-wash);
+  .read-row:hover .read-row-title {
+    color: var(--indigo);
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
 }
-.passage-map button:focus-visible {
-  outline: 2px solid var(--indigo);
-  outline-offset: 1px;
+.read-juz .read-row {
+  padding-bottom: 0;
 }
-.passage-range {
+.read-hizbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+  margin: 0;
+}
+.read-juz .read-hizbs {
+  padding: 0 0 4px 56px;
+}
+
+/* --- The surah and juz readers --- */
+.read-title {
+  padding: 14px 0 10px;
+  text-align: center;
+}
+.read-title-arabic {
+  font-family: var(--font-arabic);
+  font-size: 2.5rem;
+  line-height: 1.7;
+  color: var(--indigo-deep);
+}
+.read-title h1 {
+  font-size: 1.4rem;
+  line-height: 1.3;
+}
+.read-title p {
+  margin: 2px 0 0;
+  font-size: 0.94rem;
+}
+.read-juz-title {
+  margin-bottom: 8px;
+}
+.read-juz-title .eyebrow {
+  margin: 14px 0 0;
+}
+.read-juz-title h1 {
+  margin: 2px 0 4px;
+}
+.read-juz-title .soft {
+  margin: 0;
+}
+.read-basmalah.arabic {
+  margin: 0;
+  padding: 4px 0;
+  text-align: center;
+}
+.read-verse-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.read-verse-head::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+.read-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 24px;
+}
+.read-next {
+  padding: 20px 0 8px;
+}
+.read-missing {
+  margin-top: 12px;
+  font-size: 0.9rem;
+}
+
+/* --- Text size and go to a verse --- */
+.read-sizes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0 28px;
+  border-bottom: 1px solid var(--line-strong);
+}
+.read-sizes .read-tab {
+  min-width: 44px;
+  text-align: center;
+}
+.read-done {
+  margin-top: 14px;
+}
+.read-jump-label {
+  display: block;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+.read-jump-field {
+  max-width: 260px;
+}
+.read-jump-field input {
+  font-size: 1.1rem;
+  appearance: textfield;
+}
+.read-jump-field input::-webkit-outer-spin-button,
+.read-jump-field input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.read-field .read-word {
+  flex: none;
+  justify-content: flex-end;
+  font-weight: 600;
+}
+.read-jump-hint {
+  margin: 8px 0 0;
+}
+
+/* --- Contents: two columns, each scrolling on its own, phones included --- */
+.contents {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 14px;
+}
+.contents-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.contents-col + .contents-col {
+  border-left: 1px solid var(--line);
+  padding-left: 14px;
+}
+.contents-head {
+  margin: 0 0 4px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+.contents-search {
+  margin-bottom: 6px;
+}
+.contents-search input {
+  font-size: 16px;
+}
+.contents-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  height: min(52dvh, 460px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.contents-item {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  line-height: 1.35;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.contents-item[aria-pressed="true"] {
+  color: var(--indigo-deep);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+@media (hover: hover) {
+  .contents-item:hover {
+    color: var(--indigo);
+  }
+}
+.contents-item:focus-visible {
+  outline-offset: -2px;
+}
+.contents-range {
+  font-weight: 500;
+}
+.contents-title {
   font-size: 0.82rem;
   color: var(--ink-faint);
 }
-.passage-map .passage-title {
+.contents-empty {
+  padding: 8px 0;
+}
+.contents-credit {
+  margin: 12px 0 0;
+  font-size: 0.8rem;
+}
+
+/* --- Recitation --- */
+/* A slim solid bar at the foot of the reading column, above the phone's tab
+   bar. The page keeps scroll targets clear of it (--dock-room, set by
+   RecitationDock). */
+html {
+  scroll-padding-bottom: var(--dock-room, 0px);
+}
+.listen-dock {
+  position: sticky;
+  bottom: calc(72px + env(safe-area-inset-bottom));
+  z-index: 15;
+  margin: 16px -22px 0;
+  padding: 8px 22px;
+  background: var(--cotton-raised);
+  border-top: 1px solid var(--line);
+  /* Fills the gap down to the tab bar, or the foot of the window. */
+  box-shadow: 0 56px 0 var(--cotton-raised);
+}
+@media (max-width: 719px) {
+  .listen-dock {
+    margin-inline: -18px;
+    padding-inline: 18px;
+  }
+}
+@media (min-width: 900px) {
+  .listen-dock {
+    bottom: 16px;
+  }
+}
+.listen-note {
+  margin: 0 0 6px;
+  font-size: 0.9rem;
   line-height: 1.4;
 }
-.passage-map .passage-untitled {
+/* Kept in the page (not display: none) so the message is announced. */
+.listen-note:empty {
+  margin: 0;
+}
+.listen-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px 8px;
+}
+.listen-row > .read-word {
+  margin-right: 8px;
+}
+.listen-row > :first-child {
+  margin-right: auto;
+}
+.listen-line {
+  flex: 1 1 5rem;
+  margin: 0;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--indigo-deep);
+}
+.listen-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 16px;
+}
+.listen-reciter {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 6px;
+  max-width: 100%;
+  font-size: 0.88rem;
+  color: var(--ink-soft);
+}
+.listen-reciter select {
+  max-width: 100%;
+  min-height: 44px;
+  padding: 4px 18px 4px 0;
+  border: 0;
+  border-radius: 0;
+  appearance: none;
+  background:
+    linear-gradient(45deg, transparent 50%, currentColor 50%) calc(100% - 5px)
+      52% / 5px 5px no-repeat,
+    linear-gradient(135deg, currentColor 50%, transparent 50%) 100% 52% / 5px
+      5px no-repeat;
+  color: var(--indigo);
+  font: 500 0.95rem/1.3 var(--font-read);
+  cursor: pointer;
+}
+.listen-reciter option {
+  background: var(--cotton-raised);
+  color: var(--ink);
+}
+.listen-credit {
+  flex: 1 1 220px;
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.4;
   color: var(--ink-faint);
-  font-weight: 400;
 }
-.passage-credit {
-  margin: 24px 0 0;
-  font-size: 0.85rem;
+.verse.reciting {
+  background: var(--indigo-wash);
+  margin-inline: -12px;
+  padding-inline: 12px;
+  border-radius: var(--radius);
 }
-.passage-map .passage-credit {
-  margin: 0 0 12px;
-  padding: 0 10px;
+.rv.reciting {
+  background: var(--indigo-wash);
+}
+/* The word being recited: a firm underline in the verse's wash. */
+.word-now {
+  color: var(--indigo);
+  border-radius: 3px;
+  box-shadow: inset 0 -0.12em var(--indigo);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }

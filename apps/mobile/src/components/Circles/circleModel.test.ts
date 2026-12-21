@@ -9,12 +9,13 @@ import {
   circleSummary,
   CREATED_LINE,
   deleteLine,
-  filterSurahs,
   fittingVerse,
   INVITE_FULL_NOTE,
   inviteMessage,
   inviteUrl,
-  passageOptionLabel,
+  leadCircle,
+  passagePlace,
+  passageRows,
   portionChoiceLabel,
   portionChoices,
   portionValue,
@@ -51,7 +52,6 @@ function deps(over: Partial<LinkDeps> = {}): LinkDeps {
     fetch: vi.fn(async () => ({ ok: true as const, value: circle })),
     full: vi.fn(() => false),
     join: vi.fn(() => true),
-    leave: vi.fn(),
     setSurah: vi.fn(),
     ...over,
   };
@@ -66,7 +66,7 @@ describe(inviteUrl, () => {
 describe(inviteMessage, () => {
   it("names the circle, surah and focus verse, link last", () => {
     expect(inviteMessage(circle, surahs)).toBe(
-      "Read Al-Kahf, from verse 10, with “Friday friends” on MindfulVerse.\nhttps://mindfulverse.app/circle/abc234"
+      "Read Al-Kahf, verse 10, with “Friday friends” on MindfulVerse.\nhttps://mindfulverse.app/circle/abc234"
     );
   });
 
@@ -114,15 +114,6 @@ describe(portionValue, () => {
     expect(portionValue({ verse: 7, verseEnd: 7 })).toBe("7");
     expect(portionValue({ verse: 7, verseEnd: 12 })).toBe("7-12");
   });
-
-  it("labels a passage", () => {
-    expect(passageOptionLabel({ from: 7, theme: "The cave", to: 12 })).toBe(
-      "Verses 7 to 12: The cave"
-    );
-    expect(passageOptionLabel({ from: 3, theme: "One", to: 3 })).toBe(
-      "Verse 3: One"
-    );
-  });
 });
 
 describe(portionChoices, () => {
@@ -137,7 +128,7 @@ describe(portionChoices, () => {
 
   it("keeps a portion that isn't a passage as its own choice", () => {
     expect(portionChoices(passages, "10")[1]).toStrictEqual({
-      label: "From verse 10",
+      label: "Verse 10",
       value: "10",
     });
     expect(portionChoices(passages, "3-5")[1]).toStrictEqual({
@@ -258,16 +249,6 @@ describe(fittingVerse, () => {
   });
 });
 
-describe(filterSurahs, () => {
-  const list = [...surahs.values()];
-
-  it("matches by name or exact number", () => {
-    expect(filterSurahs(list, "kah").map((s) => s.number)).toStrictEqual([18]);
-    expect(filterSurahs(list, "1").map((s) => s.number)).toStrictEqual([1]);
-    expect(filterSurahs(list, " ")).toHaveLength(3);
-  });
-});
-
 describe(resolveCircleLink, () => {
   it("joins a named circle and opens its focus verse", async () => {
     const d = deps();
@@ -277,7 +258,6 @@ describe(resolveCircleLink, () => {
       verse: 10,
     });
     expect(d.join).toHaveBeenCalledWith(circle);
-    expect(d.leave).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -293,26 +273,26 @@ describe(resolveCircleLink, () => {
     expect(d.fetch).toHaveBeenCalledWith("abc234");
   });
 
-  it("keeps old numeric links as surah links and leaves a named circle", async () => {
+  it("keeps old numeric links as surah links and stays in your circles", async () => {
     const d = deps();
     await expect(resolveCircleLink("94", d)).resolves.toStrictEqual({
       kind: "tadabbur",
       surah: 94,
       verse: null,
     });
-    expect(d.leave).toHaveBeenCalledOnce();
     expect(d.setSurah).toHaveBeenCalledWith(94);
     expect(d.fetch).not.toHaveBeenCalled();
   });
 
-  it("goes home for a link that is neither", async () => {
+  it("says a link that is neither isn't a circle link", async () => {
     const d = deps();
-    await expect(resolveCircleLink("nope!", d)).resolves.toStrictEqual({
-      kind: "home",
-    });
-    await expect(resolveCircleLink("115", d)).resolves.toStrictEqual({
-      kind: "home",
-    });
+    const bad = {
+      kind: "failed",
+      message: "This isn’t a circle link.",
+      retry: false,
+    };
+    await expect(resolveCircleLink("nope!", d)).resolves.toStrictEqual(bad);
+    await expect(resolveCircleLink("115", d)).resolves.toStrictEqual(bad);
   });
 
   it("doesn't join a fourth circle", async () => {
@@ -334,17 +314,60 @@ describe(resolveCircleLink, () => {
     });
     await expect(resolveCircleLink("abc234", d)).resolves.toStrictEqual({
       kind: "failed",
-      message: "This circle isn't available any more.",
+      message: "This circle isn’t available any more.",
       retry: false,
     });
     expect(d.join).not.toHaveBeenCalled();
   });
 });
 
+describe("passages reached", () => {
+  // Verses 6 to 8 have no passage in the source.
+  const themed = [
+    { from: 1, theme: "one", to: 5 },
+    { from: 9, theme: "two", to: 20 },
+    { from: 21, theme: "three", to: 110 },
+  ];
+  const at = (verse: number | null, verseEnd: number | null = null) =>
+    passagePlace(themed, { surah: 18, verse, verseEnd }, 110);
+
+  it("counts the passage the circle is on, gaps included", () => {
+    expect(at(1, 5)).toStrictEqual({ number: 1, total: 4 });
+    expect(at(6, 8)).toStrictEqual({ number: 2, total: 4 });
+    expect(at(9, 20)).toStrictEqual({ number: 3, total: 4 });
+  });
+
+  it("places a verse inside a passage", () => {
+    expect(at(30)).toStrictEqual({ number: 4, total: 4 });
+  });
+
+  it("says nothing when the place isn't known", () => {
+    expect(at(null)).toBeNull();
+    expect(at(200)).toBeNull();
+    expect(passagePlace([], circle, 110)).toBeNull();
+    expect(passagePlace(themed, circle, undefined)).toBeNull();
+  });
+
+  it("shows every row up to 30 passages, then only the current one", () => {
+    expect(passageRows({ number: 9, total: 30 }, 6)).toHaveLength(5);
+    expect(passageRows({ number: 12, total: 31 }, 6)).toStrictEqual([
+      [7, 8, 9, 10, 11, 12],
+    ]);
+    expect(passageRows({ number: 31, total: 31 }, 6)).toStrictEqual([[31]]);
+  });
+
+  it("leads with the first owned circle that has a next week", () => {
+    const own = { ...circle, code: "own234", verse: 1, verseEnd: 5 };
+    const done = { ...circle, code: "end234", verse: 21, verseEnd: 110 };
+    const all = new Map([[18, themed]]);
+    const entries = circleEntries([circle], [done, own]);
+    expect(leadCircle(entries, all, surahs)).toBe("own234");
+    expect(leadCircle(circleEntries([circle], []), all, surahs)).toBeNull();
+  });
+});
+
 describe("privacy copy", () => {
   it("keeps the agreed line", () => {
-    expect(PRIVACY_LINE).toBe(
-      "Your reflections stay private. Only the surah is shared."
-    );
+    expect(PRIVACY_LINE).toBe("Your reflections stay private.");
   });
 });

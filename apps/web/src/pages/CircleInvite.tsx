@@ -2,19 +2,23 @@ import {
   circlesFull,
   fetchCircle,
   joinCircle,
-  leaveCircle,
   MAX_JOINED_CIRCLES,
+  NOT_A_CIRCLE_LINK,
   parseCircleLink,
 } from "@mindfulverse/core/circles";
 import type { CircleError } from "@mindfulverse/core/circles";
 import { setCircleSurah } from "@mindfulverse/core/circleSurah";
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 
+import Cartouche from "../components/Cartouche";
 import { circleStartPath } from "./home-lead";
 
+import "./circles.css";
+
 // /circle/<code> joins a named circle on this device and opens its surah (at
-// the focus verse, if set). The old /circle/<n> links still remember a surah.
+// the focus verse, if set). The old /circle/<n> links only open that surah;
+// they never take you out of a circle you're in.
 export default function CircleInvite() {
   const { link } = useParams();
   const navigate = useNavigate();
@@ -24,11 +28,10 @@ export default function CircleInvite() {
   useEffect(() => {
     const parsed = parseCircleLink(link);
     if (!parsed) {
-      navigate("/", { replace: true });
+      setError({ kind: "not-found", message: NOT_A_CIRCLE_LINK });
       return;
     }
     if (parsed.kind === "surah") {
-      leaveCircle();
       const n = setCircleSurah(parsed.surah);
       navigate(n === null ? "/" : `/tadabbur/${n}`, { replace: true });
       return;
@@ -72,24 +75,18 @@ export default function CircleInvite() {
       <p className="soft" role="alert">
         {error.message}
       </p>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+      <div className="circle-actions">
         {error.kind === "invalid" && (
-          <Link to="/circles" className="btn">
-            Go to Circles
-          </Link>
+          <Cartouche to="/circles">Go to Circles</Cartouche>
         )}
         {error.kind !== "not-found" && error.kind !== "invalid" && (
-          <button
-            type="button"
-            className="btn"
-            onClick={() => setAttempt((n) => n + 1)}
-          >
+          <Cartouche onClick={() => setAttempt((n) => n + 1)}>
             Try again
-          </button>
+          </Cartouche>
         )}
-        <Link to="/" className="btn secondary">
-          Go to Home
-        </Link>
+        <Cartouche second to="/">
+          Go home
+        </Cartouche>
       </div>
     </div>
   );

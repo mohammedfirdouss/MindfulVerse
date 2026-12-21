@@ -1,5 +1,5 @@
 // Surah tadabbur: ponder a surah one verse at a time. Port of web's
-// pages/SurahTadabbur.tsx (same flow, copy, progress and analytics).
+// pages/SurahTadabbur.tsx (same flow, copy and progress).
 //
 // This is the reminder push target: data.url = "/tadabbur/{surah}?v={ayah}".
 // On a cold start from a notification the params are there on first render;
@@ -8,7 +8,6 @@
 // screen is open) jumps again.
 //
 // Phases: -1 = about the surah, 0..count-1 = a verse, count = completion.
-import { track } from "@mindfulverse/core/analytics";
 import {
   loadSurahAyahs,
   loadSurahInfo,
@@ -16,14 +15,24 @@ import {
   loadSurahTafsir,
   loadTafsirIndex,
 } from "@mindfulverse/core/data";
+import {
+  readIntentionDraft,
+  writeIntentionDraft,
+} from "@mindfulverse/core/drafts";
 import { getEntries } from "@mindfulverse/core/journal";
 import {
-  getSurahTadabbur,
   recordSurahTadabbur,
+  surahResumeAyah,
 } from "@mindfulverse/core/progress";
 import { getSizeKey, scaleFor } from "@mindfulverse/core/readingPrefs";
 import { EMPTY_REFLECTION } from "@mindfulverse/core/reflectionPrompts";
 import type { ReflectionDraft } from "@mindfulverse/core/reflectionPrompts";
+import { draftToAddWords } from "@mindfulverse/core/reflectionView";
+import {
+  loadTadabburDrafts,
+  saveTadabburDraft,
+} from "@mindfulverse/core/tadabburDrafts";
+import { tafsirGroup } from "@mindfulverse/core/tafsirGroup";
 import type {
   Ayah,
   SurahInfo,
@@ -54,7 +63,6 @@ import type {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ActionLink } from "../../src/components/Reader/ActionLink";
-import { TitlePlate } from "../../src/components/Reader/TitlePlate";
 import { FeelingCloud } from "../../src/components/Tadabbur/FeelingCloud";
 import { InfoText } from "../../src/components/Tadabbur/InfoText";
 import {
@@ -66,23 +74,30 @@ import {
 import {
   IntentionField,
   IntentionQuote,
+  keepIntention,
 } from "../../src/components/Tadabbur/IntentionField";
 import {
-  coveringFromIndex,
+  actionRow,
+  HEADING_MAX_SCALE,
+  pageHeading,
+  wordActions,
+} from "../../src/components/Tadabbur/layout";
+import {
   deepLinkPhase,
-  loadTadabburDrafts,
   parseSurahParam,
   resumeAyahFor,
-  saveTadabburDraft,
   verseCount,
 } from "../../src/components/Tadabbur/logic";
 import { ReflectionArea } from "../../src/components/Tadabbur/ReflectionArea";
+import { SurahInBrief } from "../../src/components/Tadabbur/SurahInBrief";
+import { SurahOpening } from "../../src/components/Tadabbur/SurahOpening";
+import { SurahReflection } from "../../src/components/Tadabbur/SurahReflection";
 import { VerseCommentary } from "../../src/components/Tadabbur/VerseCommentary";
 import { VersePicker } from "../../src/components/Tadabbur/VersePicker";
 import { tickSelection } from "../../src/platform/haptics";
 import { useShareVerse } from "../../src/share";
 import { space, useTheme } from "../../src/theme";
-import { ArabicText, Button, Card, Diamond, Text } from "../../src/ui";
+import { ArabicText, Button, CartoucheButton, Star, Text } from "../../src/ui";
 import { FadeRise, useReducedMotion } from "../../src/ui/FadeRise";
 
 type LoadStatus = "loading" | "ready" | "error";
@@ -105,7 +120,11 @@ function leave() {
 }
 
 function TadabburPage() {
-  const params = useLocalSearchParams<{ surah: string; v?: string }>();
+  const params = useLocalSearchParams<{
+    surah: string;
+    v?: string;
+    edit?: string;
+  }>();
   const surahNumber = parseSurahParam(params.surah);
   const validSurah = surahNumber !== null;
   const n = surahNumber ?? 0;
@@ -126,7 +145,6 @@ function TadabburPage() {
   const tafsirPromise = useRef<Promise<SurahTafsir> | null>(null);
 
   const [phase, setPhase] = useState(-1);
-  const started = useRef(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [arabicScale, setArabicScale] = useState(() => scaleFor(getSizeKey()));
   const [, setPageTick] = useState(0);
@@ -138,6 +156,17 @@ function TadabburPage() {
   const drafts = useRef<Record<string, ReflectionDraft> | null>(null);
   if (drafts.current === null) {
     drafts.current = validSurah ? loadTadabburDrafts(n) : {};
+  }
+  // "Add a few words" in the journal: open that reflection to add to, unless
+  // there is already a draft on the verse.
+  const editOpened = useRef(false);
+  if (!editOpened.current) {
+    editOpened.current = true;
+    const verseKey = `${n}:${String(params.v ?? "")}`;
+    const draft = draftToAddWords(getEntries(), params.edit, verseKey);
+    if (draft && !drafts.current[verseKey]) {
+      drafts.current[verseKey] = draft;
+    }
   }
   const onDraft = useCallback(
     (verseKey: string, d: ReflectionDraft) => {
@@ -152,7 +181,7 @@ function TadabburPage() {
   // Re-read on every phase change so returning to the about screen offers the
   // latest resume point, not the one from when the screen opened.
   const saved = useMemo(
-    () => (validSurah ? getSurahTadabbur(n) : undefined),
+    () => (validSurah ? surahResumeAyah(n) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [validSurah, n, phase]
   );
@@ -207,16 +236,22 @@ function TadabburPage() {
   const name = meta?.name ?? `Surah ${n}`;
   const count = ayahs.length;
 
-  const begin = useCallback(
-    (at: number) => {
-      if (!started.current) {
-        track({ sessionId: `surah-${n}`, type: "session_start" });
-        started.current = true;
-      }
-      setPhase(at);
-    },
-    [n]
+  const [intentionDraft, setIntentionDraft] = useState(() =>
+    readIntentionDraft(n)
   );
+  const [intentionFailed, setIntentionFailed] = useState(false);
+
+  // Begin and Continue keep a typed intention; a failed save stays put.
+  function start(at: number) {
+    if (!keepIntention(n, name, intentionDraft)) {
+      setIntentionFailed(true);
+      return;
+    }
+    writeIntentionDraft(n, "");
+    setIntentionDraft("");
+    setIntentionFailed(false);
+    setPhase(at);
+  }
 
   // Deep link (?v=n): start straight at that verse once the surah loads.
   // Keyed on the param's value, so each new `v` is honoured once.
@@ -232,21 +267,25 @@ function TadabburPage() {
     handledV.current = key;
     const at = deepLinkPhase(params.v, count);
     if (at !== null) {
-      begin(at);
+      setPhase(at);
     }
-  }, [status, params.v, count, begin]);
+  }, [status, params.v, count]);
 
-  // Remember the furthest verse pondered (recordSurahTadabbur never regresses).
+  // Remember the verse moved to. Opening one verse for a look isn't counted;
+  // writing on it is (see ReflectionArea).
+  const lastPhase = useRef(-1);
   useEffect(() => {
-    if (status !== "ready" || phase < 0 || count === 0) {
+    const from = lastPhase.current;
+    lastPhase.current = phase;
+    if (from < 0 || phase < 0 || from === phase) {
       return;
     }
     const a = ayahs[Math.min(phase, count - 1)];
-    if (a.surah !== n) {
+    if (a?.surah !== n) {
       return;
     }
-    recordSurahTadabbur(n, a.ayah);
-  }, [phase, status, ayahs, count, n]);
+    recordSurahTadabbur(n, a.ayah, phase >= count);
+  }, [phase, ayahs, count, n]);
 
   // Each verse starts at the top: Next sits below the reflection area.
   const scrollRef = useRef<ScrollViewInstance>(null);
@@ -305,17 +344,14 @@ function TadabburPage() {
       });
   }, [n]);
 
-  const pickVerse = useCallback(
-    (ayah: number) => {
-      setPickerOpen(false);
-      tickSelection();
-      begin(ayah - 1);
-    },
-    [begin]
-  );
+  const pickVerse = useCallback((ayah: number) => {
+    setPickerOpen(false);
+    tickSelection();
+    setPhase(ayah - 1);
+  }, []);
   const closePicker = useCallback(() => setPickerOpen(false), []);
 
-  const share = useShareVerse("tadabbur");
+  const share = useShareVerse();
 
   const openPage = useCallback(() => {
     router.push(surahPageHref(n));
@@ -354,13 +390,13 @@ function TadabburPage() {
 
   if (!validSurah) {
     return page(
-      <Card>
+      <View style={{ gap: space.md }}>
         <Text variant="h2">That surah isn’t here</Text>
         <Text variant="muted">That surah doesn’t exist.</Text>
-        <View style={{ alignItems: "flex-start" }}>
-          <Button kind="secondary" title="Go back" onPress={leave} />
+        <View style={wordActions}>
+          <Button kind="ghost" title="Go back" onPress={leave} />
         </View>
-      </Card>
+      </View>
     );
   }
 
@@ -380,16 +416,19 @@ function TadabburPage() {
 
   if (status === "error" || count === 0) {
     return page(
-      <Card>
+      <View style={{ gap: space.md }}>
         <Text variant="h2">We couldn’t open this surah</Text>
         <Text variant="muted">
           Something interrupted it opening. Try again in a moment.
         </Text>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.md }}>
-          <Button title="Try again" onPress={() => setAttempt((x) => x + 1)} />
-          <Button kind="secondary" title="Go back" onPress={leave} />
+        <View style={actionRow}>
+          <CartoucheButton
+            title="Try again"
+            onPress={() => setAttempt((x) => x + 1)}
+          />
+          <CartoucheButton second title="Go back" onPress={leave} />
         </View>
-      </Card>
+      </View>
     );
   }
 
@@ -400,7 +439,7 @@ function TadabburPage() {
     return page(
       <>
         <FadeRise reduce={reduce} style={{ gap: space.sm }}>
-          <TitlePlate surah={n} name={meta?.name} />
+          <SurahOpening surah={n} name={meta?.name} />
           <Text variant="muted" style={{ textAlign: "center" }}>
             {verseCount(count)}, one at a time.
           </Text>
@@ -410,48 +449,58 @@ function TadabburPage() {
             <InfoText text={info.text} />
           </FadeRise>
         ) : null}
+        <FadeRise reduce={reduce} delay={75}>
+          <SurahInBrief surah={n} ayahCount={count} />
+        </FadeRise>
         <FadeRise reduce={reduce} delay={90}>
           <IntentionField
             surah={n}
-            surahName={name}
-            onSaved={bumpPage}
+            draft={intentionDraft}
+            onDraft={(d) => {
+              writeIntentionDraft(n, d);
+              setIntentionDraft(d);
+              setIntentionFailed(false);
+            }}
+            failed={intentionFailed}
             onFocusInput={onFocusInput}
           />
         </FadeRise>
-        <FadeRise
-          reduce={reduce}
-          delay={120}
-          style={{ flexDirection: "row", flexWrap: "wrap", gap: space.md }}
-        >
-          {resumeAyah === null || resumeAyah === undefined ? (
-            <Button title="Begin pondering" onPress={() => begin(0)} />
-          ) : (
-            <>
-              <Button
-                title={`Continue from verse ${resumeAyah}`}
-                onPress={() => begin(resumeAyah - 1)}
+        <FadeRise reduce={reduce} delay={120} style={{ gap: space.xs }}>
+          <View style={actionRow}>
+            <CartoucheButton
+              title={
+                resumeAyah === null
+                  ? "Begin pondering"
+                  : `Continue from verse ${resumeAyah}`
+              }
+              onPress={() => start(resumeAyah === null ? 0 : resumeAyah - 1)}
+            />
+            {resumeAyah === null || resumeAyah === 1 ? null : (
+              <CartoucheButton
+                second
+                title="Start from verse 1"
+                onPress={() => start(0)}
               />
+            )}
+          </View>
+          <View
+            style={{
+              columnGap: space.md,
+              flexDirection: "row",
+              flexWrap: "wrap",
+              justifyContent: "space-between",
+              marginHorizontal: -5,
+            }}
+          >
+            {showPage ? (
               <Button
                 kind="ghost"
-                title="Start from verse 1"
-                onPress={() => begin(0)}
+                title={surahPageLabel(name)}
+                onPress={openPage}
               />
-            </>
-          )}
+            ) : null}
+          </View>
         </FadeRise>
-        {showPage ? (
-          <FadeRise
-            reduce={reduce}
-            delay={150}
-            style={{ alignItems: "flex-start" }}
-          >
-            <Button
-              kind="ghost"
-              title={surahPageLabel(name)}
-              onPress={openPage}
-            />
-          </FadeRise>
-        ) : null}
       </>
     );
   }
@@ -462,7 +511,13 @@ function TadabburPage() {
     return page(
       <>
         <FadeRise reduce={reduce} style={{ gap: space.sm }}>
-          <Text variant="h1">You’ve sat with all of {name}.</Text>
+          <Text
+            variant="h1"
+            maxFontSizeMultiplier={HEADING_MAX_SCALE}
+            style={pageHeading}
+          >
+            You’ve sat with all of {name}.
+          </Text>
           <Text variant="soft">
             {verseCount(count)}, pondered at your own pace. May what you wrote
             stay with you.
@@ -473,13 +528,9 @@ function TadabburPage() {
             <IntentionQuote label="You began with:" body={intention} />
           </FadeRise>
         ) : null}
-        <FadeRise
-          reduce={reduce}
-          delay={60}
-          style={{ flexDirection: "row", flexWrap: "wrap", gap: space.md }}
-        >
+        <FadeRise reduce={reduce} delay={60} style={actionRow}>
           {n < 114 ? (
-            <Button
+            <CartoucheButton
               title="Next surah"
               onPress={() =>
                 router.replace({
@@ -489,12 +540,22 @@ function TadabburPage() {
               }
             />
           ) : null}
+          <CartoucheButton second title="Done" onPress={leave} />
+        </FadeRise>
+        <FadeRise reduce={reduce} delay={60} style={wordActions}>
           <Button
-            kind="secondary"
+            kind="ghost"
             title={`See your page on ${name}`}
             onPress={openPage}
           />
-          <Button kind="secondary" title="Done" onPress={leave} />
+        </FadeRise>
+        <FadeRise reduce={reduce} delay={75}>
+          <SurahReflection
+            key={n}
+            surah={n}
+            ayahCount={count}
+            onSaved={bumpPage}
+          />
         </FadeRise>
         <FadeRise reduce={reduce} delay={90}>
           <FeelingCloud surah={n} />
@@ -505,21 +566,39 @@ function TadabburPage() {
 
   // One verse per step.
   const a = ayahs[phase];
-  const covering = coveringFromIndex(indexed, a.ayah);
+  const group = tafsirGroup(indexed, ayahs, a.ayah);
 
   return page(
     <>
       <View
         style={{
           alignItems: "center",
+          columnGap: space.sm,
           flexDirection: "row",
-          gap: space.sm,
-          justifyContent: "space-between",
+          flexWrap: "wrap",
+          marginRight: -5,
         }}
       >
-        <Text variant="eyebrow" accessibilityLiveRegion="polite">
-          Verse {phase + 1} of {count}
-        </Text>
+        <View
+          accessible
+          accessibilityRole="text"
+          accessibilityLabel={`Verse ${phase + 1} of ${count}`}
+          accessibilityLiveRegion="polite"
+          style={{
+            backgroundColor: colors.indigoWash,
+            flexBasis: 120,
+            flexGrow: 1,
+            height: 3,
+          }}
+        >
+          <View
+            style={{
+              backgroundColor: colors.indigo,
+              height: 3,
+              width: `${((phase + 1) / count) * 100}%`,
+            }}
+          />
+        </View>
         <Button
           kind="ghost"
           title="Go to a verse"
@@ -541,13 +620,13 @@ function TadabburPage() {
               importantForAccessibility="no-hide-descendants"
               accessibilityElementsHidden
             >
-              <Diamond label={a.ayah} />
+              <Star label={a.ayah} size={42} tone="plain" />
             </View>
-            <Text variant="eyebrow">
+            <Text variant="eyebrow" style={{ flexShrink: 1 }}>
               {name}, {a.verseKey}
             </Text>
             <View
-              style={{ backgroundColor: colors.indigoWash, flex: 1, height: 2 }}
+              style={{ backgroundColor: colors.line, flex: 1, height: 1 }}
             />
           </View>
           <ArabicText
@@ -565,8 +644,7 @@ function TadabburPage() {
 
         <VerseCommentary
           key={a.verseKey}
-          ayah={a}
-          covering={covering}
+          group={group}
           ensureTafsir={ensureTafsir}
           tafsir={tafsir}
           indexUnavailable={indexFailed}
@@ -590,17 +668,15 @@ function TadabburPage() {
         />
       </FadeRise>
 
-      <View
-        style={{ flexDirection: "row", gap: space.md, marginTop: space.md }}
-      >
-        <Button
-          kind="secondary"
-          title="Back"
-          onPress={() => setPhase((p) => Math.max(-1, p - 1))}
-        />
-        <Button
+      <View style={[actionRow, { marginTop: space.md }]}>
+        <CartoucheButton
           title={phase + 1 === count ? "Finish" : "Next verse"}
           onPress={() => setPhase((p) => p + 1)}
+        />
+        <CartoucheButton
+          second
+          title="Back"
+          onPress={() => setPhase((p) => Math.max(-1, p - 1))}
         />
       </View>
 

@@ -38,7 +38,7 @@ $$;
 -- CREATE OR REPLACE keeps the existing privileges; restated so the file
 -- stands on its own.
 REVOKE ALL ON FUNCTION public.api_hit(TEXT, DATE)
-  FROM anon, authenticated, PUBLIC;
+  FROM anonymous, authenticated, PUBLIC;
 
 -- 3. The sync pull reads a user's entries newest first
 --    (packages/core/sync/engine.ts). The (user_id, updated_at) index stays.

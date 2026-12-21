@@ -2,6 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import { verseKeyFor } from "../packages/core/dailyVerse";
 import {
+  SAMPLE_ARABIC,
+  SAMPLE_RESPONSE,
+  SAMPLE_TRANSLATION,
+} from "../packages/core/sampleVerse";
+import {
   TRANSLATION_CREDIT,
   TRANSLATION_LICENSE,
   TRANSLATION_SOURCE_URL,
@@ -12,12 +17,11 @@ import {
   handleDailyVerse,
   isValidTimeZone,
   pickVerse,
-  rpcCount,
   sha256Hex,
 } from "./daily-verse";
 import { localDayIndexInZone } from "./send-reminders";
 
-const API_KEY = "mv_testkey";
+const API_KEY = `mv_${"t".repeat(43)}`;
 const HTTP_OK = 200;
 const LAGOS = "Africa/Lagos";
 const NEW_YORK = "America/New_York";
@@ -373,20 +377,22 @@ describe(pickVerse, () => {
   });
 });
 
-describe(rpcCount, () => {
-  it.each([
-    [5, 5],
-    ["5", 5],
-    [[5], 5],
-    [[{ api_hit: 5 }], 5],
-  ])("reads %j as %i", (input, expected) => {
-    expect(rpcCount(input)).toBe(expected);
+describe("the developers page", () => {
+  it("shows exactly what the API replies", async () => {
+    const { deps } = makeDeps(Date.UTC(2027, 0, 16, 12), {
+      verse: () =>
+        Promise.resolve({
+          arabic: SAMPLE_ARABIC,
+          surahName: "Ash-Sharh",
+          translation: SAMPLE_TRANSLATION,
+        }),
+    });
+    const res = await handleDailyVerse(
+      new Request(`https://api.example.com/?tz=${LAGOS}`, {
+        headers: { Authorization: `Bearer ${API_KEY}` },
+      }),
+      deps
+    );
+    await expect(res.json()).resolves.toStrictEqual(SAMPLE_RESPONSE);
   });
-
-  it.each([[null], [{}], ["x"], [Number.NaN], [[]], [""]])(
-    "throws on %j",
-    (input) => {
-      expect(() => rpcCount(input)).toThrow("unexpected rpc result");
-    }
-  );
 });

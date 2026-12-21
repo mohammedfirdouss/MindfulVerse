@@ -1,6 +1,6 @@
 import { circleMembersLine } from "@mindfulverse/core/circles";
 
-import { useCircleCounts } from "../lib/useCircleWeekCount";
+import { useCircleCounts } from "../lib/useCircleCounts";
 
 import "./week.css";
 

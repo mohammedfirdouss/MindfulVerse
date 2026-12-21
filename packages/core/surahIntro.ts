@@ -16,11 +16,6 @@ export interface IntroSection {
   kind: IntroKind;
 }
 
-export interface IntroBlock {
-  kind: "heading" | "paragraph";
-  text: string;
-}
-
 const WHY_HEADING = "Why it was revealed";
 const WHEN_HEADING = "When it was revealed";
 
@@ -123,22 +118,4 @@ export function introSections(text: string): IntroSection[] {
     ...sections.filter((s) => s.kind === "why"),
     ...sections.filter((s) => s.kind !== "why"),
   ];
-}
-
-/** Sections flattened for rendering: each heading, then its paragraphs, with
- *  a subheading kept inside a background section shown as a heading. */
-export function introBlocks(text: string): IntroBlock[] {
-  const blocks: IntroBlock[] = [];
-  for (const s of introSections(text)) {
-    if (s.heading !== null) {
-      blocks.push({ kind: "heading", text: s.heading });
-    }
-    for (const p of s.paragraphs) {
-      blocks.push({
-        kind: isIntroHeading(p) ? "heading" : "paragraph",
-        text: p,
-      });
-    }
-  }
-  return blocks;
 }

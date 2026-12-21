@@ -1,4 +1,3 @@
-import { track } from "@mindfulverse/core/analytics";
 // The reflection area: four questions (web's SurahTadabbur), asked one at a
 // time like a conversation. Every change is mirrored to the parent, which
 // persists the draft (localStorage over MMKV), so nothing typed is lost.
@@ -8,35 +7,45 @@ import { track } from "@mindfulverse/core/analytics";
 // Keystrokes: the inputs are controlled by state that lives HERE, so a parent
 // re-render can never reset what is being typed. The parent passes `initial`
 // once, and the component is keyed by verse.
+import { parseVerseKey } from "@mindfulverse/core/data";
 import {
   CLOUD_COPY,
   getCloudOptIn,
   setCloudOptIn,
   shareFeelings,
 } from "@mindfulverse/core/feelingCloud";
-import { addEntry } from "@mindfulverse/core/journal";
+import { addEntry, deleteEntry } from "@mindfulverse/core/journal";
+import { recordSurahTadabbur } from "@mindfulverse/core/progress";
 import {
   EMPTY_REFLECTION,
   FEELINGS,
   firstAnsweredStep,
   hasReflection,
   MAX_FEELINGS,
+  NO_FEELING,
+  opensAsFreeWrite,
+  pickFeeling,
   PROMPT_INTRO,
   PROMPTS,
   stepAnswered,
-  toggleFeeling,
+  toggleNoFeeling,
 } from "@mindfulverse/core/reflectionPrompts";
 import type { ReflectionDraft } from "@mindfulverse/core/reflectionPrompts";
+import { viewReflection } from "@mindfulverse/core/reflectionView";
 import { memo, useEffect, useRef, useState } from "react";
-import { Pressable, TextInput, View } from "react-native";
+import { Pressable, View } from "react-native";
 import type { TextInputInstance } from "react-native";
 import Svg, { Path } from "react-native-svg";
 
 import { tapSuccess, tickSelection } from "../../platform/haptics";
 import { fonts, radius, space, useTheme } from "../../theme";
-import { Button, DyeRule, Text } from "../../ui";
-import { useReducedMotion } from "../../ui/FadeRise";
+import { Button, Text } from "../../ui";
+import { ReflectionText } from "../Journal/ReflectionText";
+import { ActionLink } from "../Reader/ActionLink";
+import { wordActions, wordAtEdge } from "./layout";
+import { LineField } from "./LineField";
 import { composeReflection, QUESTIONS, questionStepLabel } from "./logic";
+import { WordChoice, wordChoices } from "./WordChoice";
 
 type Edit = (patch: Partial<ReflectionDraft>) => void;
 
@@ -58,8 +67,8 @@ function StepDiamonds({ step }: { step: number }) {
         <View
           key={q.key}
           style={{
-            backgroundColor: i === step ? colors.kola : "transparent",
-            borderColor: i === step ? colors.kola : colors.lineStrong,
+            backgroundColor: i === step ? colors.indigo : "transparent",
+            borderColor: i === step ? colors.indigo : colors.lineStrong,
             borderWidth: 1.5,
             height: 9,
             transform: [{ rotate: "45deg" }],
@@ -89,128 +98,65 @@ function Prompt({ id, children }: { id: string; children: string }) {
   );
 }
 
+// Below about 60, iOS leaves the hint out of a box that takes several lines.
+const FIELD_HEIGHT = { line: 48, long: 78, short: 64 } as const;
+
 /** One text box. `size` sets its height: a paragraph, a short note, or a
  *  single line (the one-line action). */
 function Field({
-  value,
   onChange,
   label,
   labelledBy,
-  placeholder,
   size,
-  inputRef,
-  onFocusInput,
+  ...rest
 }: {
   value: string;
   onChange: (text: string) => void;
   label: string;
   labelledBy?: string;
   placeholder?: string;
-  size: "long" | "short" | "line";
+  size: keyof typeof FIELD_HEIGHT;
   inputRef?: { current: TextInputInstance | null };
   onFocusInput: (input: TextInputInstance) => void;
 }) {
-  const { colors } = useTheme();
-  const own = useRef<TextInputInstance | null>(null);
-  const [focused, setFocused] = useState(false);
-  const line = size === "line";
-  const minHeight = size === "long" ? 112 : size === "short" ? 76 : 48;
   return (
-    <TextInput
-      ref={(el) => {
-        own.current = el;
-        if (inputRef) {
-          inputRef.current = el;
-        }
-      }}
-      value={value}
+    <LineField
+      {...rest}
       onChangeText={onChange}
-      onFocus={() => {
-        setFocused(true);
-        if (own.current) {
-          onFocusInput(own.current);
-        }
-      }}
-      onBlur={() => setFocused(false)}
-      multiline={!line}
-      textAlignVertical={line ? "center" : "top"}
+      multiline={size !== "line"}
+      minHeight={FIELD_HEIGHT[size]}
       accessibilityLabel={label}
       accessibilityLabelledBy={labelledBy}
-      placeholder={placeholder}
-      placeholderTextColor={colors.inkFaint}
-      selectionColor={colors.indigo}
-      style={{
-        backgroundColor: colors.cottonRaised,
-        borderColor: focused ? colors.indigo : colors.lineStrong,
-        borderRadius: radius.md,
-        borderWidth: 1,
-        color: colors.ink,
-        fontFamily: fonts.read,
-        fontSize: 17,
-        lineHeight: 26,
-        minHeight,
-        paddingBottom: line ? 10 : space.sm + 4,
-        paddingHorizontal: space.md,
-        paddingTop: line ? 10 : space.sm + 4,
-      }}
     />
   );
 }
 
-/** The first question's feeling words: the Check-in pills (outlined, the
- *  chosen ones indigo). Up to MAX_FEELINGS; the rest go quiet once full. */
-function FeelingChips({ feelings, edit }: { feelings: string[]; edit: Edit }) {
-  const { colors } = useTheme();
-  const reduce = useReducedMotion();
+/** The first question's feeling words: the Check-in's words, the
+ *  chosen ones underlined. Up to MAX_FEELINGS; the rest go quiet once full.
+ *  "Nothing in particular" comes last and stands alone: picking it clears
+ *  the feelings, and picking a feeling clears it. */
+function FeelingChips({ draft, edit }: { draft: ReflectionDraft; edit: Edit }) {
+  const { feelings } = draft;
   const full = feelings.length >= MAX_FEELINGS;
   return (
-    <View
-      accessibilityLabel={PROMPTS.feeling}
-      style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}
-    >
+    <View accessibilityLabel={PROMPTS.feeling} style={wordChoices}>
       {FEELINGS.map((word) => {
         const on = feelings.includes(word);
-        const off = full && !on;
         return (
-          <Pressable
+          <WordChoice
             key={word}
-            accessibilityRole="button"
-            accessibilityState={{ disabled: off, selected: on }}
-            disabled={off}
-            onPress={() => {
-              tickSelection();
-              edit({ feelings: toggleFeeling(feelings, word) });
-            }}
-            style={({ pressed }) => ({
-              alignItems: "center",
-              backgroundColor: on
-                ? colors.indigo
-                : pressed
-                  ? colors.indigoWash
-                  : colors.cottonRaised,
-              borderColor: on ? colors.indigo : colors.lineStrong,
-              borderRadius: 999,
-              borderWidth: 1,
-              justifyContent: "center",
-              minHeight: 44,
-              opacity: off ? 0.45 : 1,
-              paddingHorizontal: 14,
-              transform: [{ scale: pressed && !reduce ? 0.97 : 1 }],
-            })}
-          >
-            <Text
-              style={{
-                color: on ? colors.cotton : colors.inkSoft,
-                fontFamily: on ? fonts.readSemiBold : fonts.read,
-                fontSize: 16,
-                lineHeight: 21,
-              }}
-            >
-              {word}
-            </Text>
-          </Pressable>
+            word={word}
+            on={on}
+            off={full && !on}
+            onPress={() => edit(pickFeeling(draft, word))}
+          />
         );
       })}
+      <WordChoice
+        word={NO_FEELING}
+        on={draft.noFeeling}
+        onPress={() => edit(toggleNoFeeling(draft))}
+      />
     </View>
   );
 }
@@ -244,7 +190,7 @@ function CloudOptIn({
         <View
           style={{
             alignItems: "center",
-            backgroundColor: on ? colors.indigo : colors.cottonRaised,
+            backgroundColor: on ? colors.indigo : "transparent",
             borderColor: on ? colors.indigo : colors.lineStrong,
             borderRadius: radius.sm,
             borderWidth: 1.5,
@@ -309,7 +255,7 @@ function QuestionFields({
         <Text variant="muted" style={{ fontSize: 14.5 }}>
           Pick up to three.
         </Text>
-        <FeelingChips feelings={draft.feelings} edit={edit} />
+        <FeelingChips draft={draft} edit={edit} />
         <CloudOptIn on={cloudOptIn} onChange={onCloudOptIn} />
         <Field
           value={draft.feelingNote}
@@ -395,9 +341,17 @@ export const ReflectionArea = memo(
     /** Lets the screen scroll the focused input above the keyboard. */
     onFocusInput: (input: TextInputInstance) => void;
   }) => {
+    const { colors } = useTheme();
     const [draft, setDraft] = useState<ReflectionDraft>(initial);
-    const [status, setStatus] = useState<"idle" | "kept" | "failed">("idle");
+    const [status, setStatus] = useState<"idle" | "failed">("idle");
+    // What was just kept, shown read-only until the reader edits or moves on.
+    const [kept, setKept] = useState<{
+      id: string;
+      body: string;
+      draft: ReflectionDraft;
+    } | null>(null);
     const [step, setStep] = useState(() => firstAnsweredStep(initial));
+    const [writing, setWriting] = useState(() => opensAsFreeWrite(initial));
     const [cloudOptIn, setCloudOptInState] = useState(getCloudOptIn);
     const input = useRef<TextInputInstance | null>(null);
     const moved = useRef(false);
@@ -415,7 +369,7 @@ export const ReflectionArea = memo(
       }
       moved.current = false;
       input.current?.focus();
-    }, [step]);
+    }, [step, writing]);
 
     function edit(patch: Partial<ReflectionDraft>) {
       const next = { ...draft, ...patch };
@@ -440,30 +394,108 @@ export const ReflectionArea = memo(
       if (!entry) {
         return;
       }
+      let saved;
       try {
         // Sync MMKV write; marks the journal dirty for the sync engine. Core's
         // JOURNAL_SAVED_EVENT is not dispatched on native (F1 guard), so nothing
         // here waits on it: the Journal tab re-reads on focus.
-        addEntry(entry);
+        saved = addEntry(entry);
       } catch {
         setStatus("failed"); // storage full/unavailable: keep the draft
         return;
       }
-      track({ context: "tadabbur", type: "journal_save" });
+      if (draft.replaces) {
+        try {
+          deleteEntry(draft.replaces);
+        } catch {
+          // The new words are saved: keep both rather than save them twice on a retry.
+        }
+      }
+      recordSurahTadabbur(surah, parseVerseKey(verseKey).ayah);
       if (cloudOptIn && draft.feelings.length > 0) {
         // Fire and forget: the entry is already saved, sharing never blocks it.
         void shareFeelings(surah, draft.feelings);
       }
+      setKept({ body: saved.body, draft, id: saved.id });
       setDraft(EMPTY_REFLECTION);
       onDraft(verseKey, EMPTY_REFLECTION);
       setStep(0);
-      setStatus("kept");
+      setWriting(false);
+      setStatus("idle");
       tapSuccess();
     }
 
+    function editKept() {
+      if (!kept) {
+        return;
+      }
+      tickSelection();
+      const again = { ...kept.draft, replaces: kept.id };
+      setDraft(again);
+      onDraft(verseKey, again);
+      setStep(firstAnsweredStep(kept.draft));
+      setWriting(opensAsFreeWrite(kept.draft));
+      setKept(null);
+      moved.current = true;
+    }
+
+    if (kept) {
+      const view = viewReflection(kept.body);
+      return (
+        <View
+          style={{
+            borderTopColor: colors.line,
+            borderTopWidth: 1,
+            gap: 12,
+            marginTop: space.sm,
+            paddingTop: space.sm,
+          }}
+        >
+          <View
+            style={{
+              alignItems: "center",
+              flexDirection: "row",
+              justifyContent: "space-between",
+            }}
+          >
+            <Text variant="eyebrow" accessibilityRole="header">
+              Your reflection
+            </Text>
+            <Button
+              kind="ghost"
+              title="Edit"
+              style={wordAtEdge}
+              accessibilityLabel="Edit your reflection"
+              onPress={editKept}
+            />
+          </View>
+          <ReflectionText view={view} />
+          {view.words.length === 0 ? (
+            <View style={{ alignItems: "flex-start" }}>
+              <ActionLink title="Add a few words" onPress={editKept} />
+            </View>
+          ) : null}
+          <Text
+            variant="muted"
+            accessibilityLiveRegion="polite"
+            style={{ fontSize: 14, marginBottom: space.sm }}
+          >
+            Kept in your journal ✓
+          </Text>
+        </View>
+      );
+    }
+
     return (
-      <View style={{ gap: space.md }}>
-        <DyeRule style={{ marginVertical: space.sm }} />
+      <View
+        style={{
+          borderTopColor: colors.line,
+          borderTopWidth: 1,
+          gap: space.md,
+          marginTop: space.sm,
+          paddingTop: space.lg,
+        }}
+      >
         <View style={{ gap: space.xs }}>
           <Text variant="eyebrow" accessibilityRole="header">
             Your tadabbur
@@ -473,70 +505,110 @@ export const ReflectionArea = memo(
           </Text>
         </View>
 
-        <View style={{ gap: space.sm }}>
-          <StepDiamonds step={step} />
-          <QuestionFields
-            key={step}
-            step={step}
-            draft={draft}
-            edit={edit}
-            inputRef={input}
-            onFocusInput={onFocusInput}
-            cloudOptIn={cloudOptIn}
-            onCloudOptIn={changeCloudOptIn}
-          />
-          <View
-            style={{
-              alignItems: "center",
-              flexDirection: "row",
-              gap: space.md,
-              minHeight: 44,
-            }}
-          >
-            {step > 0 ? (
-              <Button
-                kind="ghost"
-                title="Back"
-                accessibilityLabel="Back to the previous question"
-                onPress={() => go(step - 1)}
+        {writing ? (
+          <View style={{ gap: space.sm }}>
+            <Prompt id="tadabbur-free">{PROMPTS.freeWrite}</Prompt>
+            <Field
+              value={draft.freeWrite}
+              onChange={(freeWrite) => edit({ freeWrite })}
+              label={PROMPTS.freeWrite}
+              labelledBy="tadabbur-free"
+              size="long"
+              inputRef={input}
+              onFocusInput={onFocusInput}
+            />
+            <View style={{ alignItems: "flex-start" }}>
+              <ActionLink
+                title={PROMPTS.freeWriteBack}
+                accessibilityHint="Shows the four questions again. What you wrote is kept"
+                onPress={() => {
+                  tickSelection();
+                  setWriting(false);
+                }}
               />
-            ) : null}
-            <View style={{ flex: 1 }} />
-            {last ? null : answered ? (
-              <Button
-                kind="ghost"
-                title="Next question"
-                onPress={() => go(step + 1)}
-              />
-            ) : (
-              <Button
-                kind="ghost"
-                title="Skip"
-                accessibilityLabel="Skip this question"
-                onPress={() => go(step + 1)}
-              />
-            )}
+            </View>
           </View>
-        </View>
-
-        <View style={{ alignItems: "flex-start", gap: space.sm }}>
-          <Button
-            kind="secondary"
-            title="Keep in journal"
-            onPress={keep}
-            disabled={!canKeep}
-          />
-          {status === "kept" ? (
-            <Text
-              variant="muted"
-              accessibilityLiveRegion="polite"
-              accessibilityRole="text"
+        ) : (
+          <View style={{ gap: space.sm }}>
+            <View
+              style={{
+                alignItems: "center",
+                columnGap: space.md,
+                flexDirection: "row",
+                flexWrap: "wrap",
+                justifyContent: "space-between",
+              }}
             >
-              Kept in your journal ✓
-            </Text>
-          ) : canKeep && status === "idle" ? (
+              <StepDiamonds step={step} />
+              <ActionLink
+                title={PROMPTS.freeWriteOpen}
+                accessibilityHint="Swaps the questions for one open box"
+                onPress={() => {
+                  tickSelection();
+                  moved.current = true;
+                  setWriting(true);
+                }}
+              />
+            </View>
+            <QuestionFields
+              key={step}
+              step={step}
+              draft={draft}
+              edit={edit}
+              inputRef={input}
+              onFocusInput={onFocusInput}
+              cloudOptIn={cloudOptIn}
+              onCloudOptIn={changeCloudOptIn}
+            />
+            <View
+              style={{
+                alignItems: "center",
+                flexDirection: "row",
+                flexWrap: "wrap",
+                gap: space.md,
+                marginHorizontal: -5,
+                minHeight: 44,
+              }}
+            >
+              {step > 0 ? (
+                <Button
+                  kind="ghost"
+                  title="Back"
+                  accessibilityLabel="Back to the previous question"
+                  onPress={() => go(step - 1)}
+                />
+              ) : null}
+              <View style={{ flex: 1 }} />
+              {last ? null : answered ? (
+                <Button
+                  kind="ghost"
+                  title="Next question"
+                  onPress={() => go(step + 1)}
+                />
+              ) : (
+                <Button
+                  kind="ghost"
+                  title="Skip"
+                  accessibilityLabel="Skip this question"
+                  onPress={() => go(step + 1)}
+                />
+              )}
+            </View>
+          </View>
+        )}
+
+        <View style={{ gap: space.xs }}>
+          <View style={wordActions}>
+            <Button
+              kind="ghost"
+              title="Keep in journal"
+              onPress={keep}
+              disabled={!canKeep}
+            />
+          </View>
+          {canKeep && status === "idle" ? (
             <Text variant="muted" style={{ fontSize: 14 }}>
-              Draft kept
+              Draft saved on this device
             </Text>
           ) : null}
         </View>

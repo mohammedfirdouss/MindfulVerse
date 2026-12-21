@@ -1,6 +1,6 @@
 // Follow-ups: about a week after someone keeps a tadabbur reflection or a
 // topic session with an "Action:", the app asks "how did it go?". Pure selection logic plus small
-// device-local state helpers; the card UI lives in the web app.
+// device-local state helpers; each app draws its own card.
 import { addEntry } from "./journal";
 import { parseTadabburBody } from "./tadabburBody";
 import type { JournalEntry } from "./types";
@@ -10,9 +10,17 @@ export const FOLLOW_UP_MAX_MS = 30 * 86_400_000;
 export const FOLLOW_UP_SKIP_MS = 7 * 86_400_000;
 
 const STATE_KEY = "mindfulverse.followups.v1";
-const ANSWERS = ["Yes", "Partly", "Not yet"] as const;
+export const FOLLOW_UP_ANSWERS = ["Yes", "Partly", "Not yet"] as const;
 
-export type FollowUpAnswer = (typeof ANSWERS)[number];
+export type FollowUpAnswer = (typeof FOLLOW_UP_ANSWERS)[number];
+
+/** The card's words, shared by web and Android. */
+export const FOLLOW_UP_COPY = {
+  keep: "Keep in journal",
+  later: "Skip for now",
+  note: "Anything to add? (optional)",
+  question: "Did you do it?",
+} as const;
 
 export interface FollowUpState {
   skipped: Record<string, number>;
@@ -25,8 +33,6 @@ export interface DueFollowUp {
   entry: JournalEntry;
   kind: FollowUpKind;
   ref: string;
-  /** Same as `ref`; the follow-up cards read this name. */
-  verseKey: string;
   action: string;
 }
 
@@ -34,6 +40,22 @@ const isFollowUpKind = (kind: string | undefined): kind is FollowUpKind =>
   kind === "tadabbur" || kind === "session";
 
 const emptyState = (): FollowUpState => ({ skipped: {}, lastActedDay: null });
+
+/** False once the entry was deleted, answered, or is too old to ask about. */
+export function isFollowUpOpen(
+  entries: JournalEntry[],
+  entryId: string,
+  now: Date
+): boolean {
+  return (
+    entries.some(
+      (e) => e.id === entryId && now.getTime() - e.createdAt <= FOLLOW_UP_MAX_MS
+    ) &&
+    !entries.some(
+      (e) => e.context?.kind === "followup" && e.context.ref === entryId
+    )
+  );
+}
 
 /** The oldest kept tadabbur or session entry whose follow-up is due, or null. */
 export function dueFollowUp(
@@ -75,7 +97,7 @@ export function dueFollowUp(
       continue;
     }
     if (!best || entry.createdAt < best.entry.createdAt) {
-      best = { action, entry, kind, ref, verseKey: ref };
+      best = { action, entry, kind, ref };
     }
   }
   return best;
@@ -130,6 +152,16 @@ export function saveFollowUpState(
   }
 }
 
+export function clearFollowUpState(
+  store: Pick<Storage, "removeItem"> | null = defaultStore()
+): void {
+  try {
+    store?.removeItem(STATE_KEY);
+  } catch {
+    /* storage blocked */
+  }
+}
+
 /** Carries skipped follow-ups over to entries that were given new ids. */
 export function remapFollowUpIds(
   state: FollowUpState,
@@ -175,7 +207,7 @@ export function parseFollowUpBody(body: string): {
   note: string;
 } {
   const [first = "", ...rest] = body.split("\n\n");
-  const answer = ANSWERS.find((a) => a === first.trim());
+  const answer = FOLLOW_UP_ANSWERS.find((a) => a === first.trim());
   if (!answer) {
     return { answer: null, note: body };
   }

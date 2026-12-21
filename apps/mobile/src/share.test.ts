@@ -6,7 +6,6 @@ const rn = vi.hoisted(() => ({
   share: (async () => ({ action: "sharedAction" })) as (
     c: unknown
   ) => Promise<{ action: string }>,
-  tracked: [] as unknown[],
 }));
 // Partial fakes: `as never` lets the typed vi.mock accept them.
 vi.mock(import("react-native"), () => ({
@@ -21,9 +20,6 @@ vi.mock(import("react-native"), () => ({
     share: (c: unknown) => rn.share(c),
     sharedAction: "sharedAction",
   } as never,
-}));
-vi.mock(import("@mindfulverse/core/analytics"), () => ({
-  track: (e: unknown) => rn.tracked.push(e),
 }));
 
 import { verseShareText } from "@mindfulverse/core/shareText";
@@ -40,7 +36,6 @@ const ayah = {
 
 beforeEach(() => {
   rn.os = "ios";
-  rn.tracked.length = 0;
 });
 
 describe(shareOutcome, () => {
@@ -53,13 +48,10 @@ describe(shareOutcome, () => {
 });
 
 describe(shareVerse, () => {
-  it("tracks share_verse with the screen and sends web's text", async () => {
+  it("sends web's text", async () => {
     let sent: unknown;
     rn.share = async (c) => ((sent = c), { action: "sharedAction" });
-    await expect(shareVerse(ayah, "tadabbur")).resolves.toBe("shared");
-    expect(rn.tracked).toStrictEqual([
-      { type: "share_verse", verseKey: "94:5", where: "tadabbur" },
-    ]);
+    await expect(shareVerse(ayah)).resolves.toBe("shared");
     expect(sent).toStrictEqual({ message: verseShareText(ayah) });
   });
 
@@ -68,6 +60,6 @@ describe(shareVerse, () => {
     rn.share = async () => {
       throw new Error("TransactionTooLarge");
     };
-    await expect(shareVerse(ayah, "checkin")).resolves.toBe("failed");
+    await expect(shareVerse(ayah)).resolves.toBe("failed");
   });
 });

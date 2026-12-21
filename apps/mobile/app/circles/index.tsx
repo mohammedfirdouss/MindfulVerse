@@ -7,7 +7,10 @@ import type { Passage } from "@mindfulverse/core/circlePortion";
 import {
   circleError,
   circlesFull,
+  clearClosedCircleNames,
+  closedCircleNote,
   createCircle,
+  getClosedCircleNames,
   getJoinedCircles,
   listMyCircles,
   onJoinedCircleChange,
@@ -25,15 +28,17 @@ import { FormError } from "../../src/components/Account/parts";
 import { CircleCard } from "../../src/components/Circles/CircleCard";
 import { CircleForm } from "../../src/components/Circles/CircleForm";
 import {
+  CIRCLES_INTRO,
   circleEntries,
   CREATED_LINE,
   FULL_NOTE,
+  leadCircle,
   PRIVACY_LINE,
   SIGNED_OUT_LINE,
   startView,
 } from "../../src/components/Circles/circleModel";
 import { space, useTheme } from "../../src/theme";
-import { Button, Card, Screen, Text } from "../../src/ui";
+import { Button, CartoucheButton, Screen, Text } from "../../src/ui";
 
 const SURAH_COUNT = 114;
 
@@ -56,6 +61,14 @@ export default function Circles() {
   const [joined, setJoined] = useState<Circle[]>(getJoinedCircles);
   const [mine, setMine] = useState<MineState>({ status: "loading" });
   const [created, setCreated] = useState<string | null>(null);
+  // A closed circle is mentioned once: read now, cleared for next time.
+  const [closed] = useState<string[]>(getClosedCircleNames);
+  useEffect(() => {
+    if (closed.length > 0) {
+      clearClosedCircleNames();
+    }
+  }, [closed]);
+  const [editing, setEditing] = useState<string[]>([]);
   const [formOpen, setFormOpen] = useState(false);
   const [formKey, setFormKey] = useState(0);
   const userId = user?.id ?? null;
@@ -118,11 +131,29 @@ export default function Circles() {
     ownedLoaded: mine.status !== "loading",
     signedIn: userId !== null,
   });
+  // One pointed button on the page: the form open last, then next week's
+  // verses for the first circle that has some.
+  const openForm = editing.findLast((code) =>
+    entries.some((e) => e.owned && e.circle.code === code)
+  );
+  const main =
+    openForm ??
+    (start === "button" ? leadCircle(entries, passages, surahs) : null);
   const ownedLoading = userId !== null && mine.status === "loading";
 
+  const startSection = {
+    borderTopColor: colors.lineStrong,
+    borderTopWidth: entries.length > 0 ? 1 : 0,
+    marginTop: space.md,
+    paddingTop: entries.length > 0 ? space.xl : 0,
+  };
+
   return (
-    <Screen edges="bottom">
-      <Text variant="soft">{PRIVACY_LINE}</Text>
+    <Screen edges="bottom" avoidKeyboard>
+      <View>
+        <Text variant="soft">{CIRCLES_INTRO}</Text>
+        <Text variant="soft">{PRIVACY_LINE}</Text>
+      </View>
 
       {created ? (
         <View accessibilityLiveRegion="polite">
@@ -130,11 +161,17 @@ export default function Circles() {
         </View>
       ) : null}
 
+      {closed.map((name) => (
+        <View key={name} accessibilityLiveRegion="polite">
+          <Text>{closedCircleNote(name)}</Text>
+        </View>
+      ))}
+
       {userId && mine.status === "error" ? (
         <View style={{ alignItems: "flex-start", gap: space.sm }}>
           <FormError message={mine.message} />
           <Button
-            kind="secondary"
+            kind="ghost"
             title="Try again"
             onPress={() => void loadMine()}
           />
@@ -142,8 +179,8 @@ export default function Circles() {
       ) : null}
 
       {entries.length > 0 ? (
-        <View style={{ gap: space.md }}>
-          {entries.map((entry) => (
+        <View style={{ gap: space.xl }}>
+          {entries.map((entry, i) => (
             <CircleCard
               key={entry.circle.code}
               entry={entry}
@@ -152,12 +189,23 @@ export default function Circles() {
               passages={passages}
               showOnHomeLabel={entries.length > 1}
               initialQr={entry.circle.code === created}
+              first={i === 0}
+              main={main === entry.circle.code}
+              onEditing={(on) =>
+                setEditing((codes) => [
+                  ...codes.filter((c) => c !== entry.circle.code),
+                  ...(on ? [entry.circle.code] : []),
+                ])
+              }
               onSaved={(c) =>
                 replaceMine((cs) => cs.map((x) => (x.code === c.code ? c : x)))
               }
-              onDeleted={(code) =>
-                replaceMine((cs) => cs.filter((x) => x.code !== code))
-              }
+              onDeleted={(code) => {
+                replaceMine((cs) => cs.filter((x) => x.code !== code));
+                if (created === code) {
+                  setCreated(null);
+                }
+              }}
             />
           ))}
         </View>
@@ -168,19 +216,26 @@ export default function Circles() {
       ) : null}
 
       {start === "signed-out" ? (
-        <View style={{ alignItems: "flex-start", gap: space.sm }}>
-          <Text variant="soft">{SIGNED_OUT_LINE}</Text>
-          <Button title="Sign in" onPress={() => router.navigate("/account")} />
+        <View style={[startSection, { gap: space.md }]}>
+          <View style={{ gap: space.xs }}>
+            <Text variant="h2">Start a circle</Text>
+            <Text variant="soft">{SIGNED_OUT_LINE}</Text>
+          </View>
+          <CartoucheButton
+            title="Sign in"
+            onPress={() => router.navigate("/account")}
+          />
         </View>
       ) : null}
 
       {start === "form" ? (
-        <Card>
+        <View style={[startSection, { gap: space.md }]}>
           <Text variant="h2">Start a circle</Text>
           <CircleForm
             key={formKey}
             surahs={surahList}
             passages={passages}
+            main={openForm === undefined}
             submitTitle="Start circle"
             onCancel={entries.length > 0 ? () => setFormOpen(false) : undefined}
             onSubmit={async (draft) => {
@@ -200,13 +255,13 @@ export default function Circles() {
               return result;
             }}
           />
-        </Card>
+        </View>
       ) : null}
 
       {start === "button" ? (
         <View style={{ alignItems: "flex-start" }}>
           <Button
-            kind="secondary"
+            kind="ghost"
             title="Start a circle"
             onPress={() => setFormOpen(true)}
           />

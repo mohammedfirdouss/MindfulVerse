@@ -27,7 +27,7 @@ AS $$
   LIMIT 1;
 $$;
 REVOKE ALL ON FUNCTION public.get_circle(TEXT) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.get_circle(TEXT) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.get_circle(TEXT) TO anonymous, authenticated;
 
 -- ---- Members, counted anonymously ----
 -- One row per install and circle, with the last local day the app was open in
@@ -40,7 +40,7 @@ CREATE TABLE public.circle_members (
 );
 CREATE INDEX circle_members_code_seen ON public.circle_members (circle_code, last_seen);
 ALTER TABLE public.circle_members ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public.circle_members FROM anon, authenticated, PUBLIC;
+REVOKE ALL ON public.circle_members FROM anonymous, authenticated, PUBLIC;
 
 -- Join, or say "still here" (at most once a day from the app).
 CREATE OR REPLACE FUNCTION public.circle_touch(p_code TEXT, p_install_id UUID)
@@ -58,7 +58,7 @@ AS $$
   DO UPDATE SET last_seen = EXCLUDED.last_seen;
 $$;
 REVOKE ALL ON FUNCTION public.circle_touch(TEXT, UUID) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.circle_touch(TEXT, UUID) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.circle_touch(TEXT, UUID) TO anonymous, authenticated;
 
 CREATE OR REPLACE FUNCTION public.circle_leave(p_code TEXT, p_install_id UUID)
 RETURNS VOID
@@ -71,7 +71,7 @@ AS $$
   WHERE circle_code = p_code AND install_id = p_install_id;
 $$;
 REVOKE ALL ON FUNCTION public.circle_leave(TEXT, UUID) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.circle_leave(TEXT, UUID) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.circle_leave(TEXT, UUID) TO anonymous, authenticated;
 
 -- Members seen in the last 30 days, so phones that left quietly drop out.
 CREATE OR REPLACE FUNCTION public.circle_member_count(p_code TEXT)
@@ -87,7 +87,7 @@ AS $$
     AND m.last_seen >= current_date - 29;
 $$;
 REVOKE ALL ON FUNCTION public.circle_member_count(TEXT) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.circle_member_count(TEXT) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.circle_member_count(TEXT) TO anonymous, authenticated;
 
 -- ---- Surahs read together ----
 -- One row per surah a circle has read, kept by triggers on circles: a new
@@ -101,7 +101,7 @@ CREATE TABLE public.circle_surah_history (
   PRIMARY KEY (circle_code, started_at)
 );
 ALTER TABLE public.circle_surah_history ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public.circle_surah_history FROM anon, authenticated, PUBLIC;
+REVOKE ALL ON public.circle_surah_history FROM anonymous, authenticated, PUBLIC;
 
 CREATE OR REPLACE FUNCTION public.circles_track_surah()
 RETURNS trigger
@@ -151,4 +151,4 @@ AS $$
   LIMIT 50;
 $$;
 REVOKE ALL ON FUNCTION public.circle_history(TEXT) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.circle_history(TEXT) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.circle_history(TEXT) TO anonymous, authenticated;

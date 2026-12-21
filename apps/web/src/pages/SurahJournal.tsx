@@ -1,6 +1,11 @@
 import { loadSurahAyahs, loadSurahs } from "@mindfulverse/core/data";
 import { parseFollowUpBody } from "@mindfulverse/core/followUps";
 import { getEntries } from "@mindfulverse/core/journal";
+import {
+  buildJournalText,
+  formatDate,
+  surahJournalSections,
+} from "@mindfulverse/core/journalExport";
 import { surahJournal, toLookInto } from "@mindfulverse/core/surahJournal";
 import type { SurahJournalItem } from "@mindfulverse/core/surahJournal";
 import { onSyncStatus } from "@mindfulverse/core/sync/engine";
@@ -8,12 +13,18 @@ import type { Ayah } from "@mindfulverse/core/types";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
-import BackLink from "../components/BackLink";
-import EntryBody, { PartList } from "../components/EntryBody";
-import { buildJournalText, formatDate, saveFile } from "../lib/journalExport";
-import { surahJournalSections } from "../lib/surahJournalExport";
+import { TadabburIcon } from "../components/Adire";
+import BackBar from "../components/BackBar";
+import Cartouche from "../components/Cartouche";
+import EntryBody from "../components/EntryBody";
+import MainAction from "../components/MainAction";
+import { SettingRow } from "../components/SettingRow";
+import { StarMark } from "../components/Star";
+import SurahReflection from "../components/SurahReflection";
+import { makeJournalPdf } from "../lib/makePdf";
+import { saveFile } from "../lib/saveFile";
 
-import "./journal-empty.css";
+import "../components/line-rows.css";
 import "./surah-journal.css";
 
 const MAX_SURAH = 114;
@@ -31,11 +42,7 @@ function Item({ item }: { item: SurahJournalItem }) {
   return (
     <div className="sj-item">
       <p className="soft sj-date">{formatDate(item.entry.createdAt)}</p>
-      {item.parts ? (
-        <PartList parts={item.parts} />
-      ) : (
-        <p className="sj-part">{item.entry.body}</p>
-      )}
+      <EntryBody body={item.entry.body} />
       {item.followUps.map((f) => {
         const { answer, note } = parseFollowUpBody(f.body);
         const text = answer ? `${answer}${note ? `. ${note}` : ""}` : f.body;
@@ -59,6 +66,7 @@ function SurahJournalPage() {
 
   const [ayahs, setAyahs] = useState<Ayah[]>([]);
   const [surahName, setSurahName] = useState<string | null>(null);
+  const [ayahCount, setAyahCount] = useState(0);
   const [exporting, setExporting] = useState<"pdf" | "txt" | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
 
@@ -89,10 +97,9 @@ function SurahJournalPage() {
     loadSurahs()
       .then((list) => {
         if (active) {
-          setSurahName(
-            list.find((s) => s.number === surahNumber)?.name ??
-              `Surah ${surahNumber}`
-          );
+          const meta = list.find((s) => s.number === surahNumber);
+          setSurahName(meta?.name ?? `Surah ${surahNumber}`);
+          setAyahCount(meta?.ayahCount ?? 0);
         }
       })
       .catch(() => {
@@ -122,11 +129,11 @@ function SurahJournalPage() {
 
   if (!valid || !page) {
     return (
-      <div className="card stack">
+      <div className="stack">
         <h2>That surah isn’t here</h2>
         <p className="muted">That surah doesn’t exist.</p>
         <div>
-          <Link to="/journal" className="btn secondary">
+          <Link to="/journal" className="link-btn">
             Back to your reflections
           </Link>
         </div>
@@ -146,14 +153,12 @@ function SurahJournalPage() {
     try {
       const sections = surahJournalSections(page, name, byKey);
       const input = {
-        exportedAt: new Date(),
         sections,
-        title: `${name} — my tadabbur`,
+        title: `My tadabbur on ${name}`,
       };
       const base = `mindfulverse-${slugOf(name)}`;
       if (kind === "pdf") {
-        const { buildJournalPdf } = await import("../lib/journalPdf");
-        const bytes = await buildJournalPdf(input);
+        const bytes = await makeJournalPdf(input);
         await saveFile(bytes as BlobPart, `${base}.pdf`, "application/pdf");
       } else {
         await saveFile(buildJournalText(input), `${base}.txt`, "text/plain");
@@ -170,63 +175,71 @@ function SurahJournalPage() {
   }
 
   return (
-    <div className="stack">
-      <BackLink to="/journal">Your reflections</BackLink>
+    <div className="stack journal-page">
+      <BackBar to="/journal" title={`Your page on ${name}`}>
+        Your reflections
+      </BackBar>
       <header>
         <h1>{`Your page on ${name}`}</h1>
       </header>
 
       {page.isEmpty ? (
-        <div className="journal-empty">
-          <p className="soft">{`Nothing written on ${name} yet.`}</p>
-          <Link to={`/tadabbur/${surahNumber}`} className="btn secondary">
-            Begin pondering
-          </Link>
-        </div>
+        <>
+          <p className="soft journal-empty">{`Nothing written on ${name} yet.`}</p>
+          <div className="line-rows">
+            <SettingRow
+              icon={<TadabburIcon />}
+              title="Begin pondering"
+              to={`/tadabbur/${surahNumber}`}
+            />
+          </div>
+        </>
       ) : (
         <>
           <div className="sj-actions">
-            <button
-              type="button"
-              className="btn"
-              onClick={() => download("pdf")}
+            <MainAction
+              onClick={() => void download("pdf")}
               disabled={exporting !== null}
             >
               {exporting === "pdf" ? "Making your PDF…" : "Save as PDF"}
-            </button>
-            <button
-              type="button"
-              className="btn secondary"
-              onClick={() => download("txt")}
+            </MainAction>
+            <Cartouche
+              second
               disabled={exporting !== null}
+              onClick={() => download("txt")}
             >
               Plain text
-            </button>
+            </Cartouche>
           </div>
           {exportError && <p className="form-error">{exportError}</p>}
 
           {page.intention && (
-            <section className="card stack" aria-label="My intention">
-              <p className="eyebrow" style={{ margin: 0 }}>
-                My intention
-              </p>
+            <section className="sj-section" aria-label="My intention">
+              <p className="sj-label">My intention</p>
               <blockquote className="sj-quote">
                 {page.intention.body}
               </blockquote>
             </section>
           )}
 
+          {page.reflections.length > 0 && (
+            <section className="sj-section" aria-labelledby="sj-whole">
+              <h2 id="sj-whole">On the whole surah</h2>
+              {page.reflections.map((item) => (
+                <Item key={item.entry.id} item={item} />
+              ))}
+            </section>
+          )}
+
           {research.length > 0 && (
-            <section className="card stack" aria-labelledby="sj-research">
-              <h2 id="sj-research" style={{ fontSize: "1.15rem" }}>
-                To look into
-              </h2>
+            <section className="sj-section" aria-labelledby="sj-research">
+              <h2 id="sj-research">To look into</h2>
               <ul className="sj-research">
                 {research.map((r) => (
                   <li key={r.entryId}>
                     <Link
                       to={`/tadabbur/${surahNumber}?v=${r.ayah}`}
-                      className="sj-link"
+                      className="link-btn"
                       aria-label={`Verse ${r.verseKey}`}
                     >
                       {r.verseKey}
@@ -243,11 +256,12 @@ function SurahJournalPage() {
             return (
               <section
                 key={v.verseKey}
-                className="card stack"
+                className="sj-section"
                 aria-label={`Verse ${v.verseKey}`}
               >
-                <p className="eyebrow" style={{ margin: 0 }}>
-                  {v.verseKey}
+                <p className="sj-verse">
+                  <StarMark n={v.verseKey.split(":")[1]} size={38} />
+                  <span>{v.verseKey}</span>
                 </p>
                 {ayah && <p className="translation">{ayah.translation}</p>}
                 {v.items.map((item) => (
@@ -259,12 +273,10 @@ function SurahJournalPage() {
 
           {page.also.length > 0 && (
             <section
-              className="card stack"
+              className="sj-section"
               aria-label={`Also written on ${name}`}
             >
-              <h2
-                style={{ fontSize: "1.15rem" }}
-              >{`Also written on ${name}`}</h2>
+              <h2>{`Also written on ${name}`}</h2>
               {page.also.map((e) => (
                 <div key={e.id} className="sj-item">
                   <p className="soft sj-date">
@@ -276,6 +288,14 @@ function SurahJournalPage() {
             </section>
           )}
         </>
+      )}
+      {ayahCount > 0 && (
+        <SurahReflection
+          key={surah}
+          surah={surahNumber}
+          ayahCount={ayahCount}
+          onSaved={() => setEntries(getEntries())}
+        />
       )}
     </div>
   );

@@ -1,6 +1,8 @@
 import { useEffect } from "react";
 import { Link } from "react-router-dom";
 
+import ClothLead from "../components/ClothLead";
+
 export default function NotFound() {
   useEffect(() => {
     document.title = "Not found | MindfulVerse";
@@ -8,21 +10,22 @@ export default function NotFound() {
 
   return (
     <div className="stack">
-      <header>
-        <h1>This page isn’t here</h1>
-        <p className="soft">
-          The path you followed doesn’t lead anywhere. But the Qur’an is always
-          open.
+      <h1>This page isn’t here</h1>
+      <ClothLead
+        title="The Qur’an is always open"
+        actions={
+          <>
+            <Link to="/read" className="btn cloth-btn">
+              Read the Qur’an
+            </Link>
+            <Link to="/">Go home</Link>
+          </>
+        }
+      >
+        <p className="cloth-soft">
+          The link you followed doesn’t lead anywhere.
         </p>
-      </header>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
-        <Link to="/" className="btn">
-          Go home
-        </Link>
-        <Link to="/read" className="btn secondary">
-          Read the Qur’an
-        </Link>
-      </div>
+      </ClothLead>
     </div>
   );
 }

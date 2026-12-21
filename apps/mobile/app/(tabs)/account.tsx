@@ -1,7 +1,6 @@
-import { track } from "@mindfulverse/core/analytics";
 import { leaveCircle } from "@mindfulverse/core/circles";
-import { SITE_ORIGIN } from "@mindfulverse/core/shareText";
 import { useAccount } from "@mindfulverse/core/sync/auth";
+import { backend } from "@mindfulverse/core/sync/backend";
 import { deleteAccount } from "@mindfulverse/core/sync/deleteAccount";
 import {
   getSyncStatus,
@@ -9,44 +8,32 @@ import {
   syncNow,
 } from "@mindfulverse/core/sync/engine";
 import type { SyncStatus } from "@mindfulverse/core/sync/engine";
-import { insforge } from "@mindfulverse/core/sync/insforge";
+import { NETWORK_ERROR } from "@mindfulverse/core/sync/neonErrors";
 // /account — optional identity (web: apps/web/src/pages/Account.tsx). The
 // whole app works signed-out; an account only backs up the journal and
 // progress across devices, and enables the daily verse reminder.
-import { useEffect, useRef, useState } from "react";
-import {
-  Alert,
-  KeyboardAvoidingView,
-  Linking,
-  Platform,
-  View,
-} from "react-native";
+import { useEffect, useState } from "react";
+import { Alert, Pressable, View } from "react-native";
 
 import { AuthForm } from "../../src/components/Account/AuthForm";
 import type { AuthMode } from "../../src/components/Account/AuthForm";
-import {
-  deletedCircleCodes,
-  NETWORK_ERROR,
-} from "../../src/components/Account/logic";
-import {
-  FormError,
-  LinkButton,
-  Notice,
-  Section,
-  Small,
-} from "../../src/components/Account/parts";
+import { circleCodes } from "../../src/components/Account/logic";
+import { FormError, Notice } from "../../src/components/Account/parts";
 import { ReminderSection } from "../../src/components/Account/ReminderSection";
-import { SettingsSection } from "../../src/components/Account/SettingsSection";
-import { SyncSection } from "../../src/components/Account/SyncSection";
+import { MoreRows } from "../../src/components/Account/SettingsSection";
+import {
+  AccountPlate,
+  SwitchedAccount,
+} from "../../src/components/Account/SyncSection";
 import { disableLocalReminder } from "../../src/localReminder";
 import {
   disableReminder,
+  dropPushToken,
   forgetPushToken,
-  unregisterPush,
 } from "../../src/push";
 import { signOut as endSession } from "../../src/session";
-import { fonts, space } from "../../src/theme";
-import { Button, Card, Screen, Text } from "../../src/ui";
+import { fonts, space, useTheme } from "../../src/theme";
+import { Button, Screen, StarPattern, Text, useBleedWidth } from "../../src/ui";
 
 function confirm(
   title: string,
@@ -66,7 +53,30 @@ function confirm(
   );
 }
 
+const AUTH_TITLES: Record<AuthMode, string> = {
+  reset: "Set a new password",
+  signin: "Sign in",
+  signup: "Create account",
+};
+
+const PATTERN_PITCH = 78;
+
+/** Pale stars from edge to edge above the heading. */
+function PatternRow() {
+  const { width, onLayout } = useBleedWidth();
+  const columns = Math.max(6, Math.round(width / PATTERN_PITCH));
+  return (
+    <View
+      onLayout={onLayout}
+      style={{ marginHorizontal: -space.lg, overflow: "hidden" }}
+    >
+      <StarPattern columns={columns} pitch={width / columns} rows={1} />
+    </View>
+  );
+}
+
 export default function Account() {
+  const { colors } = useTheme();
   const { user, loading, refresh } = useAccount();
   const [status, setStatus] = useState<SyncStatus>(getSyncStatus());
   const [mode, setMode] = useState<AuthMode>("signin");
@@ -74,20 +84,7 @@ export default function Account() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  // Fire sync_done only when the status actually transitions to a terminal
-  // state, never on every render.
-  const prevStatus = useRef<SyncStatus>(status);
-  useEffect(
-    () =>
-      onSyncStatus((s) => {
-        if (s !== prevStatus.current && (s === "synced" || s === "error")) {
-          track({ ok: s === "synced", type: "sync_done" });
-        }
-        prevStatus.current = s;
-        setStatus(s);
-      }),
-    []
-  );
+  useEffect(() => onSyncStatus(setStatus), []);
 
   // After a successful sign-in / verification: same sequence as web.
   async function onSignedIn() {
@@ -107,13 +104,19 @@ export default function Account() {
     // Drop this device's reminder first (as web does): once signed out, RLS no
     // longer lets us delete it, and this phone would keep receiving reminders.
     // Only this device's row: the account's other phones keep theirs.
+    let rowDeleted = false;
     try {
       const { error: pushError } = await disableReminder();
+      rowDeleted = pushError === null;
       if (pushError) {
         console.warn("disableReminder failed before sign-out:", pushError);
       }
     } catch {
       /* best effort — sign-out must proceed regardless */
+    }
+    if (!rowDeleted) {
+      // Not awaited: offline it can take long to fail, and it is retried.
+      void dropPushToken();
     }
     forgetPushToken();
     // The on-device reminder too: its controls are only shown when signed in.
@@ -124,7 +127,6 @@ export default function Account() {
     } catch {
       /* the local session is cleared even when the server call fails */
     }
-    track({ type: "account_signout" });
     try {
       await refresh();
     } catch {
@@ -134,9 +136,9 @@ export default function Account() {
     setNotice("Signed out. Your entries stay on this device.");
   }
 
-  async function deleteMyData(userId: string) {
+  async function deleteMyData(userId: string, email: string) {
     const sure = await confirm(
-      "Delete your account?",
+      `Delete the account for ${email}?`,
       "This deletes your email and sign-in, your synced journal and progress, your reminders and any circles you started. It can't be undone. This device keeps its entries.",
       "Delete account"
     );
@@ -146,33 +148,23 @@ export default function Account() {
     setBusy(true);
     setError(null);
     try {
-      // Only sign out once every delete succeeded — signing out on a partial
-      // failure would strand data the user believes is gone.
-      const [circles, ...results] = await Promise.all([
-        // The circles this account started. Returns their codes.
-        insforge.database
-          .from("circles")
-          .delete()
-          .eq("owner_id", userId)
-          .select("code"),
-        insforge.database
-          .from("journal_entries")
-          .delete()
-          .eq("user_id", userId),
-        insforge.database.from("progress").delete().eq("user_id", userId),
-        unregisterPush(userId), // every device's reminder for this account
-      ]);
-      // A deleted circle is gone for everyone, this device included.
-      if (!circles.error) {
-        for (const code of deletedCircleCodes(circles.data)) {
-          leaveCircle(code);
-        }
-      }
-      if (circles.error || results.some((r) => r.error)) {
+      // Deleting the account takes its journal, progress, reminders and circles
+      // with it. Nothing is deleted before it: if it failed after that, the
+      // next sync would send this device's entries back up.
+      const db = await backend.database();
+      const circles = await db
+        .from("circles")
+        .select("code")
+        .eq("owner_id", userId);
+      if (circles.error || !(await deleteAccount(userId))) {
         setNotice(null);
-        setError("Couldn't delete everything. Please try again.");
+        setError("Couldn’t delete your account. Please try again.");
         setBusy(false);
         return;
+      }
+      // A deleted circle is gone for everyone, this device included.
+      for (const code of circleCodes(circles.data)) {
+        leaveCircle(code);
       }
     } catch {
       setNotice(null);
@@ -180,114 +172,110 @@ export default function Account() {
       setBusy(false);
       return;
     }
-    // Then the account itself: the email and sign-in.
-    if (!(await deleteAccount())) {
-      setNotice(null);
-      setError(
-        "Your synced data is deleted, but the account couldn't be. Please try again."
-      );
-      setBusy(false);
-      return;
-    }
     await signOut();
     setNotice("Your account is deleted. Entries on this device stay here.");
   }
 
-  const header = (
-    <View>
-      <Text variant="h1">
-        {loading || user
-          ? "Your account"
-          : mode === "signup"
-            ? "Create account"
-            : "Sign in"}
-      </Text>
+  const leave = user ? (
+    <View
+      style={{
+        alignItems: "center",
+        borderTopColor: colors.line,
+        borderTopWidth: 1,
+        columnGap: space.md,
+        flexDirection: "row",
+        flexWrap: "wrap",
+        justifyContent: "space-between",
+        paddingTop: space.sm,
+      }}
+    >
+      <Button
+        title="Sign out"
+        kind="ghost"
+        disabled={busy}
+        busy={busy}
+        onPress={() => void signOut()}
+      />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityHint="Asks for confirmation, then deletes your account and synced data and signs you out"
+        accessibilityState={{ disabled: busy }}
+        disabled={busy}
+        onPress={() => void deleteMyData(user.id, user.email)}
+        style={({ pressed }) => ({
+          justifyContent: "center",
+          minHeight: 44,
+          opacity: busy ? 0.5 : pressed ? 0.6 : 1,
+          paddingHorizontal: 4,
+        })}
+      >
+        <Text
+          style={{
+            color: colors.kola,
+            fontFamily: fonts.readMedium,
+            fontSize: 16,
+            lineHeight: 24,
+          }}
+        >
+          Delete account
+        </Text>
+      </Pressable>
     </View>
-  );
+  ) : null;
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1 }}
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
-    >
-      <Screen>
-        {header}
-
-        {notice ? <Notice>{notice}</Notice> : null}
-
-        {loading ? (
-          <Card>
-            <Text variant="soft" accessibilityLiveRegion="polite">
-              Loading…
-            </Text>
-          </Card>
-        ) : user ? (
-          <Card>
-            <View accessible>
-              <Text style={{ fontFamily: fonts.readSemiBold, fontSize: 19 }}>
-                {user.name ?? user.email}
-              </Text>
-              {user.name ? <Small>{user.email}</Small> : null}
-            </View>
-
-            <SyncSection status={status} setNotice={setNotice} />
-            <FormError message={error} />
-
+    <Screen avoidKeyboard>
+      {loading ? (
+        <Text variant="soft" accessibilityLiveRegion="polite">
+          Loading…
+        </Text>
+      ) : user ? (
+        <>
+          <AccountPlate
+            name={user.name ?? null}
+            email={user.email}
+            status={status}
+          />
+          {notice ? <Notice>{notice}</Notice> : null}
+          <FormError message={error} />
+          <SwitchedAccount status={status} setNotice={setNotice} />
+          <MoreRows withExport feedbackSubject="About my MindfulVerse account">
             <ReminderSection />
-
-            <Section>
-              <View
-                style={{
-                  alignItems: "center",
-                  flexDirection: "row",
-                  flexWrap: "wrap",
-                  gap: space.md,
-                }}
-              >
-                <Button
-                  title="Sign out"
-                  kind="secondary"
-                  disabled={busy}
-                  busy={busy}
-                  onPress={() => void signOut()}
-                />
-                <LinkButton
-                  title="Delete account"
-                  danger
-                  disabled={busy}
-                  onPress={() => void deleteMyData(user.id)}
-                  hint="Asks for confirmation, then deletes your account and synced data and signs you out"
-                />
-              </View>
-            </Section>
-          </Card>
-        ) : (
+          </MoreRows>
+          {leave}
+        </>
+      ) : (
+        <>
+          <PatternRow />
+          <View style={{ gap: space.sm }}>
+            <Text
+              variant="h1"
+              maxFontSizeMultiplier={1.6}
+              style={{ fontSize: 30, lineHeight: 36 }}
+            >
+              {"Your journal,\non every device"}
+            </Text>
+            <Text variant="soft" style={{ fontSize: 16, lineHeight: 25 }}>
+              An account backs up what you write. You also need one to start a
+              circle or get a daily reminder. Everything else works without one.
+            </Text>
+          </View>
+          <Text variant="h2" style={{ marginTop: space.sm }}>
+            {AUTH_TITLES[mode]}
+          </Text>
+          {notice ? <Notice>{notice}</Notice> : null}
           <AuthForm
             mode={mode}
             onModeChange={setMode}
             onSignedIn={onSignedIn}
             setNotice={setNotice}
           />
-        )}
-
-        <SettingsSection
-          feedbackSubject={
-            user ? "About my MindfulVerse account" : "Feedback on MindfulVerse"
-          }
-        />
-
-        <Small>
-          We anonymously count days the app is opened. Your writing stays on
-          this device unless you sync.
-        </Small>
-        <LinkButton
-          title="Privacy"
-          onPress={() =>
-            void Linking.openURL(`${SITE_ORIGIN}/privacy`).catch(() => {})
-          }
-          hint="Opens the privacy policy in your browser"
-        />
-      </Screen>
-    </KeyboardAvoidingView>
+          <MoreRows
+            withExport={false}
+            feedbackSubject="Feedback on MindfulVerse"
+          />
+        </>
+      )}
+    </Screen>
   );
 }

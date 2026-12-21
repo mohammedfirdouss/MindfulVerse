@@ -15,7 +15,13 @@ import {
   getTombstones,
   replaceAll,
 } from "./journal";
-import { markJournalDirty, isDirty, clearDirty, onDirty } from "./syncFlags";
+import {
+  markJournalDirty,
+  isDirty,
+  clearDirty,
+  dirtyGeneration,
+  onDirty,
+} from "./syncFlags";
 
 beforeEach(() => {
   store.clear();
@@ -36,6 +42,16 @@ describe("syncFlags", () => {
     onDirty(cb);
     markJournalDirty();
     expect(cb).toHaveBeenCalledOnce();
+  });
+
+  it("only clears for a generation nothing has been marked since", () => {
+    markJournalDirty();
+    const atStart = dirtyGeneration();
+    markJournalDirty(); // a write lands while the pass runs
+    clearDirty(atStart);
+    expect(isDirty()).toBeTruthy();
+    clearDirty(dirtyGeneration());
+    expect(isDirty()).toBeFalsy();
   });
 });
 

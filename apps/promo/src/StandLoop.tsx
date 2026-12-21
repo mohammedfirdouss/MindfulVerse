@@ -2,8 +2,7 @@
 // landscape (1920x1080) and portrait (1080x1920). A small QR code for the site
 // stays in a corner throughout. The last scene hands back to the first inside
 // the timeline, so the final frame runs straight into frame 0. Screens are
-// captures of the running app with invented test data
-// (scripts/capture-three.mjs).
+// captures of the running app with invented test data.
 import type { CSSProperties, ReactNode } from "react";
 import { AbsoluteFill, useCurrentFrame } from "remotion";
 

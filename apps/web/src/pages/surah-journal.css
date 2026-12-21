@@ -2,12 +2,37 @@
 .sj-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.sj-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.stack > .sj-section {
+  margin-top: 24px;
+}
+.sj-section > p {
+  margin: 0;
+}
+.sj-section h2 {
+  font-size: 1.2rem;
+}
+.sj-verse {
+  display: flex;
+  align-items: center;
   gap: 12px;
+  color: var(--ink-soft);
+  font-weight: 500;
 }
 .sj-quote {
   margin: 0;
-  padding-left: 12px;
-  border-left: 2px solid var(--line);
+  font-family: var(--font-text);
+  font-size: 1.06rem;
+  line-height: 1.7;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
@@ -15,6 +40,8 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+.sj-item + .sj-item {
   padding-top: 12px;
   border-top: 1px solid var(--line);
 }
@@ -33,22 +60,205 @@
   font-size: 0.85rem;
   font-weight: 600;
 }
-/* Inline links beside a count: a full-height tap target without moving text. */
-.sj-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
+/* Words someone wrote, in the same reading font as the translation. */
+.reflection-words {
+  font-family: var(--font-text);
+  font-size: 1.06rem;
+  line-height: 1.7;
 }
-/* Journal page: entries are separated by a rule, not boxed. */
-.journal-entry {
-  padding: 16px 0 4px;
-  border-top: 1px solid var(--line);
+.reflection-words .sj-label {
+  font-family: var(--font-read);
 }
-.journal-group-links {
+/* Feelings read as a line of words: "Hopeful, Reassured". */
+.feeling-tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 20px;
+  gap: 0 0.3em;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--indigo);
+  font-size: 0.95rem;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.feeling-tags li:not(:last-child)::after {
+  content: ",";
+}
+/* A kept reflection on the Tadabbur page. */
+.reflection-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--cotton-raised);
+}
+.reflection-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 16px;
+  font-size: 0.85rem;
+}
+/* One reflection in the journal, under a thin line. */
+.jr-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 0 4px;
+  border-top: 1px solid var(--line);
+}
+.stack.journal-group > .jr-entry {
+  margin-top: 10px;
+}
+.jr-entry-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
   font-size: 0.9rem;
+}
+.jr-entry-head > .muted {
+  flex: 1 1 8rem;
+  line-height: 1.4;
+}
+.jr-ref {
+  margin-inline-start: auto;
+  color: var(--ink-soft);
+  font-weight: 500;
+}
+.jr-session.link-btn {
+  font-weight: 500;
+  line-height: 1.4;
+}
+.jr-prompt {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+.jr-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0 20px;
+}
+.jr-actions .delete-quiet {
+  font-size: 0.95rem;
+}
+.jr-add.link-btn {
+  margin-inline-end: auto;
+  font-weight: 500;
+}
+.entry-verse {
+  display: block;
+  color: var(--ink);
+}
+.entry-verse .arabic,
+.entry-verse .translation {
+  display: block;
+}
+.entry-verse .arabic {
+  font-size: 1.5rem;
+  line-height: 2;
+}
+.entry-verse .translation {
+  margin-top: 2px;
+  font-size: 1rem;
+}
+.journal-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 16px;
+}
+.journal-head h1 {
+  margin: 0;
+}
+.stack > .journal-group {
+  margin-top: 30px;
+}
+.stack > .journal-head + .journal-group {
+  margin-top: 14px;
+}
+.journal-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+}
+.journal-group-name {
+  flex: 1 1 7rem;
+  min-width: 0;
+}
+.journal-group-head h2 {
+  font-size: 1.25rem;
+  overflow-wrap: anywhere;
+}
+.journal-group-head h2 a {
+  position: relative;
+  color: inherit;
+}
+/* A full-height tap target without moving the text. */
+.journal-group-head h2 a::after {
+  content: "";
+  position: absolute;
+  inset: -10px 0;
+}
+.journal-group-head h2 a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.journal-group-head p {
+  margin: 2px 0 0;
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+.journal-group-head .link-btn {
+  font-weight: 500;
+}
+.journal-note {
+  font-size: 0.92rem;
+}
+.download-menu {
+  position: relative;
+  flex: none;
+}
+.download-menu [aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: default;
+}
+.download-options {
+  position: absolute;
+  z-index: 5;
+  top: 100%;
+  right: 0;
+  min-width: 140px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--cotton-raised);
+}
+.download-options button {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.download-options button + button {
+  border-top: 1px solid var(--line);
+}
+.download-options button:hover {
+  background: var(--shea);
 }
 /* "To look into": each note under the verse it came from. */
 .sj-research {
@@ -62,4 +272,15 @@
 .sj-research > li + li {
   padding-top: 8px;
   border-top: 1px solid var(--line);
+}
+
+.journal-empty {
+  margin: 6px 0 4px;
+}
+@media (max-width: 719px) {
+  .journal-page h1 {
+    font-size: clamp(1.6rem, 7.7vw, 1.875rem);
+    line-height: 1.14;
+    overflow-wrap: anywhere;
+  }
 }

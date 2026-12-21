@@ -1,8 +1,7 @@
 // Pure helpers ported verbatim from apps/web/src/components/Commentary.tsx, so
 // labels match web exactly. (Share text lives in src/share.ts.)
+import { coveringAyah } from "@mindfulverse/core/tafsirGroup";
 import type { Ayah } from "@mindfulverse/core/types";
-
-import { coveringFromIndex } from "../Tadabbur/logic";
 
 /** Per-surah list of ayahs that carry a direct Ibn Kathir entry. */
 export type TafsirIndex = Record<string, number[]>;
@@ -18,7 +17,7 @@ export function showsBasmalah(surah: number): boolean {
 /** Ibn Kathir comments on passages: a run of ayahs stores its commentary under
  *  the first ayah of the group. Find the entry covering this ayah. */
 export function coveringFor(index: TafsirIndex | null, a: Ayah): number | null {
-  return index ? coveringFromIndex(index[String(a.surah)] ?? [], a.ayah) : null;
+  return index ? coveringAyah(index[String(a.surah)] ?? [], a.ayah) : null;
 }
 
 export function commentaryLabel(index: TafsirIndex | null, a: Ayah): string {
@@ -34,12 +33,6 @@ export function commentaryLabel(index: TafsirIndex | null, a: Ayah): string {
 
 export function deeperLookTitle(a: Ayah): string {
   return `Deeper look at ${a.surah}:${a.ayah}`;
-}
-
-export function commentaryTitle(a: Ayah, source: number): string {
-  return source === a.ayah
-    ? `Ibn Kathir on ${a.surah}:${a.ayah}`
-    : `Ibn Kathir on the passage from ${a.surah}:${source}`;
 }
 
 /** A `?v=` param as an ayah number, or null when absent/invalid. */

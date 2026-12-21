@@ -98,13 +98,13 @@ ALTER TABLE public.api_keys ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.api_key_verifications ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.api_usage ENABLE ROW LEVEL SECURITY;
 
-REVOKE ALL ON public.api_keys FROM anon, authenticated, PUBLIC;
-REVOKE ALL ON public.api_key_verifications FROM anon, authenticated, PUBLIC;
-REVOKE ALL ON public.api_usage FROM anon, authenticated, PUBLIC;
+REVOKE ALL ON public.api_keys FROM anonymous, authenticated, PUBLIC;
+REVOKE ALL ON public.api_key_verifications FROM anonymous, authenticated, PUBLIC;
+REVOKE ALL ON public.api_usage FROM anonymous, authenticated, PUBLIC;
 REVOKE ALL ON FUNCTION public.issue_api_key(TEXT, TEXT, TEXT, TEXT, TEXT)
-  FROM anon, authenticated, PUBLIC;
+  FROM anonymous, authenticated, PUBLIC;
 REVOKE ALL ON FUNCTION public.api_hit(TEXT, DATE)
-  FROM anon, authenticated, PUBLIC;
+  FROM anonymous, authenticated, PUBLIC;
 REVOKE ALL ON FUNCTION public.save_api_key_verification(
   TEXT, TEXT, TEXT, TEXT, TEXT, TIMESTAMPTZ
-) FROM anon, authenticated, PUBLIC;
+) FROM anonymous, authenticated, PUBLIC;

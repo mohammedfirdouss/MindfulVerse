@@ -1,12 +1,19 @@
 import { commentaryParagraphs } from "@mindfulverse/core/commentaryText";
 import { loadSurahTafsir } from "@mindfulverse/core/data";
 import { TAFSIR_CREDIT } from "@mindfulverse/core/tafsirCredit";
+import {
+  coveringAyah,
+  tafsirHeading,
+  tafsirOpenLabel,
+} from "@mindfulverse/core/tafsirGroup";
 import type { Ayah, SurahTafsir } from "@mindfulverse/core/types";
 import { useCallback, useId, useState } from "react";
 
-import { coveringAyah } from "../lib/tafsirCovering";
+import OthersReflections from "./OthersReflections";
 import RelatedVerses from "./RelatedVerses";
 import Sheet from "./Sheet";
+import SimilarWording from "./SimilarWording";
+import TafsirGroup, { useTafsirGroup } from "./TafsirGroup";
 import VerseBrief from "./VerseBrief";
 import VerseWords from "./VerseWords";
 
@@ -34,12 +41,6 @@ export function commentaryLabel(index: TafsirIndex | null, a: Ayah): string {
 
 export function deeperLookTitle(a: Ayah): string {
   return `Deeper look at ${a.surah}:${a.ayah}`;
-}
-
-export function commentaryTitle(a: Ayah, source: number): string {
-  return source === a.ayah
-    ? `Ibn Kathir on ${a.surah}:${a.ayah}`
-    : `Ibn Kathir on the passage from ${a.surah}:${source}`;
 }
 
 /** Loads each surah's tafsir on first request, keyed by surah so a page that
@@ -71,7 +72,7 @@ export type Tafsir = ReturnType<typeof useTafsir>;
 
 export function CommentaryBody({
   ayah,
-  source,
+  index,
   text,
   failed,
   onNavigate,
@@ -80,8 +81,7 @@ export function CommentaryBody({
   ayah: Ayah;
   /** Called when the commentary is unfolded, to fetch it on first need. */
   onExpand: () => void;
-  /** The verse whose Ibn Kathir entry covers this one. */
-  source: number;
+  index: TafsirIndex | null;
   /** Called when a related verse is followed, so the sheet can close. */
   onNavigate: () => void;
   /** null while the tafsir file is still downloading. */
@@ -92,6 +92,7 @@ export function CommentaryBody({
   const [open, setOpen] = useState(false);
   const bodyId = useId();
   const paragraphs = commentaryParagraphs(text);
+  const group = useTafsirGroup(ayah, index?.[String(ayah.surah)] ?? []);
 
   function toggle() {
     if (!open) {
@@ -109,6 +110,7 @@ export function CommentaryBody({
     <p className="muted">Opening the commentary…</p>
   ) : (
     <div className="tafsir">
+      <TafsirGroup group={group} />
       {paragraphs.map((p, i) => (
         <p key={i}>{p}</p>
       ))}
@@ -123,7 +125,9 @@ export function CommentaryBody({
       <VerseWords ayah={ayah} />
       <VerseBrief ayah={ayah} />
       <RelatedVerses ayah={ayah} onNavigate={onNavigate} />
-      <h3 className="deeper-heading">{commentaryTitle(ayah, source)}</h3>
+      <SimilarWording ayah={ayah} onNavigate={onNavigate} />
+      <OthersReflections ayah={ayah} />
+      <h3 className="deeper-heading">{tafsirHeading(group)}</h3>
       <button
         type="button"
         className="related-topic"
@@ -131,7 +135,11 @@ export function CommentaryBody({
         aria-controls={bodyId}
         onClick={toggle}
       >
-        <span>{open ? "Hide the commentary" : "Read the full commentary"}</span>
+        <span>
+          {open
+            ? "Hide the commentary"
+            : tafsirOpenLabel(group, "Read the full commentary")}
+        </span>
         <span aria-hidden="true">{open ? "−" : "+"}</span>
       </button>
       <div id={bodyId}>{open ? body : null}</div>
@@ -162,7 +170,7 @@ export function CommentarySheet({
     >
       <CommentaryBody
         ayah={ayah}
-        source={covering}
+        index={index}
         onNavigate={onClose}
         onExpand={() => tafsir.request(ayah.surah)}
         text={tafsir.textFor(ayah, covering)}

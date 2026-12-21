@@ -1,25 +1,95 @@
-import { track } from "@mindfulverse/core/analytics";
-import { insforge } from "@mindfulverse/core/sync/insforge";
-// Signed-out state of /account: email + password sign-in / sign-up, then the
-// 6-digit email verification step. Ported from web's Account.tsx (same copy,
-// errors and analytics). OAuth is web-only for now (PKCE needs crypto.subtle,
-// absent on Hermes), so no provider buttons here.
+// Signed-out state of /account, the same steps and words as web's Account.tsx:
+// Google, sign in, create an account, set a new password, and the emailed codes.
+import { openAuthSessionAsync } from "expo-web-browser";
 import { useEffect, useRef, useState } from "react";
 import type { TextInputInstance } from "react-native";
-import { Platform, View } from "react-native";
+import { View } from "react-native";
 
-import { signIn, signUp, verifyEmail } from "../../session";
-import { space } from "../../theme";
-import { Button, Text } from "../../ui";
 import {
-  NETWORK_ERROR,
+  confirmEmail,
+  finishGoogleSignIn,
+  GOOGLE_RETURN_URL,
+  GOOGLE_UNFINISHED,
+  resetPassword,
+  sendCode,
+  signIn,
+  signUp,
+  startGoogleSignIn,
+} from "../../session";
+import type { SignInOutcome } from "../../session";
+import { space, useTheme } from "../../theme";
+import { Button, CartoucheButton, Text } from "../../ui";
+import {
+  MIN_PASSWORD_LENGTH,
   normalizeOtp,
-  validateCredentials,
+  validateEmail,
   validateOtp,
+  validatePassword,
 } from "./logic";
-import { Field, FormError, LinkButton, Small } from "./parts";
+import {
+  CodeBoxes,
+  Field,
+  FormError,
+  GoogleMark,
+  LinkButton,
+  OrDivider,
+} from "./parts";
 
-export type AuthMode = "signin" | "signup";
+export type AuthMode = "signin" | "signup" | "reset";
+
+function LinkRow({
+  text,
+  title,
+  disabled,
+  onPress,
+}: {
+  text?: string;
+  title: string;
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <View
+      style={{
+        alignItems: "center",
+        flexDirection: "row",
+        flexWrap: "wrap",
+        gap: space.xs,
+        justifyContent: "center",
+      }}
+    >
+      {text ? <Text variant="soft">{text}</Text> : null}
+      <LinkButton title={title} disabled={disabled} onPress={onPress} />
+    </View>
+  );
+}
+
+function CodeField({
+  label,
+  value,
+  onChange,
+  onSubmit,
+  last,
+  editable,
+}: {
+  label: string;
+  value: string;
+  onChange: (code: string) => void;
+  onSubmit: () => void;
+  last: boolean;
+  editable: boolean;
+}) {
+  return (
+    <CodeBoxes
+      label={label}
+      value={value}
+      onChangeText={(t) => onChange(normalizeOtp(t))}
+      returnKeyType={last ? "go" : "next"}
+      onSubmitEditing={onSubmit}
+      editable={editable}
+    />
+  );
+}
 
 export function AuthForm({
   mode,
@@ -33,145 +103,194 @@ export function AuthForm({
   onSignedIn: () => Promise<void>;
   setNotice: (n: string | null) => void;
 }) {
+  const { colors } = useTheme();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [otp, setOtp] = useState("");
   const [pendingVerification, setPendingVerification] = useState(false);
+  const [resetCodeSent, setResetCodeSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [googleOnWeb, setGoogleOnWeb] = useState(false);
+  const [busyWith, setBusyWith] = useState<"form" | "google" | null>(null);
+  const busy = busyWith !== null;
   const passwordRef = useRef<TextInputInstance>(null);
   const mounted = useRef(true);
-  useEffect(() => () => void (mounted.current = false), []);
-
   useEffect(() => {
-    // Web offers "Continue with Google" when the backend has it enabled.
-    // The app can't yet, so explain that instead of showing a dead button.
-    insforge.auth
-      .getPublicAuthConfig()
-      .then(
-        ({ data }) =>
-          mounted.current &&
-          setGoogleOnWeb(!!data?.oAuthProviders?.includes("google"))
-      )
-      .catch(() => {});
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
   }, []);
 
-  async function submit() {
+  const address = email.trim();
+  const isNewPassword = mode !== "signin";
+  const asksForPassword = mode !== "reset" || resetCodeSent;
+
+  async function send(
+    step: () => Promise<string | null>,
+    via: "form" | "google" = "form"
+  ) {
     if (busy) {
       return;
     }
-    const invalid = validateCredentials(email, password);
-    if (invalid) {
-      return setError(invalid);
-    }
-    const addr = email.trim();
-    setEmail(addr);
     setError(null);
-    setBusy(true);
+    setBusyWith(via);
     try {
-      if (mode === "signup") {
-        const { error: failure, needsVerification } = await signUp(
-          addr,
-          password
-        );
-        if (failure) {
-          setNotice(null);
-          return setError(failure);
-        }
-        if (needsVerification) {
-          setPendingVerification(true);
-          setNotice("Check your email for a 6-digit code.");
-          return;
-        }
-        track({ method: "password", type: "account_signup" });
-      } else {
-        const { error: failure } = await signIn(addr, password);
-        if (failure) {
-          setNotice(null);
-          return setError(failure);
-        }
-        track({ method: "password", type: "account_signin" });
+      const problem = await step();
+      if (problem) {
+        setNotice(null);
+        setError(problem);
       }
-      setPassword("");
-      await onSignedIn();
-    } catch {
-      setNotice(null);
-      setError(NETWORK_ERROR);
     } finally {
       if (mounted.current) {
-        setBusy(false);
+        setBusyWith(null);
       }
     }
   }
 
-  async function submitCode() {
-    if (busy) {
+  async function finish() {
+    switchMode("signin");
+    await onSignedIn();
+  }
+
+  async function settle({
+    needsCode,
+    problem,
+  }: SignInOutcome): Promise<string | null> {
+    if (problem) {
+      return problem;
+    }
+    if (needsCode) {
+      setOtp("");
+      setPendingVerification(true);
+      setNotice("Check your email for a 6-digit code.");
+    } else {
+      await finish();
+    }
+    return null;
+  }
+
+  function submit() {
+    const invalid =
+      validateEmail(email) ??
+      (mode === "reset" && resetCodeSent ? validateOtp(otp) : null) ??
+      (asksForPassword ? validatePassword(password, isNewPassword) : null);
+    if (invalid) {
+      setError(invalid);
       return;
     }
+    void send(async () => {
+      if (mode === "signup") {
+        return await settle(await signUp(address, password));
+      }
+      if (mode === "signin") {
+        return await settle(await signIn(address, password));
+      }
+      if (resetCodeSent) {
+        return await settle(await resetPassword(address, otp, password));
+      }
+      const problem = await sendCode(address, "forget-password");
+      if (!problem) {
+        setResetCodeSent(true);
+        setNotice(
+          "If that email has an account, we’ve sent it a 6-digit code."
+        );
+      }
+      return problem;
+    });
+  }
+
+  function google() {
+    void send(async () => {
+      const started = await startGoogleSignIn();
+      if ("problem" in started) {
+        return started.problem;
+      }
+      const back = await openAuthSessionAsync(
+        started.url,
+        GOOGLE_RETURN_URL
+      ).catch(() => null);
+      if (!back) {
+        return GOOGLE_UNFINISHED;
+      }
+      if (back.type !== "success") {
+        return null;
+      }
+      const problem = await finishGoogleSignIn(back.url);
+      if (!problem) {
+        switchMode("signin");
+        await onSignedIn();
+      }
+      return problem;
+    }, "google");
+  }
+
+  function submitCode() {
     const invalid = validateOtp(otp);
     if (invalid) {
-      return setError(invalid);
+      setError(invalid);
+      return;
     }
-    setError(null);
-    setBusy(true);
-    try {
-      const { error: failure } = await verifyEmail(email, otp);
-      if (failure) {
-        setNotice(null);
-        return setError(failure);
+    void send(async () => {
+      const problem = await confirmEmail(address, otp);
+      if (!problem) {
+        await finish();
       }
-      track({ method: "password", type: "account_signup" });
-      setPendingVerification(false);
-      setOtp("");
-      setPassword("");
-      await onSignedIn();
-    } catch {
-      setNotice(null);
-      setError(NETWORK_ERROR);
-    } finally {
-      if (mounted.current) {
-        setBusy(false);
+      return problem;
+    });
+  }
+
+  function resendCode() {
+    void send(async () => {
+      const problem = await sendCode(
+        address,
+        pendingVerification ? "email-verification" : "forget-password"
+      );
+      if (!problem) {
+        setOtp("");
+        setNotice("We’ve sent a new code. Use the latest one.");
       }
-    }
+      return problem;
+    });
   }
 
   function switchMode(next: AuthMode) {
     onModeChange(next);
+    setPendingVerification(false);
+    setResetCodeSent(false);
+    setPassword("");
+    setOtp("");
     setError(null);
+    setNotice(null);
   }
 
   if (pendingVerification) {
     return (
       <View style={{ gap: space.md }}>
         <Text variant="soft">
-          Enter the 6-digit code we emailed to {email}.
+          Enter the 6-digit code we emailed to {address}.
         </Text>
-        <Field
+        <CodeField
           label="Verification code"
           value={otp}
-          onChangeText={(t) => setOtp(normalizeOtp(t))}
-          keyboardType="number-pad"
-          inputMode="numeric"
-          textContentType="oneTimeCode"
-          autoComplete={Platform.OS === "android" ? "sms-otp" : "one-time-code"}
-          maxLength={6}
-          placeholder="123456"
-          returnKeyType="go"
-          onSubmitEditing={() => void submitCode()}
+          onChange={setOtp}
+          onSubmit={submitCode}
+          last
           editable={!busy}
-          autoFocus
-          style={{ letterSpacing: 4 }}
         />
         <FormError message={error} />
-        <Button
+        <CartoucheButton
           title={busy ? "Verifying…" : "Verify & sign in"}
           busy={busy}
-          onPress={() => void submitCode()}
+          onPress={submitCode}
           accessibilityLabel="Verify and sign in"
         />
-        <View style={{ alignItems: "center" }}>
-          <LinkButton
+        <View>
+          <LinkRow
+            title="Send a new code"
+            disabled={busy}
+            onPress={resendCode}
+          />
+          <LinkRow
             title="Use a different email"
             disabled={busy}
             onPress={() => {
@@ -181,14 +300,47 @@ export function AuthForm({
               setNotice(null);
             }}
           />
+          <LinkRow
+            text="No code? You may already have an account."
+            title="Sign in"
+            disabled={busy}
+            onPress={() => switchMode("signin")}
+          />
         </View>
       </View>
     );
   }
 
-  const signup = mode === "signup";
+  const submitTitle = {
+    reset: resetCodeSent ? "Save and sign in" : "Email me a code",
+    signin: "Sign in",
+    signup: "Create account",
+  }[mode];
+
   return (
     <View style={{ gap: space.md }}>
+      {mode === "reset" ? null : (
+        <>
+          <View
+            style={{
+              borderBottomWidth: 1,
+              borderColor: colors.line,
+              borderTopWidth: 1,
+              paddingVertical: 4,
+            }}
+          >
+            <Button
+              title="Continue with Google"
+              kind="ghost"
+              icon={<GoogleMark />}
+              busy={busyWith === "google"}
+              disabled={busy}
+              onPress={google}
+            />
+          </View>
+          <OrDivider>or use your email</OrDivider>
+        </>
+      )}
       <Field
         label="Email"
         value={email}
@@ -198,55 +350,89 @@ export function AuthForm({
         autoCapitalize="none"
         autoCorrect={false}
         autoComplete="email"
-        textContentType={signup ? "username" : "emailAddress"}
+        textContentType={mode === "signup" ? "username" : "emailAddress"}
         placeholder="you@example.com"
-        returnKeyType="next"
+        returnKeyType={asksForPassword ? "next" : "go"}
         submitBehavior="submit"
-        onSubmitEditing={() => passwordRef.current?.focus()}
+        onSubmitEditing={() =>
+          asksForPassword ? passwordRef.current?.focus() : submit()
+        }
         editable={!busy}
       />
-      <Field
-        ref={passwordRef}
-        label="Password"
-        value={password}
-        onChangeText={setPassword}
-        secureTextEntry
-        autoCapitalize="none"
-        autoCorrect={false}
-        autoComplete={signup ? "new-password" : "current-password"}
-        textContentType={signup ? "newPassword" : "password"}
-        placeholder={signup ? "At least 6 characters" : ""}
-        returnKeyType="go"
-        onSubmitEditing={() => void submit()}
-        editable={!busy}
-      />
-      <FormError message={error} />
-      <Button
-        title={busy ? "Please wait…" : signup ? "Create account" : "Sign in"}
-        busy={busy}
-        onPress={() => void submit()}
-      />
-      <View
-        style={{
-          alignItems: "center",
-          flexDirection: "row",
-          flexWrap: "wrap",
-          gap: space.xs,
-          justifyContent: "center",
-        }}
-      >
-        <Text variant="soft">
-          {signup ? "Already have an account?" : "New here?"}
-        </Text>
-        <LinkButton
-          title={signup ? "Sign in" : "Create an account"}
-          disabled={busy}
-          onPress={() => switchMode(signup ? "signin" : "signup")}
+      {mode === "reset" && resetCodeSent ? (
+        <CodeField
+          label="Code from the email"
+          value={otp}
+          onChange={setOtp}
+          onSubmit={() => passwordRef.current?.focus()}
+          last={false}
+          editable={!busy}
         />
-      </View>
-      {googleOnWeb ? (
-        <Small>Google sign-in is on the website for now.</Small>
       ) : null}
+      {asksForPassword ? (
+        <Field
+          ref={passwordRef}
+          label={mode === "reset" ? "New password" : "Password"}
+          value={password}
+          onChangeText={setPassword}
+          secureTextEntry
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete={isNewPassword ? "new-password" : "current-password"}
+          textContentType={isNewPassword ? "newPassword" : "password"}
+          placeholder={
+            isNewPassword ? `At least ${MIN_PASSWORD_LENGTH} characters` : ""
+          }
+          returnKeyType="go"
+          onSubmitEditing={submit}
+          editable={!busy}
+        />
+      ) : null}
+      <FormError message={error} />
+      <CartoucheButton
+        title={busyWith === "form" ? "Please wait…" : submitTitle}
+        busy={busyWith === "form"}
+        disabled={busy}
+        onPress={submit}
+      />
+      <View>
+        {mode === "signin" ? (
+          <>
+            <LinkRow
+              title="Forgot your password?"
+              disabled={busy}
+              onPress={() => switchMode("reset")}
+            />
+            <LinkRow
+              text="New here?"
+              title="Create an account"
+              disabled={busy}
+              onPress={() => switchMode("signup")}
+            />
+          </>
+        ) : (
+          <>
+            {resetCodeSent ? (
+              <LinkRow
+                text="No email?"
+                title="Send a new code"
+                disabled={busy}
+                onPress={resendCode}
+              />
+            ) : null}
+            <LinkRow
+              text={
+                mode === "signup"
+                  ? "Already have an account?"
+                  : "Remembered it?"
+              }
+              title="Sign in"
+              disabled={busy}
+              onPress={() => switchMode("signin")}
+            />
+          </>
+        )}
+      </View>
     </View>
   );
 }

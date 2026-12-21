@@ -1,13 +1,40 @@
-import { track } from "@mindfulverse/core/analytics";
 import { addEntry, getEntries } from "@mindfulverse/core/journal";
+import { composeIntention } from "@mindfulverse/core/surahJournal";
 import { useState } from "react";
-import { TextInput, View } from "react-native";
+import { View } from "react-native";
 import type { TextInputInstance } from "react-native";
 
 import { tapSuccess } from "../../platform/haptics";
-import { fonts, radius, space, useTheme } from "../../theme";
+import { fonts, space, useTheme } from "../../theme";
 import { Button, Text } from "../../ui";
-import { composeIntention, currentIntention } from "./intention";
+import { currentIntention } from "./intention";
+import { wordActions } from "./layout";
+import { LineField } from "./LineField";
+
+/** Keeps a typed intention as the reader starts. False only when saving
+ *  failed, so the screen can stay put with the words still there. */
+export function keepIntention(
+  surah: number,
+  surahName: string,
+  draft: string
+): boolean {
+  const entry = composeIntention(
+    surah,
+    surahName,
+    draft,
+    currentIntention(getEntries(), surah)
+  );
+  if (!entry) {
+    return true;
+  }
+  try {
+    addEntry(entry);
+  } catch {
+    return false;
+  }
+  tapSuccess();
+  return true;
+}
 
 export function IntentionQuote({
   label,
@@ -33,59 +60,44 @@ export function IntentionQuote({
   );
 }
 
+/** The draft lives with the screen, so Begin and Continue can keep it. */
 export function IntentionField({
   surah,
-  surahName,
-  onSaved,
+  draft,
+  onDraft,
+  failed,
   onFocusInput,
 }: {
   surah: number;
-  surahName: string;
-  onSaved?: () => void;
+  draft: string;
+  onDraft: (draft: string) => void;
+  failed: boolean;
   onFocusInput?: (input: TextInputInstance) => void;
 }) {
   const { colors } = useTheme();
-  const [saved, setSaved] = useState<string | null>(() =>
+  const [saved] = useState<string | null>(() =>
     currentIntention(getEntries(), surah)
   );
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState("");
-  const [focused, setFocused] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const [input, setInput] = useState<TextInputInstance | null>(null);
-
-  function save() {
-    const entry = composeIntention(surah, surahName, draft);
-    if (!entry) {
-      return;
-    }
-    try {
-      addEntry(entry);
-    } catch {
-      setFailed(true);
-      return;
-    }
-    track({ context: "intention", type: "journal_save" });
-    tapSuccess();
-    setFailed(false);
-    setSaved(currentIntention(getEntries(), surah));
-    setEditing(false);
-    onSaved?.();
-  }
+  // A change left unsaved earlier reopens as a change.
+  const [editing, setEditing] = useState(
+    () => saved !== null && draft.trim() !== "" && draft.trim() !== saved
+  );
 
   if (saved !== null && !editing) {
     return (
-      <View style={{ alignItems: "flex-start", gap: space.xs }}>
+      <View style={{ gap: space.xs }}>
         <IntentionQuote label="Why you’re reading this surah" body={saved} />
-        <Button
-          kind="ghost"
-          title="Change"
-          accessibilityLabel="Change why you’re reading this surah"
-          onPress={() => {
-            setDraft(saved);
-            setEditing(true);
-          }}
-        />
+        <View style={wordActions}>
+          <Button
+            kind="ghost"
+            title="Change"
+            accessibilityLabel="Change why you’re reading this surah"
+            onPress={() => {
+              onDraft(saved);
+              setEditing(true);
+            }}
+          />
+        </View>
       </View>
     );
   }
@@ -104,61 +116,24 @@ export function IntentionField({
       >
         {label}
       </Text>
-      <TextInput
-        ref={setInput}
+      <LineField
         value={draft}
-        onChangeText={(value) => {
-          setDraft(value);
-          setFailed(false);
-        }}
-        onFocus={() => {
-          setFocused(true);
-          if (input) {
-            onFocusInput?.(input);
-          }
-        }}
-        onBlur={() => setFocused(false)}
+        onChangeText={onDraft}
+        onFocusInput={onFocusInput}
         multiline
-        textAlignVertical="top"
         accessibilityLabel={label}
         accessibilityLabelledBy="intention-label"
-        placeholderTextColor={colors.inkFaint}
-        selectionColor={colors.indigo}
-        style={{
-          backgroundColor: colors.cottonRaised,
-          borderColor: focused ? colors.indigo : colors.lineStrong,
-          borderRadius: radius.md,
-          borderWidth: 1,
-          color: colors.ink,
-          fontFamily: fonts.read,
-          fontSize: 17,
-          lineHeight: 26,
-          minHeight: 88,
-          paddingBottom: space.sm + 4,
-          paddingHorizontal: space.md,
-          paddingTop: space.sm + 4,
-        }}
       />
-      {draft.trim() !== "" || editing ? (
-        <View
-          style={{ alignItems: "center", flexDirection: "row", gap: space.md }}
-        >
+      {editing ? (
+        <View style={wordActions}>
           <Button
-            kind="secondary"
-            title="Save"
-            disabled={draft.trim() === ""}
-            onPress={save}
+            kind="ghost"
+            title="Cancel"
+            onPress={() => {
+              onDraft("");
+              setEditing(false);
+            }}
           />
-          {editing ? (
-            <Button
-              kind="ghost"
-              title="Cancel"
-              onPress={() => {
-                setEditing(false);
-                setFailed(false);
-              }}
-            />
-          ) : null}
         </View>
       ) : null}
       {failed ? (

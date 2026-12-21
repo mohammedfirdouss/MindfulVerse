@@ -1,23 +1,37 @@
+import { forgetCircles } from "../circles";
+import { isDuplicateKeyError } from "../dbErrors";
+import { clearDrafts, remapFollowUpDrafts } from "../drafts";
+import { forgetCloudChoice } from "../feelingCloud";
 import {
+  clearFollowUpState,
   loadFollowUpState,
   remapFollowUpIds,
   saveFollowUpState,
 } from "../followUps";
 import { randomId } from "../installId";
-import { getEntries, getTombstones, replaceAll } from "../journal";
+import {
+  clearJournal,
+  getEntries,
+  getTombstones,
+  replaceAll,
+} from "../journal";
+import { parseKhatm } from "../khatm";
 import {
   getLocalProgress,
   replaceLocalProgress,
   clearLocalProgress,
+  parseLastRead,
+  parseSessionProgress,
+  parseSurahTadabbur,
+  parseVisits,
 } from "../progress";
-import { isDirty, clearDirty, onDirty } from "../syncFlags";
+import { isDirty, clearDirty, dirtyGeneration, onDirty } from "../syncFlags";
 import type { LocalProgress } from "../types";
 // Local-first sync: pull remote → merge (commutative, from merge.ts) → write
 // merged state locally → push the diff. Runs on sign-in, foreground, reconnect
 // (via the host's SyncTriggers), and debounced after local writes. Failures set status and retry on the next
 // trigger — they never surface as exceptions to callers.
-import { getCurrentUser, SYNC_OWNER_KEY } from "./currentUser";
-import { insforge } from "./insforge";
+import { backend } from "./backend";
 import {
   adoptEntries,
   mergeJournal,
@@ -64,12 +78,12 @@ export type SyncStatus =
   | "signed-out"
   | "switched-account";
 
-// --- account ownership of the local store -------------------------------
+// Account ownership of the local store.
 // localStorage carries no identity of its own. Without a marker, signing out
 // as A and in as B would push A's journal into B's account (and pull B's onto
-// A's device). We stamp the owning user id on every successful pass and refuse
-// to sync when it disagrees, until the user picks a resolution.
-const OWNER_KEY = SYNC_OWNER_KEY;
+// A's device). We stamp the owning user id before a pass saves anything here and
+// refuse to sync when it disagrees, until the user picks a resolution.
+const OWNER_KEY = "mindfulverse.sync.owner.v1";
 
 export function getSyncOwner(): string | null {
   try {
@@ -115,7 +129,7 @@ function clearAdopt(): void {
 
 /** True when this device already holds a *different* account's data. */
 export function ownerMismatch(stored: string | null, current: string): boolean {
-  return stored !== null && stored !== undefined && stored !== current;
+  return stored !== null && stored !== current;
 }
 
 let status: SyncStatus = "idle";
@@ -134,7 +148,7 @@ export function onSyncStatus(cb: (s: SyncStatus) => void): () => void {
   return () => listeners.delete(cb);
 }
 
-/** Shared wording for sync status, used on both the Account and Journal/Stats pages. */
+/** Shared wording for sync status, used on both the Account and Journal pages. */
 export function statusLabel(s: SyncStatus): string {
   switch (s) {
     case "synced": {
@@ -158,6 +172,12 @@ export function statusLabel(s: SyncStatus): string {
   }
 }
 
+/** Statuses where the journal isn't safely backed up, so the line about it
+ *  belongs at the top of the page. */
+export function backupNeedsAttention(s: SyncStatus): boolean {
+  return s === "offline" || s === "error" || s === "switched-account";
+}
+
 export function makeDebounced(fn: () => void, ms: number): () => void {
   let t: ReturnType<typeof setTimeout> | undefined;
   return () => {
@@ -167,6 +187,9 @@ export function makeDebounced(fn: () => void, ms: number): () => void {
 }
 
 let inFlight = false;
+// Set when syncNow() is called while a pass is running: that call may carry a
+// write the running pass has already read past, so one more pass follows.
+let rerunRequested = false;
 // Set when a pass finds nobody signed in. Passive triggers (focus, reconnect,
 // the debounced dirty sync) skip while it's set so a signed-out user doesn't
 // hammer /auth on every tab focus or scroll pause; an explicit syncNow()
@@ -176,41 +199,48 @@ let knownSignedOut = false;
 const PULL_PAGE_SIZE = 1000;
 const PUSH_BATCH_SIZE = 100;
 
-/** A primary-key collision. Only harmless when the id is in this account. */
-function isDuplicateKey(err: unknown): boolean {
-  const e = err as {
-    code?: string | number;
-    statusCode?: number;
-    message?: string;
-  } | null;
-  const code = String(e?.code ?? "");
-  if (code === "23505" || code === "409" || e?.statusCode === 409) {
-    return true;
-  }
-  return /duplicate key|already exists|unique constraint|conflict/iu.test(
-    e?.message ?? ""
-  );
-}
-
 export async function syncNow(): Promise<void> {
   // Cleared before the auth check: an explicit call (sign-in, "Sync now") is
   // always allowed to re-test whether somebody is signed in.
   knownSignedOut = false;
   if (inFlight) {
+    rerunRequested = true;
     return;
   }
   inFlight = true;
+  try {
+    // A loop rather than a check after the pass: the pass ends through early
+    // returns (push failed, signed out, ...) that must not skip the rerun.
+    do {
+      rerunRequested = false;
+      await runPass();
+    } while (rerunRequested);
+  } finally {
+    inFlight = false;
+  }
+}
+
+/** JSON with object keys in order, since jsonb returns them in its own. */
+function sortedJson(value: unknown): string {
+  return JSON.stringify(value, (_key, item: unknown) =>
+    item && typeof item === "object" && !Array.isArray(item)
+      ? Object.fromEntries(
+          Object.entries(item).sort(([a], [b]) => (a < b ? -1 : 1))
+        )
+      : item
+  );
+}
+
+/** One sync pass. Only syncNow() calls this, with inFlight already set. */
+async function runPass(): Promise<void> {
+  const startGeneration = dirtyGeneration();
   try {
     if (!getTriggers().isOnline()) {
       setStatus("offline");
       return;
     }
-    const { data: userData, error: authErr } = await getCurrentUser();
-    const userId = userData?.user?.id;
-    // An auth error here is indistinguishable from signed-out (a cold load
-    // while logged out can surface as a refresh 401) — both mean "cannot
-    // sync as a user".
-    if (authErr || !userId) {
+    const userId = (await backend.currentUser())?.id;
+    if (!userId) {
       knownSignedOut = true;
       setStatus("signed-out");
       return;
@@ -222,6 +252,7 @@ export async function syncNow(): Promise<void> {
       setStatus("switched-account");
       return;
     }
+    const db = await backend.database();
 
     setStatus("syncing");
 
@@ -231,13 +262,14 @@ export async function syncNow(): Promise<void> {
     // re-push rows forever.
     const remoteRows: RemoteJournalRow[] = [];
     for (let from = 0; ; from += PULL_PAGE_SIZE) {
-      const { data: page, error: pullErr } = await insforge.database
+      const { data: page, error: pullErr } = await db
         .from("journal_entries")
         .select(
           "id, prompt, body, context_kind, context_ref, created_at, deleted_at"
         )
         .eq("user_id", userId) // defense in depth; RLS already scopes this
         .order("created_at", { ascending: false })
+        .order("id", { ascending: false }) // same order on every page
         .range(from, from + PULL_PAGE_SIZE - 1);
       if (pullErr) {
         setStatus("error");
@@ -249,6 +281,17 @@ export async function syncNow(): Promise<void> {
         break;
       }
     }
+    // The account can change during any request.
+    if (ownerMismatch(getSyncOwner(), userId)) {
+      setStatus("switched-account");
+      return;
+    }
+    setSyncOwner(userId);
+    if (getSyncOwner() !== userId) {
+      // Not saved, so the next account couldn't tell whose data this is.
+      setStatus("error");
+      return;
+    }
     let localEntries = getEntries();
     if (adoptPendingFor(userId)) {
       const adopted = adoptEntries(localEntries, remoteRows, randomId);
@@ -256,6 +299,7 @@ export async function syncNow(): Promise<void> {
       replaceAll(localEntries, getTombstones());
       if (adopted.idMap.size > 0) {
         saveFollowUpState(remapFollowUpIds(loadFollowUpState(), adopted.idMap));
+        remapFollowUpDrafts(adopted.idMap);
       }
       clearAdopt();
     }
@@ -264,24 +308,28 @@ export async function syncNow(): Promise<void> {
     const remoteIds = new Set(remoteRows.map((r) => r.id));
 
     let pushFailed = false;
-    const toInsert = merged.toInsert.map(entryToRow);
+    // Requests go out as whoever is signed in by then. Naming the owner makes
+    // the database refuse the row if that is someone else.
+    const toInsert = merged.toInsert.map((e) => ({
+      ...entryToRow(e),
+      user_id: userId,
+    }));
     for (let i = 0; i < toInsert.length; i += PUSH_BATCH_SIZE) {
       const batch = toInsert.slice(i, i + PUSH_BATCH_SIZE);
-      const { error } = await insforge.database
-        .from("journal_entries")
-        .insert(batch);
+      const { error } = await db.from("journal_entries").insert(batch);
       if (!error) {
         continue;
       }
       // One bad row must not sink the batch: retry row-by-row.
       for (const row of batch) {
-        const { error: rowErr } = await insforge.database
+        const { error: rowErr } = await db
           .from("journal_entries")
           .insert([row]);
         if (!rowErr) {
           continue;
         }
-        const duplicate = isDuplicateKey(rowErr);
+        // A primary-key collision. Only harmless when the id is in this account.
+        const duplicate = isDuplicateKeyError(rowErr);
         if (duplicate && remoteIds.has(row.id)) {
           continue; // already in this account
         }
@@ -295,7 +343,7 @@ export async function syncNow(): Promise<void> {
     }
     for (const id of merged.toDelete) {
       const tomb = merged.tombstones.find((t) => t.id === id);
-      const { error } = await insforge.database
+      const { error } = await db
         .from("journal_entries")
         .update({ deleted_at: tomb?.deletedAt ?? Date.now() })
         .eq("id", id);
@@ -305,44 +353,57 @@ export async function syncNow(): Promise<void> {
     }
 
     // --- progress ---
-    const { data: remoteProgress, error: progErr } = await insforge.database
+    const { data: remoteProgress, error: progErr } = await db
       .from("progress")
-      .select("visits, session_progress, surah_tadabbur, last_read")
+      .select("visits, session_progress, surah_tadabbur, last_read, khatm")
       .eq("user_id", userId)
       .maybeSingle();
     if (progErr) {
       setStatus("error");
       return;
     }
+    if (ownerMismatch(getSyncOwner(), userId)) {
+      setStatus("switched-account");
+      return;
+    }
     const remoteLp: LocalProgress | null = remoteProgress
       ? {
-          lastRead: remoteProgress.last_read ?? null,
-          sessionProgress: remoteProgress.session_progress ?? {},
-          surahTadabbur: remoteProgress.surah_tadabbur ?? {},
-          visits: remoteProgress.visits ?? [],
+          khatm: parseKhatm(remoteProgress.khatm),
+          lastRead: parseLastRead(remoteProgress.last_read),
+          sessionProgress: parseSessionProgress(
+            remoteProgress.session_progress
+          ),
+          surahTadabbur: parseSurahTadabbur(remoteProgress.surah_tadabbur),
+          visits: parseVisits(remoteProgress.visits),
         }
       : null;
     const mergedProgress = mergeProgress(getLocalProgress(), remoteLp);
     replaceLocalProgress(mergedProgress);
     const row = {
+      khatm: mergedProgress.khatm,
       last_read: mergedProgress.lastRead,
       session_progress: mergedProgress.sessionProgress,
       surah_tadabbur: mergedProgress.surahTadabbur,
       visits: mergedProgress.visits,
     };
-    const { error } = remoteProgress
-      ? await insforge.database
-          .from("progress")
-          .update(row)
-          .eq("user_id", userId)
-      : await insforge.database.from("progress").insert([row]);
-    if (error) {
-      setStatus("error");
-      return;
+    // Compared with the raw row, so damaged items dropped above are rewritten.
+    if (!remoteProgress || sortedJson(row) !== sortedJson(remoteProgress)) {
+      const { error } = remoteProgress
+        ? await db.from("progress").update(row).eq("user_id", userId)
+        : await db.from("progress").insert([{ ...row, user_id: userId }]);
+      if (error) {
+        setStatus("error");
+        return;
+      }
     }
 
     if (pushFailed) {
       setStatus("error");
+      return;
+    }
+
+    if (ownerMismatch(getSyncOwner(), userId)) {
+      setStatus("switched-account");
       return;
     }
 
@@ -358,13 +419,10 @@ export async function syncNow(): Promise<void> {
       replaceAll(getEntries(), keptTombstones);
     }
 
-    setSyncOwner(userId);
-    clearDirty();
+    clearDirty(startGeneration);
     setStatus("synced");
   } catch {
     setStatus(getTriggers().isOnline() ? "error" : "offline");
-  } finally {
-    inFlight = false;
   }
 }
 
@@ -373,22 +431,33 @@ export async function syncNow(): Promise<void> {
  * - "merge": adopt whatever is on this device into the account now signed in.
  *   Entries get new ids on the next pass (ids are global, so the old ones
  *   stay with the previous account).
- * - "fresh": wipe this device's journal, tombstones and progress first, so the
- *   new account starts from its own server state only.
+ * - "fresh": wipe what the previous person left here first (journal, drafts,
+ *   progress, circles, follow-ups, feelings choice), so the new
+ *   account starts from its own server state only. Device settings stay.
+ * False when nothing changed because the server was out of reach.
  */
 export async function resolveOwnerMismatch(
   choice: "merge" | "fresh"
-): Promise<void> {
-  const { data, error } = await getCurrentUser();
-  const userId = data?.user?.id;
-  if (error || !userId) {
+): Promise<boolean> {
+  let userId: string | undefined;
+  try {
+    userId = (await backend.currentUser())?.id;
+  } catch {
+    // Out of reach: change nothing, so the person can choose again.
+    return false;
+  }
+  if (!userId) {
     knownSignedOut = true;
     setStatus("signed-out");
-    return;
+    return false;
   }
   if (choice === "fresh") {
-    replaceAll([], []);
+    clearJournal();
+    clearDrafts();
     clearLocalProgress();
+    clearFollowUpState();
+    forgetCircles();
+    forgetCloudChoice();
     clearAdopt();
   } else {
     requestAdopt(userId);
@@ -396,6 +465,7 @@ export async function resolveOwnerMismatch(
   setSyncOwner(userId);
   clearDirty();
   await syncNow();
+  return true;
 }
 
 const debouncedSync = makeDebounced(() => {
@@ -404,7 +474,18 @@ const debouncedSync = makeDebounced(() => {
   }
 }, 3000);
 
+/** Earlier versions kept a log of what was opened and shared. Nothing reads it. */
+function dropOldEventLog(): void {
+  try {
+    localStorage.removeItem("mindfulverse.events.v1");
+    localStorage.removeItem("mindfulverse.firstSeen.v1");
+  } catch {
+    /* storage blocked */
+  }
+}
+
 export function initSync(): void {
+  dropOldEventLog();
   const t = getTriggers();
   onDirty(debouncedSync);
   t.onOnline(() => {

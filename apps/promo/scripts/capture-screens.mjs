@@ -5,9 +5,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 
-const require = createRequire(
-  "/Users/amf/Desktop/Git-projects/MindfulVerse/apps/web/"
-);
+const require = createRequire(join(import.meta.dirname, "../../web/"));
 const { chromium } = require("playwright");
 
 const BASE = process.argv[2] ?? "http://localhost:5180";
@@ -194,7 +192,6 @@ async function scrollTo(page, locator, offset = 90) {
   const { ctx, page } = await phone(seed, today(21, 40));
   await page.goto(`${BASE}/tadabbur/93`);
   await settle(page, 1200);
-  await shot(page, "tadabbur-intro");
   await page.getByRole("button", { name: "Begin pondering" }).first().click();
   await settle(page, 1200);
   await shot(page, "tadabbur-question");

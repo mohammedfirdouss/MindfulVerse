@@ -1,13 +1,15 @@
-import { track } from "@mindfulverse/core/analytics";
 import * as Notifications from "expo-notifications";
-// Daily verse reminder: enable at a chosen time, change the time, turn off.
+// Daily verse reminder (web: ReminderSetting): a switch turns it on at the
+// default time, then the time can be changed or it can be turned off.
 // Ported from web's Account.tsx over src/push.ts (same results). Native
 // differences: no "install to Home Screen" / unsupported-browser branches;
 // the phone's own schedule stands in or backs push up (src/reminder.ts), and
 // a permission the OS will no longer prompt for can only be fixed in Settings.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, Linking, View } from "react-native";
+import { AppState, Linking, Switch, View } from "react-native";
 
+import { getBackstop } from "../../localReminder";
+import { pushSupport, sendVerseNow } from "../../push";
 import {
   changeReminderTime,
   currentReminder,
@@ -15,11 +17,19 @@ import {
   turnReminderOn,
 } from "../../reminder";
 import { NOT_ALLOWED } from "../../reminderModel";
-import { space } from "../../theme";
-import { Button } from "../../ui";
+import { space, useTheme } from "../../theme";
+import { Button, CartoucheButton, SettingRow } from "../../ui";
+import { BellIcon } from "../../ui/icons";
+import { SETTING_INDENT } from "../../ui/SettingRow";
 import { DEFAULT_REMINDER_TIME, notificationsBlocked } from "./logic";
-import { FormError, LinkButton, Section, Small } from "./parts";
+import { FormError, LinkButton, Small } from "./parts";
 import { TimeStepper } from "./TimeStepper";
+
+const SENT =
+  "We sent today’s verse. If you don’t see it, allow notifications for MindfulVerse in this phone’s settings.";
+const CHECK_FAILED =
+  "Couldn’t check your reminder. Come back to this page when you’re online.";
+const SEND_FAILED = "Couldn’t send it. Try again.";
 
 async function permissionBlocked(): Promise<boolean> {
   try {
@@ -30,6 +40,7 @@ async function permissionBlocked(): Promise<boolean> {
 }
 
 export function ReminderSection() {
+  const { colors } = useTheme();
   const [reminderOn, setReminderOn] = useState(false);
   const [reminderTime, setReminderTime] = useState(DEFAULT_REMINDER_TIME);
   // The time last saved to the subscription; a "Save" appears only when the
@@ -39,6 +50,9 @@ export function ReminderSection() {
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [blocked, setBlocked] = useState(false);
+  // Off until the reminder has been read, so it isn't turned on twice.
+  const [known, setKnown] = useState(false);
+  const knownRef = useRef(false);
   const mounted = useRef(true);
   useEffect(() => () => void (mounted.current = false), []);
 
@@ -46,27 +60,41 @@ export function ReminderSection() {
     void permissionBlocked().then((b) => mounted.current && setBlocked(b));
   }, []);
 
+  const check = useCallback(async () => {
+    try {
+      const r = await currentReminder();
+      if (!mounted.current) {
+        return;
+      }
+      if (r) {
+        setReminderOn(true);
+        setReminderTime(r.time);
+        setSavedTime(r.time);
+      }
+      knownRef.current = true;
+      setKnown(true);
+      setError(null);
+    } catch {
+      if (mounted.current) {
+        setError(CHECK_FAILED);
+      }
+    }
+  }, []);
+
   useEffect(() => {
     recheckPermission();
-    currentReminder()
-      .then((r) => {
-        if (r && mounted.current) {
-          setReminderOn(true);
-          setReminderTime(r.time);
-          setSavedTime(r.time);
-        }
-      })
-      .catch(() => {
-        /* no existing subscription on this device — leave defaults */
-      });
+    void check();
     // Coming back from Settings may have unblocked notifications.
     const sub = AppState.addEventListener("change", (s) => {
       if (s === "active") {
         recheckPermission();
+        if (!knownRef.current) {
+          void check();
+        }
       }
     });
     return () => sub.remove();
-  }, [recheckPermission]);
+  }, [recheckPermission, check]);
 
   async function turnOn() {
     setBusy(true);
@@ -87,7 +115,6 @@ export function ReminderSection() {
         }
         return;
       }
-      track({ enabled: true, type: "reminder_set" });
       setReminderOn(true);
       setSavedTime(reminderTime);
       setNotice(welcomed ? "Sent today’s verse so you can see it." : null);
@@ -109,8 +136,8 @@ export function ReminderSection() {
         setError("Couldn't turn it off. Try again.");
         return;
       }
-      track({ enabled: false, type: "reminder_set" });
       setReminderOn(false);
+      setReminderTime(savedTime);
       setNotice(null);
     } catch {
       setError("Couldn't turn it off. Try again.");
@@ -133,7 +160,8 @@ export function ReminderSection() {
     try {
       const { error: failure } = await changeReminderTime(reminderTime);
       if (failure) {
-        return setError(failure);
+        setError("Couldn't save the time. Try again.");
+        return;
       }
       setSavedTime(reminderTime);
       setNotice("Saved.");
@@ -146,87 +174,123 @@ export function ReminderSection() {
     }
   }
 
-  const dirty = reminderOn && reminderTime !== savedTime;
-  return (
-    <Section title="Daily verse reminder" aside={reminderOn ? "On" : undefined}>
-      {blocked && !reminderOn ? (
-        <View style={{ alignItems: "flex-start", gap: space.sm }}>
-          <Small>
-            Notifications are off for MindfulVerse. Allow them in Settings.
-          </Small>
-          <Button
-            title="Open settings"
-            kind="secondary"
-            onPress={() => void Linking.openSettings().catch(() => {})}
-            accessibilityHint="Opens this app's system settings"
-          />
-        </View>
-      ) : null}
+  async function sendNow() {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      if (await sendVerseNow()) {
+        setNotice(SENT);
+      } else {
+        setError(SEND_FAILED);
+      }
+    } catch {
+      setError(SEND_FAILED);
+    } finally {
+      if (mounted.current) {
+        setBusy(false);
+      }
+    }
+  }
 
-      {!blocked && !reminderOn ? (
-        <>
-          <TimeStepper
-            label="Remind me at"
-            value={reminderTime}
-            onChange={setReminderTime}
-            disabled={busy}
+  const dirty = reminderOn && reminderTime !== savedTime;
+  const usable = !blocked || reminderOn;
+  return (
+    <View>
+      <SettingRow
+        icon={BellIcon}
+        title="Daily verse reminder"
+        note={reminderOn ? undefined : "A verse each day, at a time you choose"}
+      >
+        {usable ? (
+          <Switch
+            accessibilityLabel="Daily verse reminder"
+            accessibilityHint={
+              reminderOn
+                ? "Stops the daily reminder on this phone"
+                : "Asks to send notifications, then sends a verse each day"
+            }
+            value={reminderOn}
+            disabled={busy || !known}
+            onValueChange={(on) => void (on ? turnOn() : turnOff())}
+            trackColor={{ false: colors.inkFaint, true: colors.indigo }}
+            thumbColor={colors.cottonRaised}
           />
-          <View style={{ flexDirection: "row" }}>
+        ) : null}
+      </SettingRow>
+
+      <View
+        style={{
+          gap: space.sm,
+          paddingBottom: space.sm,
+          paddingLeft: SETTING_INDENT,
+        }}
+      >
+        {blocked && !reminderOn ? (
+          <View style={{ alignItems: "flex-start", gap: space.sm }}>
+            <Small>
+              Notifications are off for MindfulVerse. Allow them in Settings.
+            </Small>
             <Button
-              title={busy ? "Turning on…" : "Turn on"}
-              busy={busy}
-              onPress={() => void turnOn()}
+              title="Open settings"
+              kind="ghost"
+              onPress={() => void Linking.openSettings().catch(() => {})}
+              accessibilityHint="Opens this app's system settings"
             />
           </View>
-        </>
-      ) : null}
+        ) : null}
 
-      {reminderOn ? (
-        <>
-          <TimeStepper
-            label="Every day at"
-            value={reminderTime}
-            onChange={(t) => {
-              setReminderTime(t);
-              setNotice(null);
-            }}
-            disabled={busy}
-          />
-          <View
-            style={{
-              alignItems: "center",
-              flexDirection: "row",
-              flexWrap: "wrap",
-              gap: space.md,
-            }}
-          >
+        {reminderOn ? (
+          <>
+            <TimeStepper
+              label="Every day at"
+              value={reminderTime}
+              onChange={(t) => {
+                setReminderTime(t);
+                setNotice(null);
+              }}
+              disabled={busy}
+            />
             {dirty ? (
-              <>
-                <Button
+              <View
+                style={{
+                  alignItems: "center",
+                  flexDirection: "row",
+                  flexWrap: "wrap",
+                  gap: space.md,
+                }}
+              >
+                <CartoucheButton
                   title="Save"
                   busy={busy}
                   onPress={() => void saveTime()}
                 />
-                <LinkButton
+                <CartoucheButton
+                  second
                   title="Cancel"
                   disabled={busy}
                   onPress={() => setReminderTime(savedTime)}
                 />
-              </>
+              </View>
             ) : (
-              <LinkButton
-                title="Turn off"
-                disabled={busy}
-                onPress={() => void turnOff()}
-                hint="Stops the daily reminder on this phone"
-              />
+              <Small>Reminders go out on the hour and half hour.</Small>
             )}
-          </View>
-        </>
-      ) : null}
+            {pushSupport() === "ok" && getBackstop() !== "push-failed" ? (
+              <View style={{ alignItems: "flex-start" }}>
+                <LinkButton
+                  title="Send one now"
+                  hint="Sends today’s verse to this phone now"
+                  disabled={busy}
+                  onPress={() => void sendNow()}
+                />
+              </View>
+            ) : null}
+          </>
+        ) : null}
 
-      {notice ? <Small>{notice}</Small> : null}
-      <FormError message={error} />
-    </Section>
+        {notice ? <Small>{notice}</Small> : null}
+        <FormError message={error} />
+      </View>
+    </View>
   );
 }

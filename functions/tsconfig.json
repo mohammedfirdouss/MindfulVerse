@@ -1,0 +1,11 @@
+{
+  "extends": "../packages/core/tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["node"],
+    // On for core only, so far.
+    "noUncheckedIndexedAccess": false
+  },
+  "include": ["*.ts", "../backup/*.ts", "../neon.ts"],
+  "exclude": ["dist", "*.test.ts", "../backup/*.test.ts"]
+}

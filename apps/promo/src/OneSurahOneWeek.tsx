@@ -1,8 +1,7 @@
 // "One surah, one week": a 9:16 walk through one surah journal. A reason for
 // reading, a verse with Ibn Kathir, a reflection, an action, and the question
 // Home asks a week later. Every screen in a phone or a card is a capture of
-// the running app with invented test data (scripts/capture-three.mjs); the
-// typing, taps, rings and the seven beads are drawn on top.
+// the running app with invented test data; the typing, taps, rings and the seven beads are drawn on top.
 import { AbsoluteFill } from "remotion";
 
 import layout from "../public/screens/three/layout.json";

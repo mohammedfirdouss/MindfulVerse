@@ -1,7 +1,7 @@
 // Pieces shared by OneSurahOneWeek, StandLoop, StartACircle and Explainer: captions, a
 // magnified card over a capture, typing over a measured field, the scene
-// stack with overlapping cuts, the nasheed and the closing card. Screens come
-// from scripts/capture-three.mjs (public/screens/three).
+// stack with overlapping cuts, the nasheed and the closing card. Screens are
+// in public/screens/three.
 import type { CSSProperties, ReactNode } from "react";
 import {
   AbsoluteFill,

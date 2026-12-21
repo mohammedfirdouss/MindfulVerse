@@ -17,8 +17,9 @@ function deps(over: Partial<DeleteDeps> = {}) {
   return { d, deleted };
 }
 
-const post = (auth?: string) =>
+const post = (auth?: string, body = '{"userId":"user-1"}') =>
   new Request(URL_, {
+    body,
     headers: auth ? { Authorization: auth } : {},
     method: "POST",
   });
@@ -46,6 +47,15 @@ describe(handleDeleteAccount, () => {
       (await handleDeleteAccount(post("Bearer good-token"), d)).status
     ).toBe(401);
     expect(deleted).toStrictEqual([]);
+  });
+
+  it("refuses when the page showed another account, or named none", async () => {
+    for (const body of ['{"userId":"user-2"}', "{}", "null", "", "["]) {
+      const { d, deleted } = deps();
+      const res = await handleDeleteAccount(post("Bearer good-token", body), d);
+      expect(res.status).toBe(409);
+      expect(deleted).toStrictEqual([]);
+    }
   });
 
   it("says so when the delete fails", async () => {

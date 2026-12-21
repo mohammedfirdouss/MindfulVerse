@@ -1,10 +1,11 @@
 // Anonymous "active today" signal: a random install id, the local day, the
 // platform and the joined circle's code (if any), sent once per local day to
-// the InsForge `active_days` table.
+// the `active_days` table. The server adds whether it came signed in.
 // Nothing else leaves the device. Never throws and never blocks startup.
 import { getJoinedCircle } from "./circles";
+import { isDuplicateKeyError } from "./dbErrors";
 import { getInstallId, localDay } from "./installId";
-import { insforge } from "./sync/insforge";
+import { backend } from "./sync/backend";
 
 export { getInstallId, localDay } from "./installId";
 
@@ -22,14 +23,9 @@ export type SendActiveDay = (row: ActiveDayRow) => Promise<unknown>;
 
 const LAST_DAY_KEY = "mindfulverse.activeDay.v1";
 
-function isDuplicate(err: unknown): boolean {
-  const e = err as { code?: string | number; statusCode?: number } | null;
-  const code = String(e?.code ?? "");
-  return code === "23505" || code === "409" || e?.statusCode === 409;
-}
-
-const sendToInsforge: SendActiveDay = async (row) => {
-  const { error } = await insforge.database.from("active_days").insert([row]);
+const sendToServer: SendActiveDay = async (row) => {
+  const db = await backend.database();
+  const { error } = await db.from("active_days").insert([row]);
   return error;
 };
 
@@ -40,7 +36,7 @@ let inFlight = false;
 export async function recordActiveDay(
   platform: ActivePlatform,
   now: Date = new Date(),
-  send: SendActiveDay = sendToInsforge
+  send: SendActiveDay = sendToServer
 ): Promise<boolean> {
   if (inFlight) {
     return false;
@@ -57,7 +53,7 @@ export async function recordActiveDay(
       install_id: getInstallId(),
       platform,
     });
-    if (!error || isDuplicate(error)) {
+    if (!error || isDuplicateKeyError(error)) {
       localStorage.setItem(LAST_DAY_KEY, day);
     }
     return true;

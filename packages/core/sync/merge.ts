@@ -1,6 +1,7 @@
 // Pure merge logic for local-first sync. Every merge is commutative and
 // idempotent: journal = union by id with soft-delete tombstones winning;
 // progress = per-key max / earliest-completion / latest-read / set-union.
+import { mergeKhatm } from "../khatm";
 import type { JournalEntry, JournalTombstone, LocalProgress } from "../types";
 
 export interface RemoteJournalRow {
@@ -22,7 +23,7 @@ export interface JournalMergeResult {
 export function rowToEntry(row: RemoteJournalRow): JournalEntry {
   const entry: JournalEntry = {
     body: row.body,
-    createdAt: row.created_at,
+    createdAt: Number(row.created_at),
     id: row.id,
     prompt: row.prompt,
   };
@@ -181,6 +182,20 @@ export function pruneTombstones(
   });
 }
 
+type LastRead = NonNullable<LocalProgress["lastRead"]>;
+
+/** The later read wins; a tie goes to the larger surah, then the larger
+ *  ayah, so the result is the same whichever side is local. */
+function laterRead(a: LastRead, b: LastRead): LastRead {
+  if (a.at !== b.at) {
+    return a.at > b.at ? a : b;
+  }
+  if (a.surah !== b.surah) {
+    return a.surah > b.surah ? a : b;
+  }
+  return a.ayah >= b.ayah ? a : b;
+}
+
 export function mergeProgress(
   local: LocalProgress,
   remote: LocalProgress | null
@@ -213,14 +228,27 @@ export function mergeProgress(
   ])) {
     const a = local.surahTadabbur[key];
     const b = remote.surahTadabbur[key];
-    surahTadabbur[key] = a && b ? (a.ayah >= b.ayah ? a : b) : (a ?? b);
+    // Furthest ayah and latest visit, each kept on its own.
+    const kept =
+      a && b
+        ? {
+            ayah: Math.max(a.ayah, b.ayah),
+            updatedAt: Math.max(a.updatedAt, b.updatedAt),
+          }
+        : (a ?? b);
+    if (kept) {
+      surahTadabbur[key] = kept;
+    }
   }
-  const lastRead = local.lastRead
-    ? remote.lastRead
-      ? local.lastRead.at >= remote.lastRead.at
-        ? local.lastRead
-        : remote.lastRead
-      : local.lastRead
-    : remote.lastRead;
-  return { lastRead, sessionProgress, surahTadabbur, visits };
+  const lastRead =
+    local.lastRead && remote.lastRead
+      ? laterRead(local.lastRead, remote.lastRead)
+      : (local.lastRead ?? remote.lastRead);
+  return {
+    khatm: mergeKhatm(local.khatm ?? null, remote.khatm ?? null),
+    lastRead,
+    sessionProgress,
+    surahTadabbur,
+    visits,
+  };
 }

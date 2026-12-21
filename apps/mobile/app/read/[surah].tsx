@@ -2,6 +2,7 @@ import {
   loadSurahAyahs,
   loadSurahs,
   loadTafsirIndex,
+  loadThemes,
 } from "@mindfulverse/core/data";
 import { recordLastRead } from "@mindfulverse/core/progress";
 import {
@@ -12,18 +13,35 @@ import {
   scaleFor,
 } from "@mindfulverse/core/readingPrefs";
 import type { ReadView } from "@mindfulverse/core/readingPrefs";
-import type { Ayah, SurahMeta } from "@mindfulverse/core/types";
+import { followScroll, partOf } from "@mindfulverse/core/recitationFollow";
+import type { Span } from "@mindfulverse/core/recitationFollow";
+import { countWords } from "@mindfulverse/core/similar";
+import type { Ayah, SurahMeta, Theme } from "@mindfulverse/core/types";
 // Surah reader — port of apps/web/src/pages/Surah.tsx.
 // Translation view: one FlatList row per ayah. Reading view (Arabic only,
 // flowing): rows are paragraphs of a few ayahs (src/components/Reader/chunks).
 // Last-read follows the topmost visible row (web: IntersectionObserver;
 // here: onViewableItemsChanged + the same 800 ms debounce).
 import { router, Stack, useLocalSearchParams } from "expo-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { ActivityIndicator, FlatList, View } from "react-native";
-import type { ListRenderItem, ListViewToken } from "react-native";
+import type {
+  LayoutChangeEvent,
+  ListRenderItem,
+  ListViewToken,
+  ViewProps,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { ActionLink, tallLink } from "../../src/components/Reader/ActionLink";
 import { chunkAyahs, rowIndexFor } from "../../src/components/Reader/chunks";
 import type { ReadingChunk } from "../../src/components/Reader/chunks";
 import {
@@ -32,6 +50,8 @@ import {
   showsBasmalah,
 } from "../../src/components/Reader/commentary";
 import type { TafsirIndex } from "../../src/components/Reader/commentary";
+import { ContentsSheet } from "../../src/components/Reader/ContentsSheet";
+import type { ContentsTarget } from "../../src/components/Reader/ContentsSheet";
 import {
   createLastReadScheduler,
   topmostRow,
@@ -43,15 +63,21 @@ import {
 } from "../../src/components/Reader/ReaderTools";
 import type { ReaderPanel } from "../../src/components/Reader/ReaderTools";
 import { ReadingParagraph } from "../../src/components/Reader/ReadingParagraph";
+import { RecitationDock } from "../../src/components/Reader/RecitationDock";
 import {
   CommentarySheet,
   VerseSheet,
 } from "../../src/components/Reader/Sheets";
 import { TitlePlate } from "../../src/components/Reader/TitlePlate";
+import {
+  RECITATION_URL,
+  useRecitation,
+} from "../../src/components/Reader/useRecitation";
 import { useTafsir } from "../../src/components/Reader/useTafsir";
 import { VerseRow } from "../../src/components/Reader/VerseRow";
 import { space, useTheme } from "../../src/theme";
-import { ArabicText, Button, Card, DyeRule, Text } from "../../src/ui";
+import { ArabicText, Button, Text } from "../../src/ui";
+import { useReducedMotion } from "../../src/ui/FadeRise";
 
 type Status = "loading" | "ready" | "error";
 
@@ -66,11 +92,91 @@ type Row =
     };
 
 const FLASH_MS = 1600;
-// RN 0.86 requires exactly one threshold; 1% keeps the old "any part visible" behaviour.
+// Space kept clear above the recited verse or word.
+const FOLLOW_TOP = 16;
+// After the reader scrolls by hand, the recitation waits this long (or for
+// the next verse) before following again.
+const FOLLOW_PAUSE_MS = 4000;
+// About one line of Arabic, the least a lit word is taken to cover.
+const ARABIC_LINE = 48;
+// The sheet slides away in about 300 ms.
+const SHEET_CLOSE_MS = 350;
+// React Native requires exactly one threshold; 1% keeps the old "any part visible" behaviour.
 const VIEWABILITY = {
   itemVisiblePercentThreshold: 1,
   minimumViewTime: 100,
 } as const;
+
+const JUMP_STEP_MS = 60;
+const MAX_JUMP_STEPS = 50;
+// Past this many steps a jump takes half steps, so it can't swing to and fro.
+const FULL_JUMP_STEPS = 6;
+
+/** About where an unmeasured row starts, going by the nearest measured one. */
+function estimateTop(
+  rows: Row[],
+  laid: ReadonlyMap<string, Span>,
+  target: number,
+  halfStep: boolean
+): number | null {
+  let nearest: { index: number; top: number } | null = null;
+  let height = 0;
+  let count = 0;
+  for (const [index, row] of rows.entries()) {
+    const span = laid.get(row.key);
+    if (span) {
+      height += span.bottom - span.top;
+      count += 1;
+      if (
+        !nearest ||
+        Math.abs(target - index) < Math.abs(target - nearest.index)
+      ) {
+        nearest = { index, top: span.top };
+      }
+    }
+  }
+  if (!nearest) {
+    return null;
+  }
+  const away = (target - nearest.index) * (height / count);
+  return nearest.top + (halfStep ? away / 2 : away);
+}
+
+// Each row's place in the list, so the recitation can follow inside a row.
+const RowLayouts = createContext<(key: string, span: Span | null) => void>(
+  () => {}
+);
+
+function RowCell({
+  item,
+  children,
+  style,
+  onLayout,
+  onFocusCapture,
+}: {
+  item: Row;
+  children?: React.ReactNode;
+  style?: ViewProps["style"];
+  onLayout?: (e: LayoutChangeEvent) => void;
+  onFocusCapture?: ViewProps["onFocusCapture"];
+}) {
+  const record = useContext(RowLayouts);
+  const { key } = item;
+  useEffect(() => () => record(key, null), [record, key]);
+  return (
+    <View
+      style={style}
+      onFocusCapture={onFocusCapture}
+      onLayout={(e) => {
+        onLayout?.(e);
+        const { height, y } = e.nativeEvent.layout;
+        record(item.key, { bottom: y + height, top: y });
+      }}
+    >
+      {children}
+    </View>
+  );
+}
 
 // Keyed on the surah (as web) so "Next surah" or a new deep link starts from
 // clean state; an in-flight load can't land on the wrong surah.
@@ -95,8 +201,25 @@ function SurahReader({ surah }: { surah: string }) {
   const [selected, setSelected] = useState<Ayah | null>(null);
   const [flashKey, setFlashKey] = useState<string | null>(null);
   const [panel, setPanel] = useState<ReaderPanel>(null);
+  // Titled passages (for Contents) are a help, never a blocker.
+  const [allSurahs, setAllSurahs] = useState<SurahMeta[]>([]);
+  const [allThemes, setAllThemes] = useState<Theme[]>([]);
   const tafsir = useTafsir();
   const scale = scaleFor(sizeKey);
+  const canListen = RECITATION_URL !== null;
+  const wordCounts = useMemo(
+    () => ayahs.map((a) => countWords(a.arabic)),
+    [ayahs]
+  );
+  const recitation = useRecitation(
+    surahNumber,
+    RECITATION_URL ?? "",
+    meta?.name ?? `Surah ${surahNumber}`,
+    wordCounts
+  );
+  const reciting = "ayah" in recitation.state ? recitation.state : null;
+  const recitingAyah = reciting?.ayah ?? null;
+  const reduceMotion = useReducedMotion();
 
   useEffect(() => {
     let active = true;
@@ -122,6 +245,7 @@ function SurahReader({ surah }: { surah: string }) {
         setAyahs(ayahData);
         setIndex(indexData);
         setMeta(surahList.find((s) => s.number === surahNumber));
+        setAllSurahs(surahList);
         setStatus("ready");
       })
       .catch(() => {
@@ -133,6 +257,22 @@ function SurahReader({ surah }: { surah: string }) {
       active = false;
     };
   }, [surahNumber]);
+
+  useEffect(() => {
+    let active = true;
+    loadThemes()
+      .then((t) => {
+        if (active) {
+          setAllThemes(t);
+        }
+      })
+      .catch(() => {
+        // Contents still lists surahs; sections fall back to the whole surah.
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const chunks = useMemo(() => chunkAyahs(ayahs), [ayahs]);
   const rows = useMemo<Row[]>(
@@ -155,12 +295,12 @@ function SurahReader({ surah }: { surah: string }) {
     [view, chunks, ayahs]
   );
 
-  // ---- last-read tracking -------------------------------------------------
   const [scheduler] = useState(() =>
     createLastReadScheduler((a) => recordLastRead(surahNumber, a))
   );
   useEffect(() => () => scheduler.cancel(), [scheduler]);
   const topRef = useRef<number | null>(null);
+  const visibleRef = useRef<Row[]>([]);
   // FlatList requires a stable callback; it only touches refs/stable values.
   const onViewableItemsChanged = useRef(
     ({ viewableItems }: { viewableItems: ListViewToken[] }) => {
@@ -171,15 +311,14 @@ function SurahReader({ surah }: { surah: string }) {
       if (top !== null) {
         topRef.current = top.first;
       }
+      visibleRef.current = visible;
       scheduler.update(visible);
     }
   ).current;
 
-  // ---- scrolling to a verse -------------------------------------------------
   const listRef = useRef<FlatList<Row>>(null);
   const rowsRef = useRef(rows);
   rowsRef.current = rows;
-  const pending = useRef<{ index: number; tries: number } | null>(null);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   useEffect(
     () => () => {
@@ -193,37 +332,65 @@ function SurahReader({ surah }: { surah: string }) {
     timers.current.push(setTimeout(fn, ms));
   }, []);
 
-  const scrollToAyah = useCallback((n: number, animated: boolean) => {
-    const i = rowIndexFor(rowsRef.current, n);
-    if (i < 0) {
-      return;
+  // Where each row now in the list sits, the list's own height and scroll.
+  const rowLayouts = useRef(new Map<string, Span>());
+  const recordRow = useCallback((key: string, span: Span | null) => {
+    if (span) {
+      rowLayouts.current.set(key, span);
+    } else {
+      rowLayouts.current.delete(key);
     }
-    pending.current = { index: i, tries: 0 };
-    listRef.current?.scrollToIndex({ animated, index: i, viewPosition: 0 });
   }, []);
+  const scrollY = useRef(0);
+  const landedOn = useRef<number | null>(null);
+  const jump = useRef(0);
 
-  // Rows far down (2:255) aren't measured yet: jump to an estimate so they
-  // render, then retry the exact index.
-  const onScrollToIndexFailed = useCallback(
-    (info: { index: number; averageItemLength: number }) => {
-      const p = pending.current;
-      if (!p || p.tries >= 8) {
+  // Rows far down aren't measured until they are near the screen, and their
+  // heights vary a lot. So step towards the row by the rows around us, and
+  // stop once it is laid out and the list rests on it.
+  const scrollToAyah = useCallback(
+    (n: number, animated: boolean) => {
+      jump.current += 1;
+      const id = jump.current;
+      landedOn.current = n;
+      const i = rowIndexFor(rowsRef.current, n);
+      const target = rowsRef.current[i];
+      if (!target) {
         return;
       }
-      p.tries += 1;
-      listRef.current?.scrollToOffset({
-        animated: false,
-        offset: info.averageItemLength * info.index,
-      });
-      later(
-        () =>
-          listRef.current?.scrollToIndex({
+      const near = rowLayouts.current.get(target.key);
+      if (near && animated) {
+        listRef.current?.scrollToOffset({ animated, offset: near.top });
+        return;
+      }
+      let before: string | null = null;
+      const step = (tries: number) => {
+        if (id !== jump.current || tries > MAX_JUMP_STEPS) {
+          return;
+        }
+        const laid = rowLayouts.current.get(target.key);
+        const offset =
+          laid?.top ??
+          estimateTop(
+            rowsRef.current,
+            rowLayouts.current,
+            i,
+            tries > FULL_JUMP_STEPS
+          );
+        const now = `${laid?.top}:${scrollY.current}`;
+        if (laid && now === before) {
+          return;
+        }
+        before = now;
+        if (offset !== null) {
+          listRef.current?.scrollToOffset({
             animated: false,
-            index: p.index,
-            viewPosition: 0,
-          }),
-        60
-      );
+            offset: Math.max(0, offset),
+          });
+        }
+        later(() => step(tries + 1), JUMP_STEP_MS);
+      };
+      step(0);
     },
     [later]
   );
@@ -270,10 +437,100 @@ function SurahReader({ surah }: { surah: string }) {
     [scrollToAyah, surahNumber, scheduler, flash]
   );
 
+  // Where the Arabic sits in each row and the list's height: enough to keep
+  // the recitation on screen. The list ends where the recitation bar begins.
+  const arabicLayouts = useRef(new Map<string, Span>());
+  const recordArabic = useCallback(
+    (key: string, top: number, bottom: number) => {
+      arabicLayouts.current.set(key, { bottom, top });
+    },
+    []
+  );
+  useEffect(() => {
+    rowLayouts.current.clear();
+    arabicLayouts.current.clear();
+  }, [view, scale]);
+  const [listHeight, setListHeight] = useState(0);
+  const handScrollAt = useRef(0);
+  const markHandScroll = useCallback(() => {
+    handScrollAt.current = Date.now();
+    jump.current += 1;
+  }, []);
+  useEffect(() => {
+    handScrollAt.current = 0;
+  }, [recitingAyah]);
+
+  // Keep the verse being recited, or in a long verse the word, on screen,
+  // moving only when it leaves.
+  const recitingWords = reciting?.words;
+  useEffect(() => {
+    if (recitingAyah === null) {
+      return;
+    }
+    if (Date.now() - handScrollAt.current < FOLLOW_PAUSE_MS) {
+      return;
+    }
+    const row = rowsRef.current[rowIndexFor(rowsRef.current, recitingAyah)];
+    const laid = row ? rowLayouts.current.get(row.key) : undefined;
+    if (!(row && laid && listHeight > 0)) {
+      scrollToAyah(recitingAyah, !reduceMotion);
+      return;
+    }
+    const onScreen = {
+      bottom: laid.bottom - scrollY.current,
+      top: laid.top - scrollY.current,
+    };
+    const count = wordCounts[recitingAyah - 1] ?? 0;
+    const band = { bottom: listHeight, top: FOLLOW_TOP };
+    let verse = onScreen;
+    // A row that fits stays whole; a taller one follows the word through its
+    // Arabic.
+    const fits = onScreen.bottom - onScreen.top <= band.bottom - band.top;
+    const arabic =
+      row.kind === "verse" && !fits
+        ? arabicLayouts.current.get(row.key)
+        : undefined;
+    if (arabic) {
+      verse = {
+        bottom: onScreen.top + arabic.bottom,
+        top: onScreen.top + arabic.top,
+      };
+    } else if (row.kind === "chunk") {
+      const before = wordCounts
+        .slice(row.first - 1, recitingAyah - 1)
+        .reduce((sum, n) => sum + n, 0);
+      const total = wordCounts
+        .slice(row.first - 1, row.last)
+        .reduce((sum, n) => sum + n, 0);
+      verse = partOf(onScreen, before + 1, before + count, total);
+    }
+    const lit = recitingWords?.length ? Math.max(...recitingWords) : null;
+    const word =
+      lit === null ? null : partOf(verse, lit, lit, count, ARABIC_LINE * scale);
+    const delta = followScroll(verse, word, band);
+    if (delta !== 0) {
+      listRef.current?.scrollToOffset({
+        animated: !reduceMotion,
+        offset: Math.max(0, scrollY.current + delta),
+      });
+    }
+  }, [
+    recitingAyah,
+    recitingWords,
+    reduceMotion,
+    scrollToAyah,
+    wordCounts,
+    scale,
+    listHeight,
+  ]);
+
   // Swapping views keeps your place (web re-runs the ?v= jump instead).
   const keepPlace = useRef<number | null>(null);
   const chooseView = useCallback((next: ReadView) => {
-    keepPlace.current = topRef.current;
+    const top = topmostRow(visibleRef.current);
+    const n = landedOn.current;
+    const stillThere = top && n !== null && n >= top.first && n <= top.last;
+    keepPlace.current = stillThere ? n : topRef.current;
     setView(next);
     saveReadView(next);
   }, []);
@@ -285,12 +542,33 @@ function SurahReader({ surah }: { surah: string }) {
     }
   }, [view, later, scrollToAyah]);
 
+  const goFromContents = useCallback(
+    (target: ContentsTarget) => {
+      setPanel(null);
+      if (target.kind === "intro") {
+        router.push({
+          params: { surah: String(target.surah) },
+          pathname: "/tadabbur/[surah]",
+        });
+      } else if (target.surah === surahNumber) {
+        // Jump once the sheet has closed: closing hands focus back to the
+        // Contents link in the list header, which would scroll to the top.
+        later(() => goToVerse(target.verse), SHEET_CLOSE_MS);
+      } else {
+        router.push({
+          params: { surah: String(target.surah), v: String(target.verse) },
+          pathname: "/read/[surah]",
+        });
+      }
+    },
+    [surahNumber, goToVerse, later]
+  );
+
   const chooseSize = useCallback((k: string) => {
     setSizeKey(k);
     saveSizeKey(k);
   }, []);
 
-  // ---- rendering ------------------------------------------------------------
   const activeKey = selected?.verseKey ?? flashKey;
   const activeAyah = activeKey ? Number(activeKey.split(":")[1]) : null;
 
@@ -303,6 +581,9 @@ function SurahReader({ surah }: { surah: string }) {
           index={index}
           flash={flashKey === item.ayah.verseKey}
           onCommentary={setOpenAyah}
+          reciting={recitingAyah === item.ayah.ayah ? reciting?.words : null}
+          onListen={canListen ? recitation.play : undefined}
+          onArabicLayout={recordArabic}
         />
       ) : (
         <ReadingParagraph
@@ -315,10 +596,27 @@ function SurahReader({ surah }: { surah: string }) {
               ? activeAyah
               : null
           }
+          reciting={
+            reciting &&
+            reciting.ayah >= item.first &&
+            reciting.ayah <= item.last
+              ? reciting
+              : null
+          }
           onSelect={setSelected}
         />
       ),
-    [scale, index, flashKey, activeAyah]
+    [
+      scale,
+      index,
+      flashKey,
+      activeAyah,
+      recitingAyah,
+      reciting,
+      canListen,
+      recitation.play,
+      recordArabic,
+    ]
   );
 
   const header = useMemo(
@@ -330,9 +628,18 @@ function SurahReader({ surah }: { surah: string }) {
           ayahCount={meta?.ayahCount}
         />
         <ReaderToolbar onOpen={setPanel} view={view} onView={chooseView} />
+        {allSurahs.length > 0 ? (
+          <View style={{ alignItems: "flex-start" }}>
+            <ActionLink
+              style={tallLink}
+              title="Contents"
+              accessibilityLabel="Contents: go to a surah or passage"
+              onPress={() => setPanel("contents")}
+            />
+          </View>
+        ) : null}
         {showsBasmalah(surahNumber) ? (
           <View style={{ paddingTop: 6 }}>
-            <DyeRule />
             <ArabicText
               scale={scale * (view === "reading" ? 1.7 / 1.9 : 1)}
               style={{ paddingBottom: 4, paddingTop: 10, textAlign: "center" }}
@@ -343,18 +650,22 @@ function SurahReader({ surah }: { surah: string }) {
         ) : null}
       </View>
     ),
-    [meta, surahNumber, scale, view, chooseView]
+    [meta, surahNumber, scale, view, chooseView, allSurahs.length]
   );
 
   const footer = useMemo(
     () =>
       surahNumber < 114 ? (
         <View
-          style={{ alignItems: "flex-start", paddingBottom: 8, paddingTop: 28 }}
+          style={{
+            alignItems: "flex-start",
+            marginLeft: -5,
+            paddingVertical: space.sm,
+          }}
         >
           <Button
             title="Next surah"
-            kind="secondary"
+            kind="ghost"
             onPress={() =>
               router.replace({
                 params: { surah: String(surahNumber + 1) },
@@ -393,37 +704,48 @@ function SurahReader({ surah }: { surah: string }) {
 
       {status === "error" ? (
         <View style={{ padding: space.lg }}>
-          <Card>
-            <Text variant="soft">
-              This surah isn’t ready to read yet. Please check back soon.
-            </Text>
-          </Card>
+          <Text variant="soft">
+            This surah isn’t ready to read yet. Please check back soon.
+          </Text>
         </View>
       ) : null}
 
       {status === "ready" ? (
-        <FlatList
-          // Remount per view: rows change type and height entirely.
-          key={view}
-          ref={listRef}
-          data={rows}
-          keyExtractor={(r) => r.key}
-          renderItem={renderItem}
-          ListHeaderComponent={header}
-          ListFooterComponent={footer ?? undefined}
-          onViewableItemsChanged={onViewableItemsChanged}
-          viewabilityConfig={VIEWABILITY}
-          onScrollToIndexFailed={onScrollToIndexFailed}
-          initialNumToRender={view === "reading" ? 4 : 5}
-          maxToRenderPerBatch={6}
-          updateCellsBatchingPeriod={40}
-          windowSize={9}
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{
-            paddingBottom: insets.bottom + space.xxl,
-            paddingHorizontal: space.lg,
-          }}
-        />
+        <RowLayouts.Provider value={recordRow}>
+          <FlatList
+            // Remount per view: rows change type and height entirely.
+            key={view}
+            ref={listRef}
+            data={rows}
+            keyExtractor={(r) => r.key}
+            renderItem={renderItem}
+            ListHeaderComponent={header}
+            ListFooterComponent={footer ?? undefined}
+            onViewableItemsChanged={onViewableItemsChanged}
+            viewabilityConfig={VIEWABILITY}
+            initialNumToRender={view === "reading" ? 4 : 5}
+            maxToRenderPerBatch={6}
+            updateCellsBatchingPeriod={40}
+            windowSize={9}
+            keyboardShouldPersistTaps="handled"
+            CellRendererComponent={RowCell}
+            style={{ flex: 1 }}
+            onLayout={(e) => setListHeight(e.nativeEvent.layout.height)}
+            onScroll={(e) => {
+              scrollY.current = e.nativeEvent.contentOffset.y;
+            }}
+            scrollEventThrottle={32}
+            onScrollBeginDrag={markHandScroll}
+            onScrollEndDrag={markHandScroll}
+            onMomentumScrollEnd={(e) => {
+              scrollY.current = e.nativeEvent.contentOffset.y;
+            }}
+            contentContainerStyle={{
+              paddingBottom: space.xxl + (canListen ? 0 : insets.bottom),
+              paddingHorizontal: space.lg,
+            }}
+          />
+        </RowLayouts.Provider>
       ) : null}
 
       {openAyah ? (
@@ -440,6 +762,13 @@ function SurahReader({ surah }: { surah: string }) {
           index={index}
           tafsir={tafsir}
           onClose={() => setSelected(null)}
+          onListen={canListen ? recitation.play : undefined}
+        />
+      ) : null}
+      {status === "ready" && canListen ? (
+        <RecitationDock
+          recitation={recitation}
+          onListen={() => recitation.play(topRef.current ?? 1)}
         />
       ) : null}
       {panel === "display" ? (
@@ -447,6 +776,15 @@ function SurahReader({ surah }: { surah: string }) {
           onClose={() => setPanel(null)}
           sizeKey={sizeKey}
           onSize={chooseSize}
+        />
+      ) : null}
+      {panel === "contents" ? (
+        <ContentsSheet
+          surahs={allSurahs}
+          themes={allThemes}
+          current={surahNumber}
+          onGo={goFromContents}
+          onClose={() => setPanel(null)}
         />
       ) : null}
       {panel === "jump" ? (

@@ -1,6 +1,8 @@
-import { track } from "@mindfulverse/core/analytics";
 import { addEntry, getEntries } from "@mindfulverse/core/journal";
-import { surahJournal } from "@mindfulverse/core/surahJournal";
+import {
+  composeIntention,
+  surahJournal,
+} from "@mindfulverse/core/surahJournal";
 import { useId, useState } from "react";
 
 import "../pages/tadabbur.css";
@@ -9,37 +11,41 @@ function currentIntention(surah: number): string | null {
   return surahJournal(getEntries(), surah).intention?.body ?? null;
 }
 
-export default function IntentionField({
-  surah,
-  surahName,
-  onSaved,
-}: {
-  surah: number;
-  surahName: string;
-  onSaved?: () => void;
-}) {
-  const [saved, setSaved] = useState<string | null>(() =>
+/** Keeps a typed intention when the reader moves on. True when one was saved. */
+export function keepIntention(
+  surah: number,
+  surahName: string,
+  draft: string
+): boolean {
+  const entry = composeIntention(
+    surah,
+    surahName,
+    draft,
     currentIntention(surah)
   );
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState("");
-  const inputId = useId();
-
-  function save() {
-    const body = draft.trim();
-    if (!body) {
-      return;
-    }
-    addEntry({
-      body,
-      context: { kind: "intention", ref: String(surah) },
-      prompt: `Why I'm reading ${surahName}`,
-    });
-    track({ type: "journal_save", context: "intention" });
-    setSaved(currentIntention(surah));
-    setEditing(false);
-    onSaved?.();
+  if (!entry) {
+    return false;
   }
+  addEntry(entry);
+  return true;
+}
+
+/** The draft lives with the page, so Begin and Continue can keep it. */
+export default function IntentionField({
+  surah,
+  draft,
+  onDraft,
+}: {
+  surah: number;
+  draft: string;
+  onDraft: (draft: string) => void;
+}) {
+  const [saved] = useState<string | null>(() => currentIntention(surah));
+  // A change left unsaved earlier reopens as a change.
+  const [editing, setEditing] = useState(
+    () => saved !== null && draft.trim() !== "" && draft.trim() !== saved
+  );
+  const inputId = useId();
 
   if (saved !== null && !editing) {
     return (
@@ -52,7 +58,7 @@ export default function IntentionField({
           type="button"
           className="commentary-open intention-change"
           onClick={() => {
-            setDraft(saved);
+            onDraft(saved);
             setEditing(true);
           }}
         >
@@ -71,28 +77,21 @@ export default function IntentionField({
         id={inputId}
         rows={3}
         value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-        className="tad-input"
+        onChange={(e) => onDraft(e.target.value)}
+        className="tad-input tad-input-short"
       />
-      {(draft.trim() !== "" || editing) && (
+      {editing && (
         <div className="intention-actions">
           <button
             type="button"
-            className="btn secondary"
-            disabled={draft.trim() === ""}
-            onClick={save}
+            className="commentary-open intention-change"
+            onClick={() => {
+              onDraft("");
+              setEditing(false);
+            }}
           >
-            Save
+            Cancel
           </button>
-          {editing && (
-            <button
-              type="button"
-              className="commentary-open intention-change"
-              onClick={() => setEditing(false)}
-            >
-              Cancel
-            </button>
-          )}
         </div>
       )}
     </div>

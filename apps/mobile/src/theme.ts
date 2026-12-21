@@ -11,11 +11,12 @@ import {
   createElement,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
 } from "react";
 import type { ReactNode } from "react";
-import { useColorScheme } from "react-native";
+import { Appearance, Platform, useColorScheme } from "react-native";
 
 export type Scheme = "light" | "dark";
 export type ThemePref = Scheme | "system";
@@ -74,8 +75,8 @@ export const radius = { md: 4, sm: 3 } as const;
 export const type = {
   body: { fontSize: 17, lineHeight: 28 }, // 1.65
   small: { fontSize: 14.5, lineHeight: 22 }, // .85rem eyebrow / meta
-  h1: { fontSize: 34, lineHeight: 39 }, // 2.1rem, 1.15
-  h2: { fontSize: 24, lineHeight: 28 }, // 1.4rem
+  h1: { fontSize: 26, lineHeight: 31 }, // web phones: 1.5rem, 1.2
+  h2: { fontSize: 20, lineHeight: 25 }, // web phones: 1.2rem
   translation: { fontSize: 17.7, lineHeight: 29 }, // 1.04rem
   // 1.9rem at line-height 2.3: tall lines so stacked tashkeel isn't clipped.
   arabic: { fontSize: 32, lineHeight: 74 },
@@ -109,6 +110,14 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [pref, setPrefState] = useState<ThemePref>(readThemePref);
   const scheme: Scheme =
     pref === "system" ? (os === "dark" ? "dark" : "light") : pref;
+
+  // Native parts (back button, keyboard, alerts) follow this, not our colours.
+  // "auto" clears the override, so useColorScheme reports the phone again.
+  useEffect(() => {
+    if (Platform.OS === "ios") {
+      Appearance.setColorScheme(pref === "system" ? "auto" : pref);
+    }
+  }, [pref]);
 
   const setPref = useCallback((p: ThemePref) => {
     try {

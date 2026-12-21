@@ -2,7 +2,7 @@
 -- Holds only the name, the surah and an optional focus verse; reflections and
 -- journals never touch this table. The owner reads and edits their own rows;
 -- anyone holding a link reads exactly one circle through get_circle(), so the
--- table itself is never listable by anon.
+-- table itself is never listable by anonymous.
 -- Code alphabet: a-z and 2-9 without i, l, o (and no 0/1), so a code read
 -- aloud or copied by hand stays unambiguous.
 
@@ -11,7 +11,7 @@ CREATE TABLE public.circles (
   name TEXT NOT NULL CHECK (char_length(btrim(name)) BETWEEN 1 AND 40),
   surah INT NOT NULL CHECK (surah BETWEEN 1 AND 114),
   verse INT CHECK (verse BETWEEN 1 AND 286),
-  owner_id UUID NOT NULL DEFAULT auth.uid() REFERENCES auth.users(id) ON DELETE CASCADE,
+  owner_id UUID NOT NULL DEFAULT auth.uid() REFERENCES neon_auth."user"(id) ON DELETE CASCADE,
   created_at TIMESTAMPTZ DEFAULT now(),
   updated_at TIMESTAMPTZ DEFAULT now()
 );
@@ -19,7 +19,7 @@ CREATE INDEX circles_owner ON public.circles (owner_id);
 
 ALTER TABLE public.circles ENABLE ROW LEVEL SECURITY;
 
-REVOKE ALL ON public.circles FROM anon, authenticated, PUBLIC;
+REVOKE ALL ON public.circles FROM anonymous, authenticated, PUBLIC;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.circles TO authenticated;
 
 CREATE POLICY "own_circles_select" ON public.circles FOR SELECT TO authenticated USING (owner_id = auth.uid());
@@ -44,7 +44,7 @@ AS $$
 $$;
 
 REVOKE ALL ON FUNCTION public.get_circle(TEXT) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.get_circle(TEXT) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.get_circle(TEXT) TO anonymous, authenticated;
 
 ALTER TABLE public.active_days
   ADD COLUMN circle_code TEXT CHECK (circle_code ~ '^[a-hjkmnp-z2-9]{6}$');
@@ -82,13 +82,13 @@ CREATE INDEX circle_reflections_code_day ON public.circle_reflections (circle_co
 
 ALTER TABLE public.circle_reflections ENABLE ROW LEVEL SECURITY;
 
-REVOKE ALL ON public.circle_reflections FROM anon, authenticated, PUBLIC;
-GRANT INSERT ON public.circle_reflections TO anon, authenticated;
+REVOKE ALL ON public.circle_reflections FROM anonymous, authenticated, PUBLIC;
+GRANT INSERT ON public.circle_reflections TO anonymous, authenticated;
 
 -- A day within one of the server's date covers every time zone; anything else
 -- (a skewed clock, a forged far-future day) would sit in the count for good.
 CREATE POLICY circle_reflections_insert ON public.circle_reflections
-  FOR INSERT TO anon, authenticated
+  FOR INSERT TO anonymous, authenticated
   WITH CHECK (day BETWEEN current_date - 1 AND current_date + 1);
 
 -- Distinct installs with a reflection in the last 7 days. `day` is the
@@ -108,4 +108,4 @@ AS $$
 $$;
 
 REVOKE ALL ON FUNCTION public.circle_week_count(TEXT) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.circle_week_count(TEXT) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.circle_week_count(TEXT) TO anonymous, authenticated;

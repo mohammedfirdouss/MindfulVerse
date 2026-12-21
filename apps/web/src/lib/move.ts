@@ -13,6 +13,15 @@
 // using the new address first) never duplicates or brings back a deleted
 // entry. The old address keeps its copy untouched.
 
+import { MAX_JOINED_CIRCLES } from "@mindfulverse/core/circles";
+import {
+  keepIfUnreadable,
+  parseEntries,
+  setAside,
+  UNREADABLE_KEY,
+} from "@mindfulverse/core/journal";
+import { parseVisits } from "@mindfulverse/core/progress";
+
 export const OLD_HOST = "mindfulverse.vercel.app";
 export const NEW_ORIGIN = "https://mindfulverse.app";
 export const STORE_PREFIX = "mindfulverse.";
@@ -29,7 +38,6 @@ const JOURNAL_KEY = "mindfulverse.journal.v1";
 const TOMBSTONES_KEY = "mindfulverse.journal.deleted.v1";
 const VISITS_KEY = "mindfulverse.visits.v1";
 const CIRCLES_KEY = "mindfulverse.circles.v2";
-const MAX_CIRCLES = 3;
 
 export type Store = Record<string, string>;
 
@@ -141,7 +149,8 @@ function unionBy(
 export function mergeStores(current: Store, incoming: Store): Store {
   const writes: Store = {};
   for (const [key, value] of Object.entries(incoming)) {
-    if (current[key] === undefined) {
+    // Kept copies of a damaged journal are added by moveToNewAddress.
+    if (current[key] === undefined && !key.startsWith(UNREADABLE_KEY)) {
       writes[key] = value;
     }
   }
@@ -157,18 +166,18 @@ export function mergeStores(current: Store, incoming: Store): Store {
   }
   if (incoming[JOURNAL_KEY] !== undefined) {
     const entries = unionBy(
-      parseArray(current[JOURNAL_KEY]),
-      parseArray(incoming[JOURNAL_KEY]),
+      parseEntries(current[JOURNAL_KEY]).entries,
+      parseEntries(incoming[JOURNAL_KEY]).entries,
       "id"
     ).filter((e) => !deleted.has(idOf(e, "id")));
     writes[JOURNAL_KEY] = JSON.stringify(entries);
   }
   if (incoming[VISITS_KEY] !== undefined) {
     const days = new Set(
-      [
+      parseVisits([
         ...parseArray(current[VISITS_KEY]),
         ...parseArray(incoming[VISITS_KEY]),
-      ].filter((d): d is string => typeof d === "string")
+      ])
     );
     writes[VISITS_KEY] = JSON.stringify([...days].sort().slice(-366));
   }
@@ -181,7 +190,7 @@ export function mergeStores(current: Store, incoming: Store): Store {
         parseArray(current[CIRCLES_KEY]),
         parseArray(incoming[CIRCLES_KEY]),
         "code"
-      ).slice(0, MAX_CIRCLES)
+      ).slice(0, MAX_JOINED_CIRCLES)
     );
   }
   return writes;
@@ -200,12 +209,6 @@ function readStore(): Store {
   return store;
 }
 
-/**
- * Run before the app starts. On the old address it sends the visitor, and
- * everything they saved, to the new one. On the new address it unpacks what
- * arrived and reloads clean. Resolves to true when the page is leaving, so
- * the app should not start.
- */
 /**
  * Whether a payload may be merged. It must have come from the old address
  * (the browser reports it as the referrer), and only the first one counts:
@@ -272,6 +275,13 @@ export async function moveToNewAddress(): Promise<boolean> {
       const current = readStore();
       const { merge, markMoved } = acceptPayload(referrerHost(), current);
       if (merge) {
+        keepIfUnreadable(current[JOURNAL_KEY]);
+        keepIfUnreadable(incoming[JOURNAL_KEY]);
+        for (const [key, value] of Object.entries(incoming)) {
+          if (key.startsWith(UNREADABLE_KEY)) {
+            setAside(value);
+          }
+        }
         for (const [key, value] of Object.entries(
           mergeStores(current, incoming)
         )) {

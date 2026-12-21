@@ -1,15 +1,24 @@
 import { loadSessions, loadSurahs } from "@mindfulverse/core/data";
 import {
+  continueReading,
   getAllSessionProgress,
-  getLocalProgress,
   latestSurahTadabbur,
+  surahMarks,
+  surahVerses,
 } from "@mindfulverse/core/progress";
+import type { SurahMark } from "@mindfulverse/core/progress";
 import { sessionStatusText } from "@mindfulverse/core/sessionStatus";
 import type { SurahMeta, TadabburSession } from "@mindfulverse/core/types";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
-import { Diamond } from "../components/Adire";
+import { ChevronIcon } from "../components/Adire";
+import Cartouche from "../components/Cartouche";
+import FindField from "../components/FindField";
+import { StarMark, surahTone } from "../components/Star";
+import { surahNote } from "./home-lead";
+
+import "./tadabbur.css";
 
 type SessionsStatus =
   | { kind: "loading" }
@@ -34,8 +43,13 @@ function SurahPicker({ surahs }: { surahs: SurahMeta[] }) {
   }, [query, surahs]);
 
   // Read once per visit, not once per row on every keystroke.
-  const progressBySurah = useMemo(
-    () => (surahs.length > 0 ? getLocalProgress().surahTadabbur : {}),
+  const verses = useMemo(
+    () => (surahs.length > 0 ? surahVerses() : new Map<number, number>()),
+    [surahs]
+  );
+
+  const marks = useMemo(
+    () => (surahs.length > 0 ? surahMarks() : new Map<number, SurahMark>()),
     [surahs]
   );
 
@@ -46,53 +60,30 @@ function SurahPicker({ surahs }: { surahs: SurahMeta[] }) {
 
   return (
     <div className="stack">
-      <input
-        type="search"
+      <FindField
+        label="Find a surah by name or number"
         value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder="Find a surah by name or number"
-        aria-label="Find a surah by name or number"
-        style={{
-          background: "var(--surface)",
-          border: "1px solid var(--line)",
-          borderRadius: "var(--radius)",
-          color: "var(--ink)",
-          font: "inherit",
-          fontSize: ".95rem",
-          padding: "10px 12px",
-          width: "100%",
-        }}
+        onChange={setQuery}
       />
       {visible.length === 0 ? (
         <p className="muted" style={{ margin: 0 }}>
           No surah matches that.
         </p>
       ) : (
-        <ul
-          className="wide-grid"
-          style={{ listStyle: "none", margin: 0, padding: 0 }}
-        >
+        <ul className="wide-grid tad-surahs">
           {visible.map((s) => {
-            const progress = progressBySurah[String(s.number)];
+            const mark = marks.get(s.number);
             return (
               <li key={s.number}>
-                <Link
-                  to={`/tadabbur/${s.number}`}
-                  style={{
-                    alignItems: "center",
-                    borderTop: "1px solid var(--line)",
-                    color: "inherit",
-                    display: "flex",
-                    gap: 12,
-                    padding: "10px 0",
-                  }}
-                >
-                  <Diamond n={s.number} outline />
-                  <span style={{ fontWeight: 500 }}>{s.name}</span>
-                  <span className="muted" style={{ marginLeft: "auto" }}>
-                    {s.ayahCount} verses
-                    {progress ? `, at verse ${progress.ayah}` : ""}
+                <Link to={`/tadabbur/${s.number}`} className="tad-surah">
+                  <StarMark n={s.number} tone={surahTone(mark)} />
+                  <span className="tad-surah-text">
+                    <span className="tad-surah-name">{s.name}</span>
+                    <span className="muted">
+                      {surahNote(s.ayahCount, mark, verses.get(s.number))}
+                    </span>
                   </span>
+                  <ChevronIcon />
                 </Link>
               </li>
             );
@@ -103,7 +94,7 @@ function SurahPicker({ surahs }: { surahs: SurahMeta[] }) {
         <div>
           <button
             type="button"
-            className="btn ghost"
+            className="link-btn tad-word"
             onClick={() => setShowAll(true)}
           >
             Show all 114
@@ -111,6 +102,63 @@ function SurahPicker({ surahs }: { surahs: SurahMeta[] }) {
         </div>
       )}
     </div>
+  );
+}
+
+interface ThemeRow {
+  s: TadabburSession;
+  completed: boolean;
+  inProgress: boolean;
+  step: number | null;
+}
+
+function ThemeItems({ rows }: { rows: ThemeRow[] }) {
+  return (
+    <ul className="theme-list">
+      {rows.map(({ s, completed, inProgress, step }) => (
+        <li key={s.id}>
+          <Link to={`/sessions/${s.id}`} className="theme-row">
+            <span className="theme-name">{s.theme}</span>
+            <span className={`muted theme-status${inProgress ? " is-on" : ""}`}>
+              {sessionStatusText(
+                completed ? "done" : inProgress ? "progress" : "new",
+                step,
+                s.steps.length
+              )}
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** How many themes show before the rest fold away. */
+const THEMES_SHOWN = 4;
+
+/** The themes you're in, topped up with new ones to four; the rest folded
+ *  under "More themes", and finished ones under "Done". */
+function ThemeList({ rows }: { rows: ThemeRow[] }) {
+  const open = rows.filter((r) => !r.completed);
+  const done = rows.filter((r) => r.completed);
+  const shown = open.slice(0, THEMES_SHOWN);
+  const more = open.slice(THEMES_SHOWN);
+  return (
+    <>
+      {shown.length > 0 && <ThemeItems rows={shown} />}
+      {more.length > 0 && (
+        <details className="theme-done">
+          <summary>{`More themes (${more.length})`}</summary>
+          <ThemeItems rows={more} />
+        </details>
+      )}
+      {done.length > 0 && (
+        <details className="theme-done">
+          <summary>{`Done (${done.length})`}</summary>
+          <ThemeItems rows={done} />
+        </details>
+      )}
+    </>
   );
 }
 
@@ -150,10 +198,7 @@ export default function Sessions() {
   }, []);
 
   const latestName =
-    latest === null || latest === undefined
-      ? null
-      : (surahs.find((s) => s.number === latest.surah)?.name ??
-        `Surah ${latest.surah}`);
+    latest && surahs.find((s) => s.number === latest.surah)?.name;
 
   return (
     <div className="stack">
@@ -163,25 +208,15 @@ export default function Sessions() {
       </header>
 
       <section className="stack">
-        <h2 style={{ fontWeight: 500, margin: 0 }}>By surah</h2>
+        <h2>By surah</h2>
         <p className="soft" style={{ margin: 0 }}>
           Its background, then verse by verse.
         </p>
 
-        {latest !== null && latest !== undefined && (
-          <Link
-            to={`/tadabbur/${latest.surah}?v=${latest.ayah}`}
-            style={{ color: "inherit" }}
-          >
-            <div className="card">
-              <p className="eyebrow" style={{ margin: "0 0 4px" }}>
-                Continue
-              </p>
-              <p style={{ fontWeight: 500, margin: 0 }}>
-                {latestName}, verse {latest.ayah}
-              </p>
-            </div>
-          </Link>
+        {latest && (
+          <Cartouche to={`/tadabbur/${latest.surah}?v=${latest.ayah}`}>
+            {continueReading(latest, latestName || undefined)}
+          </Cartouche>
         )}
 
         {surahs.length > 0 ? (
@@ -193,8 +228,8 @@ export default function Sessions() {
         )}
       </section>
 
-      <section className="stack">
-        <h2 style={{ fontWeight: 500, margin: 0 }}>By theme</h2>
+      <section className="stack tad-themes">
+        <h2>By theme</h2>
         <p className="soft" style={{ margin: 0 }}>
           A few verses on one theme.
         </p>
@@ -206,7 +241,7 @@ export default function Sessions() {
         )}
 
         {status.kind === "error" && (
-          <div className="card stack">
+          <div className="stack">
             <h3 style={{ fontWeight: 500, margin: 0 }}>
               We couldn’t reach the sessions
             </h3>
@@ -222,17 +257,8 @@ export default function Sessions() {
               No sessions yet.
             </p>
           ) : (
-            <ul
-              style={{
-                columnGap: 32,
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))",
-                listStyle: "none",
-                margin: 0,
-                padding: 0,
-              }}
-            >
-              {[...status.sessions]
+            <ThemeList
+              rows={[...status.sessions]
                 .map((s) => {
                   const p = progress[s.id];
                   const completed =
@@ -245,39 +271,8 @@ export default function Sessions() {
                   (a, b) =>
                     Number(b.inProgress) - Number(a.inProgress) ||
                     Number(a.completed) - Number(b.completed)
-                )
-                .map(({ s, completed, inProgress, step }) => (
-                  <li key={s.id}>
-                    <Link
-                      to={`/sessions/${s.id}`}
-                      style={{
-                        alignItems: "baseline",
-                        borderTop: "1px solid var(--line)",
-                        color: "inherit",
-                        display: "flex",
-                        gap: 12,
-                        padding: "12px 0",
-                      }}
-                    >
-                      <span style={{ fontWeight: 500 }}>{s.theme}</span>
-                      <span
-                        className="muted"
-                        style={{
-                          marginLeft: "auto",
-                          whiteSpace: "nowrap",
-                          ...(inProgress ? { color: "var(--indigo)" } : {}),
-                        }}
-                      >
-                        {sessionStatusText(
-                          completed ? "done" : inProgress ? "progress" : "new",
-                          step,
-                          s.steps.length
-                        )}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-            </ul>
+                )}
+            />
           ))}
       </section>
     </div>

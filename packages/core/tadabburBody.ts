@@ -7,10 +7,13 @@ export interface TadabburParts {
   reflection?: string;
   action?: string;
   connections?: string;
+  connected?: string;
+  why?: string;
 }
 
 export const TADABBUR_LABELS = {
   action: "Action",
+  connected: "Connected most to",
   connections: "Connections",
   feeling: "Feeling",
   lessons: "Lessons",
@@ -18,6 +21,7 @@ export const TADABBUR_LABELS = {
   reminder: "Reminded me of",
   research: "To look into",
   takeaway: "Takeaway",
+  why: "Why",
 } as const;
 
 export type PartKey = keyof typeof TADABBUR_LABELS;
@@ -28,6 +32,8 @@ export const PART_ORDER: readonly PartKey[] = [
   "reminder",
   "takeaway",
   "lessons",
+  "connected",
+  "why",
   "reflection",
   "action",
   "research",

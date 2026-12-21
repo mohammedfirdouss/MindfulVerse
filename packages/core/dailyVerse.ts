@@ -190,7 +190,9 @@ export function verseOffset(seed: string): number {
  *  offset shifts where that walk starts. */
 export function verseKeyFor(dayIndex: number, seed: string): string {
   const n = DAILY_VERSES.length;
-  return DAILY_VERSES[(((dayIndex * 53 + verseOffset(seed)) % n) + n) % n];
+  const index = (((dayIndex * 53 + verseOffset(seed)) % n) + n) % n;
+  // Only a broken date can miss the pool; it gets the pool's first verse.
+  return DAILY_VERSES[index] ?? "94:5";
 }
 
 const DEVICE_SEED_KEY = "mindfulverse.verseSeed.v1";
@@ -217,4 +219,38 @@ export async function todayVerseKey(
   accountId?: string | null
 ): Promise<string> {
   return verseKeyFor(localDayIndex(), accountId || deviceSeed());
+}
+
+/** Hands today's verse key to onKey now, and again each time the app comes
+ *  back to the front (onResume calls refresh), so a screen left open past
+ *  midnight moves on to the new day's verse. onResume subscribes refresh and
+ *  returns its unsubscribe. Returns a function that stops watching. */
+export function watchTodayVerseKey(
+  accountId: string | null | undefined,
+  onKey: (key: string) => void,
+  onResume: (refresh: () => void) => () => void
+): () => void {
+  let alive = true;
+  const refresh = () => {
+    // oxlint-disable-next-line promise/catch-or-return -- todayVerseKey is pure hashing and cannot reject
+    todayVerseKey(accountId).then((key) => alive && onKey(key));
+  };
+  refresh();
+  const unsubscribe = onResume(refresh);
+  return () => {
+    alive = false;
+    unsubscribe();
+  };
+}
+
+const SHORT_VERSE = 60;
+const MEDIUM_VERSE = 150;
+
+/** How much larger Home shows today's verse: short verses are set large, and
+ *  long ones keep the normal size so the card stays a sensible height. */
+export function todayVerseScale(arabic: string): number {
+  if (arabic.length <= SHORT_VERSE) {
+    return 1.5;
+  }
+  return arabic.length <= MEDIUM_VERSE ? 1.25 : 1;
 }

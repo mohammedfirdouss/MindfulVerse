@@ -1,12 +1,18 @@
 // Pure logic for the Circles screen and the circle link route (web:
 // apps/web/src/pages/circles-view.ts). No React Native imports, so vitest
 // runs it.
-import { portionLabel } from "@mindfulverse/core/circlePortion";
+import {
+  coveredPassages,
+  currentPassage,
+  nextPassage,
+  portionLabel,
+} from "@mindfulverse/core/circlePortion";
 import type { Passage } from "@mindfulverse/core/circlePortion";
 import {
   circlePath,
   finishedSurahs,
   MAX_JOINED_CIRCLES,
+  NOT_A_CIRCLE_LINK,
   parseCircleLink,
 } from "@mindfulverse/core/circles";
 import type {
@@ -14,12 +20,17 @@ import type {
   CircleHistoryEntry,
   CircleResult,
 } from "@mindfulverse/core/circles";
+import { SITE_ORIGIN } from "@mindfulverse/core/shareText";
+import { passageLine } from "@mindfulverse/core/surahReflection";
 import type { SurahMeta } from "@mindfulverse/core/types";
 
-export const WEB_ORIGIN = "https://mindfulverse.app";
+import { partRows } from "../Khatm/khatmModel";
 
-export const PRIVACY_LINE =
-  "Your reflections stay private. Only the surah is shared.";
+export const PRIVACY_LINE = "Your reflections stay private.";
+/** For someone signed out, before "Sign in to start one". */
+export const CIRCLES_INTRO = "Read a surah with friends, a portion a week.";
+/** Where "Next week's verses" was, once the surah's last passage is reached. */
+export const FINISHED_SURAH = "You’ve finished the surah.";
 export const SIGNED_OUT_LINE =
   "Sign in to start one. Joining needs no account.";
 
@@ -41,7 +52,7 @@ const labelOf = (c: PortionOf) =>
   portionLabel({ surah: 0, verse: c.verse, verseEnd: c.verseEnd ?? null });
 
 export function inviteUrl(code: string): string {
-  return `${WEB_ORIGIN}${circlePath(code)}`;
+  return `${SITE_ORIGIN}${circlePath(code)}`;
 }
 
 export function surahLabel(
@@ -69,13 +80,7 @@ export function inviteMessage(
 ): string {
   const name = surahLabel(circle.surah, surahs);
   const label = labelOf(circle);
-  let focus = "";
-  if (label !== null) {
-    focus =
-      circle.verseEnd === null || circle.verseEnd === undefined
-        ? `, from verse ${circle.verse},`
-        : `, ${label},`;
-  }
+  const focus = label === null ? "" : `, ${label},`;
   return `Read ${name}${focus} with “${circle.name}” on MindfulVerse.\n${inviteUrl(circle.code)}`;
 }
 
@@ -121,6 +126,66 @@ export function circleEntries(
     }
   }
   return entries;
+}
+
+export interface PassagePlace {
+  /** The passage the circle has reached, counted from 1. */
+  number: number;
+  total: number;
+}
+
+type Portion = Pick<Circle, "surah" | "verse" | "verseEnd">;
+
+/** Where the circle is among the surah's passages. Null for a whole-surah
+ *  circle, or when the surah's passages aren't known or there is only one. */
+export function passagePlace(
+  passages: Passage[],
+  circle: Portion,
+  ayahCount: number | undefined
+): PassagePlace | null {
+  const reached = circle.verseEnd ?? circle.verse;
+  if (reached === null || ayahCount === undefined) {
+    return null;
+  }
+  const all = coveredPassages(passages, ayahCount);
+  const at =
+    currentPassage(all, circle) ??
+    all.findLast((p) => p.from <= reached && p.to >= reached);
+  return at && all.length > 1
+    ? { number: all.indexOf(at) + 1, total: all.length }
+    : null;
+}
+
+/** Above this many passages, only the row around the current one is shown. */
+const MAX_STARS = 30;
+
+export function passageRows(
+  { number, total }: PassagePlace,
+  perRow: number
+): number[][] {
+  const rows = partRows(total, perRow);
+  return total > MAX_STARS
+    ? rows.slice(Math.floor((number - 1) / perRow)).slice(0, 1)
+    : rows;
+}
+
+/** The first circle with a next week to move to: its button is the page's
+ *  main one, the others are plain words. */
+export function leadCircle(
+  entries: CircleEntry[],
+  passages: Map<number, Passage[]>,
+  surahs: Map<number, SurahMeta>
+): string | null {
+  const lead = entries.find(
+    ({ circle, owned }) =>
+      owned &&
+      nextPassage(
+        passages.get(circle.surah) ?? [],
+        circle,
+        surahs.get(circle.surah)?.ayahCount
+      )
+  );
+  return lead?.circle.code ?? null;
 }
 
 export type StartView = "none" | "signed-out" | "form" | "button";
@@ -174,23 +239,16 @@ export function passageValue(p: Passage): string {
   return portionValue({ verse: p.from, verseEnd: p.to });
 }
 
-/** "Verses 7 to 12: Story of the Companions of the Cave". */
-export function passageOptionLabel(p: Passage): string {
-  const range =
-    p.from === p.to ? `Verse ${p.from}` : `Verses ${p.from} to ${p.to}`;
-  return p.theme ? `${range}: ${p.theme}` : range;
-}
-
 export interface PortionChoice {
   value: string;
   label: string;
 }
 
-/** "Verses 7 to 12" or "From verse 7", for a portion that isn't a passage. */
+/** "Verses 7 to 12" or "Verse 7", for a portion that isn't a passage. */
 function ownPortionLabel(value: string): string {
   return value.includes("-")
     ? `Verses ${value.replace("-", " to ")}`
-    : `From verse ${value}`;
+    : `Verse ${value}`;
 }
 
 /** The "This week" choices: the whole surah, the current portion when it
@@ -207,7 +265,7 @@ export function portionChoices(
     choices.push({ label: ownPortionLabel(current), value: current });
   }
   for (const p of passages) {
-    choices.push({ label: passageOptionLabel(p), value: passageValue(p) });
+    choices.push({ label: passageLine(p), value: passageValue(p) });
   }
   return choices;
 }
@@ -275,17 +333,6 @@ export function fittingVerse(
   return ayahCount === undefined || verse <= ayahCount ? verse : null;
 }
 
-/** Surahs whose name or number matches the search, in mushaf order. */
-export function filterSurahs(list: SurahMeta[], query: string): SurahMeta[] {
-  const q = query.trim().toLowerCase();
-  if (!q) {
-    return list;
-  }
-  return list.filter(
-    (s) => s.name.toLowerCase().includes(q) || String(s.number) === q
-  );
-}
-
 export type LinkTarget =
   | { kind: "tadabbur"; surah: number; verse: number | null }
   | { kind: "home" }
@@ -297,23 +344,22 @@ export interface LinkDeps {
   join: (circle: Circle) => boolean;
   /** True when joining this circle needs another to be left first. */
   full: (code: string) => boolean;
-  leave: () => void;
   setSurah: (surah: number) => unknown;
 }
 
 /** Where a /circle/<x> link leads. A named circle is fetched and joined,
- *  unless the device is already in three others; an old numeric link
- *  replaces the circle Home leads with by that surah. */
+ *  unless the device is already in three others; an old numeric link only
+ *  opens that surah and never takes you out of a circle; anything else is
+ *  not a circle link. */
 export async function resolveCircleLink(
   raw: unknown,
   deps: LinkDeps
 ): Promise<LinkTarget> {
   const link = parseCircleLink(raw);
   if (!link) {
-    return { kind: "home" };
+    return { kind: "failed", message: NOT_A_CIRCLE_LINK, retry: false };
   }
   if (link.kind === "surah") {
-    deps.leave();
     deps.setSurah(link.surah);
     return { kind: "tadabbur", surah: link.surah, verse: null };
   }

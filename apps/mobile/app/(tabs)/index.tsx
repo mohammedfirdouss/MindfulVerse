@@ -6,17 +6,19 @@ import {
 } from "@mindfulverse/core/circles";
 import type { Circle } from "@mindfulverse/core/circles";
 import { getCircleSurah } from "@mindfulverse/core/circleSurah";
-import { todayVerseKey } from "@mindfulverse/core/dailyVerse";
+import { todayVerseScale } from "@mindfulverse/core/dailyVerse";
 import { loadAyahsByKeys, loadSurahs } from "@mindfulverse/core/data";
 import { checkedInToday, getEntries } from "@mindfulverse/core/journal";
 import {
   currentStreak,
   daysAway,
   getLastRead,
-  latestSurahTadabbur,
+  putSurahAside,
+  surahMarks,
+  yourSurah,
 } from "@mindfulverse/core/progress";
+import type { SurahMark } from "@mindfulverse/core/progress";
 import { getSizeKey, scaleFor } from "@mindfulverse/core/readingPrefs";
-import { useAccount } from "@mindfulverse/core/sync/auth";
 import { onSyncStatus } from "@mindfulverse/core/sync/engine";
 import type { Ayah, SurahMeta } from "@mindfulverse/core/types";
 import {
@@ -29,23 +31,25 @@ import {
 // to go with more time.
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Linking, View } from "react-native";
-import Svg, { Path } from "react-native-svg";
+import { AppState, Linking, View } from "react-native";
 
-import { CirclesIcon } from "../../src/components/Circles/CirclesIcon";
 import { createThrottle } from "../../src/components/Circles/throttle";
 import { useCircleCountLine } from "../../src/components/Circles/useCircleCount";
 import { FollowUpCard } from "../../src/components/Home/FollowUpCard";
-import {
-  HomeEntry,
-  HomeEntryDivider,
-} from "../../src/components/Home/HomeEntry";
+import { HomeEntry } from "../../src/components/Home/HomeEntry";
+import { HomeHeader } from "../../src/components/Home/HomeHeader";
 import {
   greeting,
   readDesc,
   streakLine,
 } from "../../src/components/Home/homeModel";
 import type { VersePos } from "../../src/components/Home/homeModel";
+import {
+  Hairline,
+  HomeSection,
+  WORD_INSET,
+} from "../../src/components/Home/HomeSection";
+import { KhatmCard } from "../../src/components/Home/KhatmCard";
 import { chooseLead } from "../../src/components/Home/leadModel";
 import { SurahLead } from "../../src/components/Home/SurahLead";
 import { ThemeSection } from "../../src/components/Home/ThemeSection";
@@ -53,9 +57,9 @@ import { rhythmView } from "../../src/components/Home/weekModel";
 import type { RhythmView } from "../../src/components/Home/weekModel";
 import { WeekRhythm } from "../../src/components/Home/WeekRhythm";
 import { space, useTheme } from "../../src/theme";
-import { ArabicText, Button, Card, DyeRule, Screen, Text } from "../../src/ui";
+import { ArabicText, Button, Screen, Text } from "../../src/ui";
 import { useReducedMotion } from "../../src/ui/FadeRise";
-import { ReadIcon, TadabburIcon } from "../../src/ui/icons";
+import { useVerseOfTheDay } from "../../src/useVerseOfTheDay";
 
 const circleRefresh = createThrottle();
 
@@ -68,6 +72,7 @@ interface Local {
   doneToday: boolean;
   deeper: VersePos | null;
   circleSurah: number | null;
+  marks: Map<number, SurahMark>;
   rhythm: RhythmView | null;
   scale: number;
 }
@@ -78,10 +83,11 @@ interface Local {
 function readLocal(): Local {
   return {
     circleSurah: getCircleSurah()?.surah ?? null,
-    deeper: latestSurahTadabbur(),
+    deeper: yourSurah(),
     doneToday: checkedInToday(),
     hour: new Date().getHours(),
     lastRead: getLastRead(),
+    marks: surahMarks(),
     rhythm: rhythmView(getEntries(), new Date()),
     scale: scaleFor(getSizeKey()),
     away: daysAway(),
@@ -91,15 +97,15 @@ function readLocal(): Local {
 
 export default function Home() {
   const { colors } = useTheme();
-  const { user, loading: accountLoading } = useAccount();
-  const accountId = user?.id ?? null;
   const reduce = useReducedMotion();
   const [local, setLocal] = useState<Local>(readLocal);
   const [joined, setJoined] = useState<Circle | null>(getJoinedCircle);
   const [joinedCount, setJoinedCount] = useState(
     () => getJoinedCircles().length
   );
-  const [verseKey, setVerseKey] = useState<string | null>(null);
+  // Rechecked on focus and on return from the background, so the day can
+  // turn while the app sits open.
+  const verseKey = useVerseOfTheDay();
   const [hero, setHero] = useState<Ayah | null>(null);
   const [heroError, setHeroError] = useState(false);
   const [surahs, setSurahs] = useState<Map<number, SurahMeta>>(new Map());
@@ -129,6 +135,16 @@ export default function Home() {
     []
   );
 
+  // The day can turn while the app sits in the background.
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (s) => {
+      if (s === "active") {
+        setLocal(readLocal());
+      }
+    });
+    return () => sub.remove();
+  }, []);
+
   useFocusEffect(
     useCallback(() => {
       setLocal(readLocal());
@@ -140,12 +156,7 @@ export default function Home() {
       if (joinedCode && circleRefresh.due(joinedCode, Date.now())) {
         void refreshJoinedCircle();
       }
-      // The day can turn while the app sits in the background. Each person
-      // has their own verse; wait for the account so it doesn't flip.
-      if (!accountLoading) {
-        void todayVerseKey(accountId).then(setVerseKey);
-      }
-    }, [accountId, accountLoading])
+    }, [])
   );
 
   useEffect(() => {
@@ -190,10 +201,10 @@ export default function Home() {
     doneToday,
     deeper,
     circleSurah,
+    marks,
     rhythm,
     scale,
   } = local;
-  const returning = streakLine(streak, away);
   const tadabburHref = deeper
     ? ({
         params: { surah: String(deeper.surah), v: String(deeper.ayah) },
@@ -203,48 +214,63 @@ export default function Home() {
   const surahName = hero ? surahNames.get(hero.surah) : undefined;
 
   return (
-    <Screen>
-      <View style={{ gap: 4, marginTop: space.xs }}>
-        <Text variant="muted" style={{ fontSize: 14.5, lineHeight: 20 }}>
-          {todayLabel()}
-        </Text>
-        <Text variant="h2">{greeting(hour)}</Text>
-        {returning ? <StreakBeads streak={streak} label={returning} /> : null}
-      </View>
+    <Screen avoidKeyboard>
+      <HomeHeader
+        date={todayLabel()}
+        greeting={greeting(hour)}
+        returning={streakLine(streak, away)}
+        streak={streak}
+      />
 
       <SurahLead
         lead={chooseLead(deeper, circleSurah, joined)}
         surahs={surahs}
+        marks={marks}
         surahNames={surahNames}
         joinedCount={joinedCount}
         reduce={reduce}
+        onNotNow={(surah) => {
+          putSurahAside(surah);
+          setLocal(readLocal());
+        }}
       />
       {circleCount ? (
-        <Text variant="soft" style={{ fontSize: 15.5, lineHeight: 22 }}>
-          {circleCount}
-        </Text>
+        <HomeSection style={{ paddingTop: 16 }}>
+          <Text variant="soft" style={{ fontSize: 15.5, lineHeight: 22 }}>
+            {circleCount}
+          </Text>
+        </HomeSection>
       ) : null}
 
-      <FollowUpCard surahNames={surahNames} reduce={reduce} />
-
-      {rhythm ? <WeekRhythm rhythm={rhythm} /> : null}
-
-      <Card accessibilityLabel="Today’s verse" style={{ marginTop: space.sm }}>
+      <HomeSection accessibilityLabel="Today’s verse">
+        <View
+          style={{
+            alignItems: "baseline",
+            columnGap: 16,
+            flexDirection: "row",
+            flexWrap: "wrap",
+            justifyContent: "space-between",
+            marginBottom: space.xs,
+          }}
+        >
+          <Text variant="h2">Today’s verse</Text>
+          {hero ? (
+            <Text variant="muted" style={{ fontSize: 14.5, lineHeight: 20 }}>
+              {surahName ? `${surahName} ` : ""}
+              {hero.surah}:{hero.ayah}
+            </Text>
+          ) : null}
+        </View>
         {hero ? (
           <View>
-            <ArabicText scale={scale}>{hero.arabic}</ArabicText>
+            <ArabicText scale={scale * todayVerseScale(hero.arabic)}>
+              {hero.arabic}
+            </ArabicText>
             <Text
               variant="translation"
               style={{ fontSize: 19, lineHeight: 29, marginTop: 6 }}
             >
               {hero.translation}
-            </Text>
-            <Text
-              variant="muted"
-              style={{ fontSize: 14.5, lineHeight: 20, marginTop: 10 }}
-            >
-              {surahName ? `${surahName} ` : ""}
-              {hero.surah}:{hero.ayah}
             </Text>
           </View>
         ) : (
@@ -255,35 +281,48 @@ export default function Home() {
           </Text>
         )}
 
-        <View style={{ alignItems: "flex-start" }}>
+        <View
+          style={{
+            alignItems: "flex-start",
+            marginLeft: doneToday ? 0 : WORD_INSET,
+            marginTop: space.sm,
+          }}
+        >
           {doneToday ? (
             <Text variant="soft" style={{ fontSize: 15.5, lineHeight: 22 }}>
               Today’s reflection is saved.
             </Text>
           ) : (
             <Button
-              kind="secondary"
+              kind="ghost"
               title="Reflect on today’s verse"
               onPress={() => router.push("/checkin")}
             />
           )}
         </View>
-      </Card>
+      </HomeSection>
+
+      <KhatmCard />
+
+      <FollowUpCard surahNames={surahNames} reduce={reduce} />
+
+      {rhythm ? <WeekRhythm rhythm={rhythm} /> : null}
 
       <ThemeSection />
 
-      <View accessibilityLabel="Sections" style={{ marginTop: space.sm }}>
+      <HomeSection accessibilityLabel="Sections" style={{ paddingTop: 6 }}>
         <HomeEntry
-          Icon={TadabburIcon}
           title="Tadabbur"
           desc="Ponder the Qur’an, surah by surah."
           href={tadabburHref}
         />
-        <HomeEntryDivider />
+        <Hairline />
         <HomeEntry
-          Icon={ReadIconFlat}
           title="Read"
-          desc={readDesc(lastRead)}
+          desc={readDesc(
+            lastRead,
+            lastRead ? surahNames.get(lastRead.surah) : undefined
+          )}
           href={
             lastRead
               ? {
@@ -296,21 +335,23 @@ export default function Home() {
               : "/read"
           }
         />
-        <HomeEntryDivider />
+        <Hairline />
         <HomeEntry
-          Icon={CirclesIcon}
           title="Circles"
           desc="Read a surah together with friends."
           href="/circles"
         />
-      </View>
+      </HomeSection>
 
-      <DyeRule style={{ marginTop: space.lg }} />
-
-      {/* Required attribution — the translation is CC BY-NC-ND. */}
+      {/* Required attribution: the translation is CC BY-NC-ND. */}
       <Text
         variant="muted"
-        style={{ fontSize: 13.6, lineHeight: 20, textAlign: "center" }}
+        style={{
+          fontSize: 13.6,
+          lineHeight: 20,
+          marginTop: space.md,
+          textAlign: "center",
+        }}
       >
         English translation by{" "}
         <Text
@@ -326,7 +367,10 @@ export default function Home() {
         variant="muted"
         style={{ fontSize: 13.6, lineHeight: 20, textAlign: "center" }}
       >
-        {WORD_MEANINGS_CREDIT}
+        {WORD_MEANINGS_CREDIT.replace(
+          "Ms. Kausar Khatri",
+          "Ms.\u00A0Kausar\u00A0Khatri"
+        )}
         {"\n"}
         <Text
           accessibilityRole="link"
@@ -353,43 +397,4 @@ function todayLabel(): string {
   } catch {
     return new Date().toDateString();
   }
-}
-
-/** The returning line, with a string of beads (one per day, up to a week)
- *  while there is a run of days. A welcome back has no beads. */
-function StreakBeads({ streak, label }: { streak: number; label: string }) {
-  const { colors } = useTheme();
-  const filled = Math.min(streak, 7);
-  return (
-    <View
-      accessible
-      accessibilityLabel={label}
-      style={{
-        alignItems: "center",
-        flexDirection: "row",
-        gap: 10,
-        marginTop: 4,
-      }}
-    >
-      {streak >= 2 ? (
-        <View style={{ flexDirection: "row", gap: 4 }}>
-          {Array.from({ length: 7 }, (_, i) => (
-            <Svg key={i} width={9} height={9}>
-              <Path
-                d="M4.5 0 L9 4.5 L4.5 9 L0 4.5Z"
-                fill={i < filled ? colors.kola : colors.lineStrong}
-              />
-            </Svg>
-          ))}
-        </View>
-      ) : null}
-      <Text variant="soft" style={{ fontSize: 14.5, lineHeight: 20 }}>
-        {label}
-      </Text>
-    </View>
-  );
-}
-
-function ReadIconFlat({ color, size }: { color: string; size?: number }) {
-  return <ReadIcon color={color} focused={false} size={size} />;
 }

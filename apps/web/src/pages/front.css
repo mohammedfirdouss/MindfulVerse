@@ -1,0 +1,403 @@
+/* The public front page (pages/FrontPage.tsx), outside the app shell. */
+.front {
+  min-height: 100%;
+  background: var(--cotton);
+  color: var(--ink);
+}
+.front-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 660px);
+  min-height: 900px;
+}
+.front-copy {
+  padding: 0 80px 60px;
+}
+
+/* Nav */
+.front-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 30px;
+  max-width: 600px;
+  min-height: 96px;
+  padding-top: 20px;
+}
+.front-logo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--indigo-deep);
+}
+.front-logo .cloth-mark {
+  width: 34px;
+  color: var(--indigo);
+}
+.front-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 30px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.front-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 16px;
+  color: var(--ink-soft);
+}
+.front-links a:hover {
+  color: var(--indigo);
+}
+
+/* Lead */
+.front-main {
+  max-width: 560px;
+  margin-top: 132px;
+}
+.front-tag {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--indigo);
+}
+.front h1 {
+  margin-top: 26px;
+  font-size: clamp(2rem, 1.2rem + 3.6vw, 58px);
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+}
+.front-lead {
+  max-width: 500px;
+  margin: 28px 0 0;
+  font-size: 20px;
+  line-height: 1.6;
+  color: var(--ink-soft);
+}
+.front-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-top: 36px;
+}
+.front-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  margin: 36px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 15px;
+  color: var(--ink-faint);
+}
+.front-facts b {
+  font-weight: 500;
+  color: var(--indigo);
+}
+.front-stores {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 22px;
+  margin-top: 24px;
+  font-size: 15px;
+}
+.front-stores p {
+  margin: 0;
+  color: var(--ink-soft);
+}
+.front-stores ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.front-stores li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+/* The phone, with pale stars beside it. */
+.front-side {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: 80px 64px 60px 30px;
+}
+.front-stars {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+.front-stage {
+  position: relative;
+  width: min(602px, 100%);
+  margin: 0;
+}
+.front-phone {
+  width: min(330px, 76%);
+  aspect-ratio: 330 / 714;
+  margin-left: auto;
+  padding: 11px;
+  border-radius: 44px;
+  background: var(--ink);
+  box-shadow: 0 24px 60px rgb(27 37 89 / 0.18);
+}
+[data-theme="dark"] .front-phone {
+  background: var(--line-strong);
+}
+.front-phone img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+  border-radius: 34px;
+}
+.front-ask {
+  position: absolute;
+  top: 67%;
+  left: 0;
+  width: min(220px, 78%);
+  padding: 18px 0;
+  border-block: 1px solid var(--line-strong);
+  font-size: 15px;
+}
+.front-ask-k {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--indigo);
+}
+.front-ask-h {
+  margin: 4px 0 0;
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--indigo-deep);
+}
+.front-ask-q {
+  margin: 8px 0 0;
+  font-family: var(--font-text);
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+.front-ask-h2 {
+  margin: 12px 0 0;
+  font-weight: 600;
+  color: var(--indigo-deep);
+}
+.front-ask-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin-top: 8px;
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+.front-ask-row .on {
+  color: var(--indigo);
+  box-shadow: 0 2px 0 var(--indigo);
+}
+
+/* More ways */
+.front-more {
+  padding: 88px 80px 40px;
+}
+.front-more h2 {
+  font-size: 34px;
+  letter-spacing: -0.01em;
+}
+.front-more-sub {
+  margin: 10px 0 0;
+  font-size: 18px;
+  color: var(--ink-soft);
+}
+.front-cols {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 28px;
+  margin-top: 40px;
+}
+.front-pic {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 14px;
+  min-height: 210px;
+  padding: 24px 0;
+  border-block: 1px solid var(--line);
+}
+.front-small,
+.front-day {
+  margin: 0;
+  font-size: 15px;
+  color: var(--ink-soft);
+}
+.front-day {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--indigo-deep);
+}
+.front-cols h3 {
+  margin-top: 22px;
+  font-size: 21px;
+  letter-spacing: -0.01em;
+}
+.front-cols article > p {
+  margin: 8px 0 0;
+  font-size: 16px;
+  line-height: 1.55;
+  color: var(--ink-soft);
+}
+
+.front-circle {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.front-circle-name {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--indigo-deep);
+}
+.front-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.front-similar {
+  width: 100%;
+}
+.front-similar-ar {
+  font-family: var(--font-arabic);
+  font-size: 30px;
+  line-height: 1.7;
+  text-align: right;
+  color: var(--ink);
+}
+.front-similar mark {
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--indigo-wash);
+  color: inherit;
+}
+.front-similar-tr {
+  margin: 4px 0 0;
+  font-family: var(--font-text);
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+.front-similar-ref {
+  margin: 8px 0 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--indigo);
+}
+.front-credit {
+  margin: 40px 0 0;
+  font-size: 12px;
+  color: var(--ink-faint);
+}
+
+/* Narrower screens: the phone moves under the text. */
+@media (max-width: 1099px) {
+  .front-hero {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+  }
+  .front-copy {
+    padding: 0 40px 56px;
+  }
+  .front-main {
+    margin-top: 56px;
+  }
+  .front-side {
+    justify-content: center;
+    padding: 48px 40px 64px;
+  }
+  .front-more {
+    padding: 64px 40px 40px;
+  }
+  .front-cols {
+    grid-template-columns: minmax(0, 560px);
+    gap: 40px;
+  }
+}
+@media (max-width: 599px) {
+  /* Only beside the phone, never down to the words under it. */
+  .front-stars {
+    clip-path: inset(0 0 45% 0);
+  }
+  .front-copy {
+    padding: 0 16px 48px;
+  }
+  .front-nav {
+    padding: 12px 0 0;
+  }
+  .front-links {
+    gap: 0 18px;
+  }
+  .front-links a {
+    font-size: 15px;
+  }
+  .front-main {
+    margin-top: 36px;
+  }
+  .front h1 {
+    margin-top: 18px;
+  }
+  .front-lead {
+    margin-top: 20px;
+    font-size: 18px;
+  }
+  .front-actions {
+    margin-top: 28px;
+  }
+  .front-facts {
+    margin-top: 28px;
+  }
+  .front-side {
+    padding: 36px 16px 48px;
+  }
+  .front-phone {
+    padding: 8px;
+    border-radius: 34px;
+  }
+  .front-phone img {
+    border-radius: 27px;
+  }
+  .front-ask {
+    position: relative;
+    top: auto;
+    width: min(300px, 88%);
+    margin-top: 28px;
+  }
+  .front-more {
+    padding: 56px 16px 32px;
+  }
+  .front-more h2 {
+    font-size: 26px;
+  }
+  .front-pic {
+    min-height: 0;
+  }
+  .front-similar-ar {
+    font-size: 24px;
+  }
+}

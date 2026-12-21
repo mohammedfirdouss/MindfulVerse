@@ -60,7 +60,7 @@ export function Root() {
         width={1080}
         height={1920}
       />
-      {/* What's new (circles first): screens from scripts/capture-whatsnew.mjs. */}
+      {/* What's new (circles first). */}
       <Composition
         id="WhatsNew"
         component={WhatsNew}
@@ -80,7 +80,7 @@ export function Root() {
         height={1920}
         defaultProps={{ withNasheed: false }}
       />
-      {/* One surah, one week: screens from scripts/capture-three.mjs. */}
+      {/* One surah, one week. */}
       <Composition
         id="OneSurahOneWeek"
         component={OneSurahOneWeek}

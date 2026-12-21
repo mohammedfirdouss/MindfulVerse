@@ -11,10 +11,14 @@ import {
   CIRCLE_CODE_ALPHABET,
   circleCountLine,
   circleError,
+  clearClosedCircleNames,
+  closedCircleNote,
   createCircle,
   deleteCircle,
+  entrySurah,
   fetchCircle,
   fetchCircleWeekCount,
+  getClosedCircleNames,
   getJoinedCircle,
   isCircleCode,
   joinCircle,
@@ -427,6 +431,12 @@ describe(refreshJoinedCircle, () => {
     }));
     await expect(refreshJoinedCircle(fetcher)).resolves.toBeNull();
     expect(getJoinedCircle()).toBeNull();
+    expect(getClosedCircleNames()).toStrictEqual(["Friday friends"]);
+    expect(closedCircleNote("Friday friends")).toBe(
+      "Friday friends was closed by its owner."
+    );
+    clearClosedCircleNames();
+    expect(getClosedCircleNames()).toStrictEqual([]);
   });
 
   it("keeps the cached circle when offline", async () => {
@@ -485,6 +495,20 @@ describe(recordCircleReflection, () => {
     await expect(recordCircleReflection(today, after)).resolves.toBeTruthy();
   });
 
+  it("counts only for circles reading the entry's surah", async () => {
+    joinCircle(circle);
+    joinCircle({ ...circle, code: "xyz789", surah: 2 });
+    const send = vi.fn(async (_row: CircleReflectionRow) => null);
+    await recordCircleReflection(today, send, 18);
+    expect(send.mock.calls.map((c) => c[0].circle_code)).toStrictEqual([
+      "abc234",
+    ]);
+    await expect(
+      recordCircleReflection(today, send, null)
+    ).resolves.toBeFalsy();
+    expect(send).toHaveBeenCalledOnce();
+  });
+
   it("never rejects when the send throws", async () => {
     joinCircle(circle);
     const send = vi.fn(() => Promise.reject(new TypeError("Failed to fetch")));
@@ -499,16 +523,57 @@ describe(wireCircleReflections, () => {
     const unwire = wireCircleReflections(send);
     try {
       expect(wireCircleReflections(send)).toBe(unwire);
+      // A reflection on another surah, or on no surah, doesn't count.
       addEntry({ body: "b", prompt: "p" });
+      addEntry({
+        body: "b",
+        context: { kind: "tadabbur", ref: "2:5" },
+        prompt: "p",
+      });
+      addEntry({
+        body: "b",
+        context: { kind: "tadabbur", ref: "18:3" },
+        prompt: "p",
+      });
       await vi.waitFor(() => expect(send).toHaveBeenCalledOnce());
     } finally {
       unwire();
     }
     store.clear();
     joinCircle(circle);
-    addEntry({ body: "b", prompt: "p" });
+    addEntry({
+      body: "b",
+      context: { kind: "tadabbur", ref: "18:3" },
+      prompt: "p",
+    });
     await Promise.resolve();
     expect(send).toHaveBeenCalledOnce();
+  });
+});
+
+describe(entrySurah, () => {
+  const e = (kind: string, ref?: string) =>
+    ({
+      body: "",
+      context: { kind, ref },
+      createdAt: 0,
+      id: "x",
+      prompt: "",
+    }) as Parameters<typeof entrySurah>[0];
+
+  it("reads the surah from verse and surah refs", () => {
+    expect(entrySurah(e("tadabbur", "18:3"))).toBe(18);
+    expect(entrySurah(e("checkin", "94:5"))).toBe(94);
+    expect(entrySurah(e("intention", "36"))).toBe(36);
+    expect(entrySurah(e("surah", "2"))).toBe(2);
+  });
+
+  it("is null when the entry isn't about one surah", () => {
+    expect(entrySurah(e("session", "patience"))).toBeNull();
+    expect(entrySurah(e("followup", "abc"))).toBeNull();
+    expect(
+      entrySurah({ body: "", createdAt: 0, id: "x", prompt: "" })
+    ).toBeNull();
   });
 });
 

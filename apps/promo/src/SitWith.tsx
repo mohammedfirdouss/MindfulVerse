@@ -7,8 +7,7 @@
 //   10-14 two friends after salah, then Deeper look on Al-Balad 90:12
 //         (Ibn Kathir's commentary and "In short"; no word by word)
 //   15-16 the move to mindfulverse.app, and the close
-// App screens are real captures with invented test data
-// (scripts/capture-sitwith.mjs).
+// App screens are real captures with invented test data.
 import type { ReactNode } from "react";
 import { AbsoluteFill } from "remotion";
 

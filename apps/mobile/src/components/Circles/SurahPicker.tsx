@@ -1,13 +1,15 @@
 // Choose a circle's surah: the /tadabbur picker's search and rows, in a sheet,
 // returning the choice instead of navigating.
+import { filterSurahs } from "@mindfulverse/core/contents";
+import { surahMarks } from "@mindfulverse/core/progress";
 import type { SurahMeta } from "@mindfulverse/core/types";
 import { useMemo, useState } from "react";
 import { FlatList, Pressable, TextInput, View } from "react-native";
 
-import { fonts, radius, space, useTheme } from "../../theme";
-import { Diamond, Sheet, Text } from "../../ui";
+import { fonts, space, useTheme } from "../../theme";
+import { Sheet, Star, surahTone, Text } from "../../ui";
+import { withMark } from "../Home/leadModel";
 import { IndexDivider } from "../Reader/IndexRows";
-import { filterSurahs } from "./circleModel";
 
 export function SurahPicker({
   surahs,
@@ -21,6 +23,7 @@ export function SurahPicker({
   onClose: () => void;
 }) {
   const { colors } = useTheme();
+  const [marks] = useState(surahMarks);
   const [query, setQuery] = useState("");
   const filtered = useMemo(() => filterSurahs(surahs, query), [surahs, query]);
 
@@ -38,15 +41,12 @@ export function SurahPicker({
           returnKeyType="search"
           clearButtonMode="while-editing"
           style={{
-            backgroundColor: colors.cotton,
-            borderColor: colors.line,
-            borderRadius: radius.md,
-            borderWidth: 1,
+            borderBottomColor: colors.lineStrong,
+            borderBottomWidth: 1,
             color: colors.ink,
             fontFamily: fonts.read,
             fontSize: 17,
             minHeight: 48,
-            paddingHorizontal: 14,
             paddingVertical: 12,
           }}
         />
@@ -65,26 +65,31 @@ export function SurahPicker({
         ListEmptyComponent={<Text variant="muted">No surah matches that.</Text>}
         renderItem={({ item }) => {
           const chosen = item.number === selected;
+          const mark = marks.get(item.number);
           return (
             <Pressable
               accessibilityRole="button"
               accessibilityState={{ selected: chosen }}
-              accessibilityLabel={`Surah ${item.number}, ${item.name}, ${item.ayahCount} verses`}
+              accessibilityLabel={withMark(
+                `Surah ${item.number}, ${item.name}, ${item.ayahCount} verses`,
+                mark
+              )}
               onPress={() => onPick(item)}
               style={({ pressed }) => ({
                 alignItems: "center",
-                backgroundColor:
-                  pressed || chosen ? colors.indigoWash : "transparent",
-                borderRadius: radius.md,
                 flexDirection: "row",
                 gap: 14,
-                marginHorizontal: -space.sm,
                 minHeight: 56,
-                paddingHorizontal: space.sm,
+                opacity: pressed ? 0.6 : 1,
                 paddingVertical: 10,
               })}
             >
-              <Diamond label={item.number} size={40} tone="outline" />
+              <Star
+                label={item.number}
+                selected={chosen}
+                size={44}
+                tone={surahTone(mark)}
+              />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text
                   style={{

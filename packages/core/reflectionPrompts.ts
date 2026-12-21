@@ -19,31 +19,46 @@ export const FEELINGS = [
 
 export const MAX_FEELINGS = 3;
 
+/** For when nothing stirs: an answer in its own right, never shared to the
+ *  feelings cloud and never mixed with the feelings above. */
+export const NO_FEELING = "Nothing in particular";
+
 export const PROMPT_INTRO =
   "There are no right answers. Be honest; only you see this.";
 
 export const PROMPTS = {
-  actionPlaceholder: "One thing you'll do (optional)",
+  actionPlaceholder: "One thing you’ll do (optional)",
   feeling: "How did this verse make you feel?",
   feelingPlaceholder: "Say more, if you like…",
+  freeWrite: "Write whatever is on your mind about this verse.",
+  freeWriteBack: "Answer the questions instead",
+  freeWriteOpen: "Just write",
   reminder: "What did it remind you of in your own life?",
   research: "Anything you want to look into further?",
-  takeaway: "What's your takeaway?",
+  takeaway: "What’s your takeaway?",
 } as const;
 
 export interface ReflectionDraft {
   feelings: string[];
+  /** "Nothing in particular" was picked; feelings stays empty. */
+  noFeeling: boolean;
   feelingNote: string;
+  /** Free writing in place of the questions ("Just write"). */
+  freeWrite: string;
   reminder: string;
   takeaway: string;
   action: string;
   research: string;
+  /** The kept entry this draft edits, so keeping it replaces that one. */
+  replaces?: string;
 }
 
 export const EMPTY_REFLECTION: ReflectionDraft = {
   action: "",
   feelingNote: "",
   feelings: [],
+  freeWrite: "",
+  noFeeling: false,
   reminder: "",
   research: "",
   takeaway: "",
@@ -55,6 +70,7 @@ const TEXT_FIELDS = [
   "takeaway",
   "action",
   "research",
+  "freeWrite",
 ] as const;
 
 function cleanFeelings(value: unknown): string[] {
@@ -75,6 +91,7 @@ function cleanFeelings(value: unknown): string[] {
 export function hasReflection(d: ReflectionDraft): boolean {
   return (
     cleanFeelings(d.feelings).length > 0 ||
+    d.noFeeling ||
     TEXT_FIELDS.some((key) => d[key].trim() !== "")
   );
 }
@@ -87,7 +104,9 @@ const STEP_COUNT = 4;
 export function stepAnswered(d: ReflectionDraft, step: number): boolean {
   switch (step) {
     case 0: {
-      return d.feelings.length > 0 || d.feelingNote.trim() !== "";
+      return (
+        d.feelings.length > 0 || d.noFeeling || d.feelingNote.trim() !== ""
+      );
     }
     case 1: {
       return d.reminder.trim() !== "";
@@ -114,6 +133,23 @@ export function firstAnsweredStep(d: ReflectionDraft): number {
   return 0;
 }
 
+/** Pick or unpick "Nothing in particular"; picking it clears any feelings. */
+export function toggleNoFeeling(d: ReflectionDraft): ReflectionDraft {
+  return d.noFeeling
+    ? { ...d, noFeeling: false }
+    : { ...d, feelings: [], noFeeling: true };
+}
+
+/** Pick or unpick one feeling; picking one clears "Nothing in particular". */
+export function pickFeeling(d: ReflectionDraft, word: string): ReflectionDraft {
+  return { ...d, feelings: toggleFeeling(d.feelings, word), noFeeling: false };
+}
+
+/** Whether a draft should open in "Just write" rather than the questions. */
+export function opensAsFreeWrite(d: ReflectionDraft): boolean {
+  return d.freeWrite.trim() !== "";
+}
+
 /** Toggle one feeling, never past MAX_FEELINGS, kept in display order. */
 export function toggleFeeling(feelings: string[], word: string): string[] {
   if (feelings.includes(word)) {
@@ -137,18 +173,23 @@ export function migrateDraft(old: unknown): ReflectionDraft {
     return { ...EMPTY_REFLECTION, feelings: [] };
   }
   const o = old as Record<string, unknown>;
+  const feelings = cleanFeelings(o.feelings);
   return {
     action: str(o.action),
     feelingNote: str(o.feelingNote),
-    feelings: cleanFeelings(o.feelings),
+    feelings,
+    freeWrite: str(o.freeWrite),
+    noFeeling: o.noFeeling === true && feelings.length === 0,
     reminder: str(o.reminder) || str(o.stirs),
     research: str(o.research),
     takeaway: str(o.takeaway) || str(o.lessons),
+    ...(typeof o.replaces === "string" ? { replaces: o.replaces } : null),
   };
 }
 
 function feelingParagraph(d: ReflectionDraft): string {
-  const words = cleanFeelings(d.feelings).join(", ");
+  const words =
+    cleanFeelings(d.feelings).join(", ") || (d.noFeeling ? NO_FEELING : "");
   const note = d.feelingNote.trim();
   if (words && note) {
     return `${words}. ${note}`;
@@ -160,6 +201,7 @@ export function reflectionBody(d: ReflectionDraft): string {
   return formatTadabburBody({
     action: d.action,
     feeling: feelingParagraph(d),
+    reflection: d.freeWrite,
     reminder: d.reminder,
     research: d.research,
     takeaway: d.takeaway,

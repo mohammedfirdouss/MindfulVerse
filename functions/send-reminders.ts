@@ -1,153 +1,11 @@
-// Edge function (Deno Subhosting): sends the daily-verse reminder over Web Push
-// (platform 'web') or the Expo Push API (platform 'expo').
-// Fired every 15 minutes by an InsForge schedule. Pure helpers are exported
-// and unit-tested with vitest; Deno-only modules are imported dynamically
-// inside the handler so this file stays importable from Node test runners.
+// Sends the daily-verse reminder over Web Push (platform 'web') or the Expo
+// Push API (platform 'expo'). Neon calls it every 30 minutes (see neon.ts), and
+// the web app calls it once when someone turns reminders on.
+import { parseTriggerDelivery } from "@neon/functions/triggers";
+import { sendNotification } from "web-push";
 
-declare const Deno: { env: { get(k: string): string | undefined } };
-
-// Same pool + stride as packages/core/dailyVerse.ts — keep the two in sync.
-export const DAILY_VERSES: string[] = [
-  "94:5",
-  "94:6",
-  "94:1",
-  "94:2",
-  "94:3",
-  "94:4",
-  "94:7",
-  "94:8",
-  "93:1",
-  "93:2",
-  "93:3",
-  "93:4",
-  "93:5",
-  "93:7",
-  "93:11",
-  "3:139",
-  "39:53",
-  "12:87",
-  "10:57",
-  "10:58",
-  "10:62",
-  "10:64",
-  "16:96",
-  "16:97",
-  "2:25",
-  "18:107",
-  "19:96",
-  "85:11",
-  "39:17",
-  "39:18",
-  "41:30",
-  "41:31",
-  "46:13",
-  "2:268",
-  "11:115",
-  "25:75",
-  "76:12",
-  "13:28",
-  "2:186",
-  "50:16",
-  "20:46",
-  "33:3",
-  "9:51",
-  "26:62",
-  "3:174",
-  "8:2",
-  "2:255",
-  "24:35",
-  "2:286",
-  "42:25",
-  "11:90",
-  "85:14",
-  "57:28",
-  "3:31",
-  "6:54",
-  "4:110",
-  "23:118",
-  "21:83",
-  "28:16",
-  "110:3",
-  "3:159",
-  "39:66",
-  "29:69",
-  "2:45",
-  "2:153",
-  "2:156",
-  "2:157",
-  "3:200",
-  "103:3",
-  "90:17",
-  "41:35",
-  "32:24",
-  "16:127",
-  "16:128",
-  "40:55",
-  "50:39",
-  "31:22",
-  "73:8",
-  "2:201",
-  "3:8",
-  "25:74",
-  "14:40",
-  "17:80",
-  "20:25",
-  "20:26",
-  "28:24",
-  "112:1",
-  "112:2",
-  "112:3",
-  "112:4",
-  "113:1",
-  "114:1",
-  "33:41",
-  "33:42",
-  "33:43",
-  "7:205",
-  "76:25",
-  "3:191",
-  "29:60",
-  "11:6",
-  "17:30",
-  "34:39",
-  "42:19",
-  "51:58",
-  "67:15",
-  "39:52",
-  "28:73",
-  "16:53",
-  "55:13",
-  "30:21",
-  "30:22",
-  "16:65",
-  "16:66",
-  "16:68",
-  "16:69",
-  "36:33",
-  "36:34",
-  "36:36",
-  "55:5",
-  "55:6",
-  "55:10",
-  "67:19",
-  "88:17",
-  "88:18",
-  "88:19",
-  "88:20",
-  "51:47",
-  "51:49",
-  "78:6",
-  "78:7",
-  "78:8",
-  "78:9",
-  "78:10",
-  "78:11",
-  "2:152",
-  "16:18",
-  "27:19",
-  "108:1",
-  "108:2",
-];
+import { DAILY_VERSES } from "../packages/core/dailyVerse";
+import { env, query, signedInUserId } from "./host";
 
 interface ZoneParts {
   year: number;
@@ -215,11 +73,13 @@ export function verseKeyForDayIndex(dayIndex: number, userId: string): string {
   return DAILY_VERSES[(((dayIndex * 53 + verseOffset(userId)) % n) + n) % n];
 }
 
-/** Twice the 15-minute schedule, so a run that starts late still catches the
+/** Twice the 30-minute schedule, so a run that starts late still catches the
  *  reminder; dueOccurrence() keeps the second run from sending again. */
-export const DUE_WINDOW_MINUTES = 30;
+export const DUE_WINDOW_MINUTES = 60;
 const MINUTES_PER_DAY = 1440;
 const MS_PER_MINUTE = 60_000;
+/** Clocks go forward by two hours at most; anything bigger went back. */
+const MAX_CLOCK_JUMP_MINUTES = 180;
 
 /** Minutes since reminderTime ('HH:MM') last passed, wrapping midnight. */
 function minutesSince(reminderTime: string, nowMinutes: number): number {
@@ -237,10 +97,43 @@ export function isDue(
   return minutesSince(reminderTime, nowMinutes) < windowMinutes;
 }
 
+/** Minutes since the local clock last reached reminderTime, or null when that
+ *  was not within the window. When clocks change inside the window this goes
+ *  back minute by minute, and a skipped time counts as reached at the jump. */
+function minutesSinceReached(
+  reminderTime: string,
+  nowMs: number,
+  timeZone: string,
+  windowMinutes: number
+): number | null {
+  const clockAt = (minutesAgo: number) =>
+    minutesOfDayInZone(nowMs - minutesAgo * MS_PER_MINUTE, timeZone);
+  const now = clockAt(0);
+  const moved =
+    (now - clockAt(windowMinutes) + MINUTES_PER_DAY) % MINUTES_PER_DAY;
+  if (moved === windowMinutes) {
+    return isDue(reminderTime, now, windowMinutes)
+      ? minutesSince(reminderTime, now)
+      : null;
+  }
+  let clock = now;
+  for (let ago = 0; ago < windowMinutes; ago++) {
+    const before = clockAt(ago + 1);
+    const step = (clock - before + MINUTES_PER_DAY) % MINUTES_PER_DAY;
+    const past = minutesSince(reminderTime, clock);
+    if (past === 0 || (step <= MAX_CLOCK_JUMP_MINUTES && past < step)) {
+      // A jump over midnight skips a time that belongs to the day before.
+      return past > clock ? ago + 1 : ago;
+    }
+    clock = before;
+  }
+  return null;
+}
+
 /** The local date ('YYYY-MM-DD') of the reminder to send now, or null when
  *  none is due or it was already sent. The date is the day the reminder time
  *  fell on, not the day of the run: a 23:50 reminder caught at 00:10 belongs
- *  to yesterday, so the 23:55 run's stamp stops a second send. */
+ *  to yesterday, so an earlier run's stamp stops a second send. */
 export function dueOccurrence(
   reminderTime: string,
   nowMs: number,
@@ -248,17 +141,27 @@ export function dueOccurrence(
   lastSentDate: string | null | undefined,
   windowMinutes = DUE_WINDOW_MINUTES
 ): string | null {
-  const elapsed = minutesSince(
+  const elapsed = minutesSinceReached(
     reminderTime,
-    minutesOfDayInZone(nowMs, timeZone)
+    nowMs,
+    timeZone,
+    windowMinutes
   );
-  if (!(elapsed < windowMinutes)) {
+  if (elapsed === null) {
     return null;
   }
   const date = localDateInZone(nowMs - elapsed * MS_PER_MINUTE, timeZone);
   // A later stamp (the welcome push after midnight) also counts as sent.
   return lastSentDate && lastSentDate >= date ? null : date;
 }
+
+/** The day to mark as sent after the verse that proves reminders work. Only
+ *  when the chosen time has just passed: a time still to come gets its own. */
+export const welcomeStamp = (
+  reminderTime: string,
+  nowMs: number,
+  timeZone: string
+): string | null => dueOccurrence(reminderTime, nowMs, timeZone, null);
 
 /** Web Push services we are willing to POST to. A stored endpoint is user
  *  input, so anything else is skipped rather than fetched. */
@@ -287,78 +190,6 @@ export function isAllowedPushEndpoint(endpoint: string): boolean {
     PUSH_HOSTS.has(host) ||
     PUSH_HOST_SUFFIXES.some((suffix) => host.endsWith(suffix))
   );
-}
-
-export const SUBSCRIPTION_PAGE_SIZE = 1000;
-
-interface PageResult<T> {
-  data: T[] | null;
-  error: unknown;
-}
-
-/** Reads every row, a page at a time, until a short page. `fetchPage` gets
- *  inclusive row bounds (as .range() takes) and must use a stable order. */
-export async function fetchAllRows<T>(
-  fetchPage: (from: number, to: number) => PromiseLike<PageResult<T>>,
-  pageSize = SUBSCRIPTION_PAGE_SIZE
-): Promise<{ rows: T[]; error: unknown }> {
-  const rows: T[] = [];
-  for (let from = 0; ; from += pageSize) {
-    const { data, error } = await fetchPage(from, from + pageSize - 1);
-    if (error) {
-      return { error, rows };
-    }
-    const page = data ?? [];
-    rows.push(...page);
-    if (page.length < pageSize) {
-      return { error: null, rows };
-    }
-  }
-}
-
-/** Keeps the user_id list of one progress query well inside URL limits. */
-export const PROGRESS_CHUNK_SIZE = 100;
-
-interface ProgressRow {
-  user_id: string;
-  surah_tadabbur?: Record<string, TadabburEntry> | null;
-}
-
-/** surah_tadabbur for many users in one query per chunk. A user with no row,
- *  or in a chunk that failed, is simply absent (the reminder falls back to
- *  the daily verse). */
-export async function loadTadabburByUser(
-  userIds: string[],
-  fetchChunk: (ids: string[]) => PromiseLike<PageResult<ProgressRow>>,
-  chunkSize = PROGRESS_CHUNK_SIZE
-): Promise<Map<string, Record<string, TadabburEntry>>> {
-  const unique = [...new Set(userIds)];
-  const byUser = new Map<string, Record<string, TadabburEntry>>();
-  for (let i = 0; i < unique.length; i += chunkSize) {
-    try {
-      const { data, error } = await fetchChunk(unique.slice(i, i + chunkSize));
-      if (error) {
-        console.error("send-reminders: progress lookup failed for a chunk");
-        continue;
-      }
-      for (const row of data ?? []) {
-        if (row.surah_tadabbur) {
-          byUser.set(row.user_id, row.surah_tadabbur);
-        }
-      }
-    } catch {
-      console.error("send-reminders: progress lookup failed for a chunk");
-    }
-  }
-  return byUser;
-}
-
-/** Throws when an SDK write came back with `{ error }`; the SDK resolves
- *  rather than rejects, so an unread error would look like success. */
-export function assertWritten(result: { error?: unknown }, what: string): void {
-  if (result?.error) {
-    throw new Error(`${what} failed`);
-  }
 }
 
 export interface TadabburEntry {
@@ -546,8 +377,7 @@ export async function deliverReminders(
       } else {
         counts.failed++;
         console.error(
-          `send-reminders: push failed for ${webHost(item.endpoint)} (status ${status ?? "unknown"})`,
-          error
+          `send-reminders: push failed for ${webHost(item.endpoint)} (status ${status ?? "unknown"})`
         );
       }
       continue;
@@ -626,98 +456,41 @@ const JSON_HEADERS = { ...CORS, "Content-Type": "application/json" };
 const jsonResponse = (body: unknown, status: number): Response =>
   new Response(JSON.stringify(body), { headers: JSON_HEADERS, status });
 
-/** Never lets an internal error (or its message) reach the caller. */
-export default async function handler(req: Request): Promise<Response> {
-  try {
-    return await handle(req);
-  } catch (error) {
-    console.error("send-reminders: unhandled error", error);
-    return jsonResponse({ error: "internal error" }, 500);
-  }
-}
+const VAPID_SUBJECT = "https://mindfulverse.app";
+const PUSH_TIMEOUT_MS = 10_000;
 
-async function handle(req: Request): Promise<Response> {
-  if (req.method === "OPTIONS") {
-    return new Response(null, { headers: CORS, status: 204 });
-  }
-  // Authenticate before loading the push library or touching its secrets.
-  const auth = req.headers.get("Authorization") ?? "";
-  const cronSecret = Deno.env.get("CRON_SECRET");
-  const isCron = !!cronSecret && auth === `Bearer ${cronSecret}`;
+const sendDeps: SendDeps = {
+  expoAccessToken: process.env.EXPO_ACCESS_TOKEN || undefined,
+  fetch: (input, init) => fetch(input, init),
+  markSent: async (endpoint, today) => {
+    await query(
+      "UPDATE push_subscriptions SET last_sent_date = $2 WHERE endpoint = $1",
+      [endpoint, today]
+    );
+  },
+  prune: async (endpoint) => {
+    await query("DELETE FROM push_subscriptions WHERE endpoint = $1", [
+      endpoint,
+    ]);
+  },
+  sendWeb: async (endpoint, keys, payload) => {
+    await sendNotification(
+      { endpoint, keys: keys as { auth: string; p256dh: string } },
+      payload,
+      {
+        timeout: PUSH_TIMEOUT_MS,
+        vapidDetails: {
+          privateKey: env("VAPID_PRIVATE_KEY"),
+          publicKey: env("VAPID_PUBLIC_KEY"),
+          subject: VAPID_SUBJECT,
+        },
+      }
+    );
+  },
+};
 
-  let welcome: { endpoint: string; token: string } | null = null;
-  if (!isCron) {
-    const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
-    const endpoint = await req
-      .json()
-      .then((b: { endpoint?: unknown }) => b?.endpoint)
-      .catch(() => {});
-    if (!token || typeof endpoint !== "string" || !endpoint) {
-      return jsonResponse({ error: "unauthorized" }, 401);
-    }
-    welcome = { endpoint, token };
-  }
-
-  const { createAdminClient, createClient } = await import("npm:@insforge/sdk");
-
-  const userClient = welcome
-    ? createClient({
-        accessToken: welcome.token,
-        baseUrl: Deno.env.get("INSFORGE_BASE_URL"),
-      })
-    : null;
-  let welcomeUserId = "";
-  if (userClient) {
-    const { data: userData } = await userClient.auth.getCurrentUser();
-    if (!userData?.user?.id) {
-      return jsonResponse({ error: "unauthorized" }, 401);
-    }
-    welcomeUserId = userData.user.id;
-  }
-
-  const webpush = (await import("npm:web-push")).default;
-
-  // oxlint-disable typescript/no-non-null-assertion -- deploy-time secrets; web-push validates them
-  webpush.setVapidDetails(
-    Deno.env.get("VAPID_SUBJECT")!,
-    Deno.env.get("VAPID_PUBLIC_KEY")!,
-    Deno.env.get("VAPID_PRIVATE_KEY")!
-  );
-  // oxlint-enable typescript/no-non-null-assertion
-
-  // Transport wiring for deliverReminders(); `db` is whichever client the
-  // path runs as (admin for cron, the caller's RLS-scoped client for welcome).
-  // deno-lint-ignore no-explicit-any
-  // oxlint-disable-next-line typescript/no-explicit-any -- structural stand-in for the SDK query builder
-  function sendDeps(db: { database: { from(table: string): any } }): SendDeps {
-    return {
-      expoAccessToken: Deno.env.get("EXPO_ACCESS_TOKEN") || undefined,
-      fetch: (input, init) => fetch(input, init),
-      markSent: async (endpoint, today) => {
-        assertWritten(
-          await db.database
-            .from("push_subscriptions")
-            .update({ last_sent_date: today })
-            .eq("endpoint", endpoint),
-          "stamp"
-        );
-      },
-      prune: async (endpoint) => {
-        assertWritten(
-          await db.database
-            .from("push_subscriptions")
-            .delete()
-            .eq("endpoint", endpoint),
-          "prune"
-        );
-      },
-      sendWeb: async (endpoint, keys, payload) => {
-        await webpush.sendNotification({ endpoint, keys } as never, payload);
-      },
-    };
-  }
-
-  const now = Date.now();
+/** Builds each person's reminder. One per run, so a run loads a file once. */
+function payloads(now: number) {
   const surahCache = new Map<number, Record<string, { translation: string }>>();
   async function verseText(verseKey: string): Promise<string> {
     const [surah, ayah] = verseKey.split(":").map(Number);
@@ -745,7 +518,7 @@ async function handle(req: Request): Promise<Response> {
     const body = await verseText(verseKey);
     return JSON.stringify({
       body: body.length > 240 ? `${body.slice(0, 237)}…` : body,
-      title: `Today's verse — Qur'an ${verseKey}`,
+      title: `Today's verse, Qur'an ${verseKey}`,
       url: "/checkin",
     });
   }
@@ -787,7 +560,7 @@ async function handle(req: Request): Promise<Response> {
           `Surah ${target.surah}`;
         return JSON.stringify({
           body: `You paused at verse ${target.nextAyah - 1}. ${name} is waiting where you left off.`,
-          title: `Continue your tadabbur — ${name}`,
+          title: `Continue your tadabbur on ${name}`,
           url: `/tadabbur/${target.surah}?v=${target.nextAyah}`,
         });
       }
@@ -800,80 +573,168 @@ async function handle(req: Request): Promise<Response> {
     return todaysPayload(timeZone, userId);
   }
 
-  // --- Welcome path: a signed-in user just subscribed on a device and asks
-  // for today's verse immediately, as live confirmation the pipeline works.
-  // Stamping last_sent_date means the scheduled send skips today (no double).
-  if (welcome && userClient) {
-    // RLS scopes this to the caller's own rows — no one can target another
-    // user's endpoint.
-    const { data: sub, error } = await userClient.database
-      .from("push_subscriptions")
-      .select("endpoint, platform, keys, timezone")
-      .eq("endpoint", welcome.endpoint)
-      .maybeSingle();
-    if (error || !sub) {
-      return jsonResponse({ error: "subscription not found" }, 404);
-    }
-    // Same transports, endpoint allowlist and stamp as the cron. Only native
-    // rows are pruned here, as before.
-    const deps = sendDeps(userClient);
-    let counts: SendCounts | null = null;
-    try {
-      counts = await deliverReminders(
-        [
-          {
-            endpoint: sub.endpoint,
-            keys: sub.keys,
-            payload: await todaysPayload(sub.timezone, welcomeUserId),
-            platform: sub.platform,
-            today: localDateInZone(now, sub.timezone),
-          },
-        ],
-        sub.platform === "expo"
-          ? deps
-          : { ...deps, prune: () => Promise.resolve() }
-      );
-    } catch (error_) {
-      console.error("send-reminders: welcome push failed", error_);
-    }
-    return counts?.sent === 1
-      ? jsonResponse({ sent: 1, writeFailed: counts.writeFailed }, 200)
-      : jsonResponse({ error: "push failed" }, 502);
-  }
+  return { reminderPayload, todaysPayload };
+}
 
-  // --- Cron path: the 15-minute schedule fanning out to everyone due.
-  const admin = createAdminClient({
-    baseUrl: Deno.env.get("INSFORGE_BASE_URL"),
-    // Admin API key: reads every user's subscriptions (bypasses RLS).
-    // oxlint-disable-next-line typescript/no-non-null-assertion -- deploy-time secret
-    apiKey: Deno.env.get("API_KEY")!,
-  });
+interface SubRow {
+  endpoint: string;
+  platform: string | null;
+  keys: unknown;
+  reminder_time: string;
+  timezone: string;
+  last_sent_date: string | null;
+  user_id: string;
+}
 
-  interface SubRow {
-    endpoint: string;
-    platform?: string | null;
-    keys: unknown;
-    reminder_time: string;
-    timezone: string;
-    last_sent_date: string | null;
-    user_id: string;
-  }
-  // Stable order so pages neither overlap nor skip rows.
-  const { rows: subs, error } = await fetchAllRows<SubRow>((from, to) =>
-    admin.database
-      .from("push_subscriptions")
-      .select(
-        "endpoint, platform, keys, reminder_time, timezone, last_sent_date, user_id"
-      )
-      .order("endpoint")
-      .range(from, to)
+const SUB_COLUMNS =
+  "endpoint, platform, keys, reminder_time, timezone, last_sent_date, user_id";
+
+/** A signed-in reader just turned reminders on and gets today's verse now, as
+ *  proof that it works. */
+async function sendWelcome(
+  endpoint: string,
+  userId: string
+): Promise<Response> {
+  const now = Date.now();
+  // Only the reader's own device: nobody can target someone else's.
+  const [sub] = await query<SubRow>(
+    `SELECT ${SUB_COLUMNS} FROM push_subscriptions
+     WHERE endpoint = $1 AND user_id = $2`,
+    [endpoint, userId]
   );
-  if (error) {
-    console.error("send-reminders: subscription read failed", error);
-    return jsonResponse({ error: "internal error" }, 500);
+  if (!sub) {
+    return jsonResponse({ error: "subscription not found" }, 404);
   }
-  console.log(`send-reminders: fetched ${subs.length} subscription rows`);
+  let counts: SendCounts | null = null;
+  try {
+    const stamp = welcomeStamp(sub.reminder_time, now, sub.timezone);
+    const deps: SendDeps = {
+      ...sendDeps,
+      ...(stamp ? {} : { markSent: () => Promise.resolve() }),
+      // Only native rows are pruned here.
+      ...(sub.platform === "expo" ? {} : { prune: () => Promise.resolve() }),
+    };
+    counts = await deliverReminders(
+      [
+        {
+          endpoint: sub.endpoint,
+          keys: sub.keys,
+          payload: await payloads(now).todaysPayload(sub.timezone, userId),
+          platform: sub.platform,
+          today: stamp ?? "",
+        },
+      ],
+      deps
+    );
+  } catch (error) {
+    console.error("send-reminders: welcome push failed", error);
+  }
+  return counts?.sent === 1
+    ? jsonResponse({ sent: 1, writeFailed: counts.writeFailed }, 200)
+    : jsonResponse({ error: "push failed" }, 502);
+}
 
+/** Where each reader paused. Without it, they get the daily verse instead. */
+async function loadTadabbur(
+  userIds: string[]
+): Promise<Map<string, Record<string, TadabburEntry> | null>> {
+  try {
+    const rows = await query<{
+      surah_tadabbur: Record<string, TadabburEntry> | null;
+      user_id: string;
+    }>(
+      "SELECT user_id, surah_tadabbur FROM progress WHERE user_id = ANY($1::uuid[])",
+      [userIds]
+    );
+    return new Map(rows.map((r) => [r.user_id, r.surah_tadabbur]));
+  } catch {
+    console.error("send-reminders: progress lookup failed");
+    return new Map();
+  }
+}
+
+/** Stamps the due rows before sending, in one query. Another run that read the
+ *  same rows gets none of them. Returns the claimed endpoints and the id that
+ *  releaseUnsent needs. */
+async function claimDue(
+  due: DueSend[],
+  lastSent: Map<string, string | null>
+): Promise<{ claimId: string; endpoints: Set<string> }> {
+  // If the run dies before sending, that day's reminder is lost: a missed one
+  // is better than two.
+  const rows = await query<{ claim_id: string; endpoint: string }>(
+    `UPDATE push_subscriptions s SET last_sent_date = due.today
+     FROM unnest($1::text[], $2::text[], $3::text[])
+       AS due (endpoint, today, last_sent)
+     WHERE s.endpoint = due.endpoint
+       AND s.last_sent_date IS NOT DISTINCT FROM due.last_sent
+     RETURNING s.endpoint, s.xmin::text AS claim_id`,
+    [
+      due.map((d) => d.endpoint),
+      due.map((d) => d.today),
+      due.map((d) => lastSent.get(d.endpoint) ?? null),
+    ]
+  );
+  return {
+    claimId: rows[0]?.claim_id ?? "",
+    endpoints: new Set(rows.map((r) => r.endpoint)),
+  };
+}
+
+/** Puts back the old stamp of rows that were not sent, so a later run retries.
+ *  xmin changes with every write, so a row touched since the claim is left. */
+async function releaseUnsent(
+  unsent: DueSend[],
+  lastSent: Map<string, string | null>,
+  claimId: string
+): Promise<void> {
+  await query(
+    `UPDATE push_subscriptions s SET last_sent_date = unsent.last_sent
+     FROM unnest($1::text[], $2::text[]) AS unsent (endpoint, last_sent)
+     WHERE s.endpoint = unsent.endpoint AND s.xmin::text = $3`,
+    [
+      unsent.map((d) => d.endpoint),
+      unsent.map((d) => lastSent.get(d.endpoint) ?? null),
+      claimId,
+    ]
+  );
+}
+
+/** Claims, sends, then releases whatever did not go out. */
+async function claimAndDeliver(
+  due: DueSend[],
+  lastSent: Map<string, string | null>
+): Promise<SendCounts> {
+  const { claimId, endpoints } = await claimDue(due, lastSent);
+  const claimed = due.filter((d) => endpoints.has(d.endpoint));
+  const settled = new Set<string>();
+  const counts = await deliverReminders(claimed, {
+    ...sendDeps,
+    markSent: async (endpoint) => {
+      settled.add(endpoint);
+    },
+    prune: async (endpoint) => {
+      settled.add(endpoint);
+      await sendDeps.prune(endpoint);
+    },
+  });
+  const unsent = claimed.filter((d) => !settled.has(d.endpoint));
+  if (unsent.length > 0) {
+    try {
+      await releaseUnsent(unsent, lastSent, claimId);
+    } catch {
+      counts.writeFailed += unsent.length;
+      console.error("send-reminders: could not release unsent reminders");
+    }
+  }
+  return counts;
+}
+
+async function sendDue(): Promise<Response> {
+  const now = Date.now();
+  const subs = await query<SubRow>(
+    `SELECT ${SUB_COLUMNS} FROM push_subscriptions`
+  );
   let prepFailed = 0;
   let skipped = 0;
   const dueSubs: { sub: SubRow; today: string }[] = [];
@@ -892,25 +753,17 @@ async function handle(req: Request): Promise<Response> {
       } else {
         dueSubs.push({ sub, today });
       }
-    } catch (error_) {
+    } catch {
       prepFailed++;
-      console.error(
-        `send-reminders: subscription processing failed for ${sub.timezone ?? "unknown-tz"}`,
-        error_
-      );
+      console.error("send-reminders: a subscription has a bad time or zone");
     }
   }
 
-  // One progress query per chunk of due users, not one per user.
-  const tadabburByUser = await loadTadabburByUser(
-    dueSubs.map((d) => d.sub.user_id),
-    (ids) =>
-      admin.database
-        .from("progress")
-        .select("user_id, surah_tadabbur")
-        .in("user_id", ids)
-  );
-
+  const { reminderPayload } = payloads(now);
+  const tadabburByUser =
+    dueSubs.length > 0
+      ? await loadTadabbur(dueSubs.map((d) => d.sub.user_id))
+      : new Map<string, null>();
   const due: DueSend[] = [];
   for (const { sub, today } of dueSubs) {
     // A verse-fetch failure for one row must not abort the rest.
@@ -926,21 +779,84 @@ async function handle(req: Request): Promise<Response> {
         platform: sub.platform,
         today,
       });
-    } catch (error_) {
+    } catch (error) {
       prepFailed++;
-      console.error("send-reminders: payload build failed", error_);
+      console.error("send-reminders: payload build failed", error);
     }
   }
-  const {
-    sent,
-    pruned,
-    failed: sendFailed,
-    writeFailed,
-    blocked,
-  } = await deliverReminders(due, sendDeps(admin));
-  const failed = prepFailed + sendFailed;
-  return jsonResponse(
-    { blocked, failed, pruned, sent, skipped, writeFailed },
-    200
-  );
+  const lastSent = new Map(subs.map((s) => [s.endpoint, s.last_sent_date]));
+  const counts =
+    due.length > 0
+      ? await claimAndDeliver(due, lastSent)
+      : await deliverReminders([], sendDeps);
+  const result = { ...counts, failed: counts.failed + prepFailed, skipped };
+  console.log("send-reminders:", JSON.stringify(result));
+  return jsonResponse(result, 200);
 }
+
+/** Deletes what Privacy says we don't keep: visitor addresses after a week and
+ *  anonymous counts after 12 months. It runs here so the database isn't woken
+ *  for it alone. A failure is left for the next run. */
+async function deleteOld(): Promise<void> {
+  try {
+    await query(`
+      WITH addresses AS (
+        DELETE FROM public.api_usage WHERE day < current_date - 7
+      ), opens AS (
+        DELETE FROM public.active_days
+        WHERE day < current_date - interval '12 months'
+      ), members AS (
+        DELETE FROM public.circle_members
+        WHERE last_seen < current_date - interval '12 months'
+      ), reflections AS (
+        DELETE FROM public.circle_reflections
+        WHERE day < current_date - interval '12 months'
+      )
+      DELETE FROM public.surah_feelings
+      WHERE day < current_date - interval '12 months'`);
+  } catch {
+    console.error("send-reminders: could not delete old counts");
+  }
+}
+
+async function handle(req: Request): Promise<Response> {
+  if (req.method === "OPTIONS") {
+    return new Response(null, { headers: CORS, status: 204 });
+  }
+  if (req.method !== "POST") {
+    return jsonResponse({ error: "use POST" }, 405);
+  }
+  // Neon strips its own headers from outside calls, so only the schedule passes.
+  if ((await parseTriggerDelivery(req)).ok) {
+    try {
+      return await sendDue();
+    } finally {
+      await deleteOld();
+    }
+  }
+  const auth = req.headers.get("Authorization") ?? "";
+  const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
+  const endpoint = await req
+    .json()
+    .then((b: { endpoint?: unknown } | null) => b?.endpoint)
+    .catch(() => {});
+  if (!token || typeof endpoint !== "string" || !endpoint) {
+    return jsonResponse({ error: "unauthorized" }, 401);
+  }
+  const userId = await signedInUserId(token);
+  return userId
+    ? await sendWelcome(endpoint, userId)
+    : jsonResponse({ error: "unauthorized" }, 401);
+}
+
+export default {
+  /** Never lets an internal error (or its message) reach the caller. */
+  fetch: async (req: Request): Promise<Response> => {
+    try {
+      return await handle(req);
+    } catch (error) {
+      console.error("send-reminders: unhandled error", error);
+      return jsonResponse({ error: "internal error" }, 500);
+    }
+  },
+};

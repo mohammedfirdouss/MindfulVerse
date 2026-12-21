@@ -22,7 +22,10 @@ abridged-explanation-of-the-quran.json
 .agent
 .agents
 .augment
-.claude
+.claude/*
+!.claude/skills/
+.claude/skills/*
+!.claude/skills/verify/
 .cline
 .github/copilot*
 .kilocode
@@ -50,3 +53,5 @@ docs/superpowers/
 # Promo sound files: fetched from their sources by `npm run audio -w @mindfulverse/promo`, never committed
 /apps/promo/public/audio/recitation/
 /apps/promo/public/audio/night-crickets-mixkit-1783.mp3
+
+.neon

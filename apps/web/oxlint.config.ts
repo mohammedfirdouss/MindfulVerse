@@ -9,5 +9,29 @@ export default defineConfig({
   env: root.env,
   extends: [root, playwright],
   ignorePatterns: root.ignorePatterns,
+  overrides: [
+    {
+      // Tests may compare the two apps.
+      excludeFiles: ["**/*.test.{ts,tsx}"],
+      files: ["**"],
+      rules: {
+        // no-restricted-imports doesn't see require().
+        "typescript/no-require-imports": "error",
+        "no-restricted-imports": [
+          "error",
+          {
+            patterns: [
+              {
+                message:
+                  "apps/web must not import apps/mobile. Put shared code in packages/core.",
+                regex:
+                  "\\.\\./(?:apps/)?mobile(?:/|$)|^@mindfulverse/mobile(?:/|$)",
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
   settings: root.settings,
 });

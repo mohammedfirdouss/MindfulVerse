@@ -1,10 +1,11 @@
 // Home follow-up (web: apps/web/src/components/FollowUpCard.tsx): about a week
 // after a tadabbur or session reflection with an "Action:", ask calmly how it went.
-import { track } from "@mindfulverse/core/analytics";
 import { loadSessions } from "@mindfulverse/core/data";
+import { openFollowUp, writeFollowUpDraft } from "@mindfulverse/core/drafts";
 import {
+  FOLLOW_UP_ANSWERS,
+  FOLLOW_UP_COPY,
   answerFollowUp,
-  dueFollowUp,
   loadFollowUpState,
   saveFollowUpState,
   skipFollowUp,
@@ -18,18 +19,17 @@ import {
   AccessibilityInfo,
   Animated,
   Easing,
-  Pressable,
   TextInput,
   View,
 } from "react-native";
 
 import { tapSuccess, tickSelection } from "../../platform/haptics";
-import { fonts, radius, space, useTheme } from "../../theme";
-import { Button, Card, Text } from "../../ui";
+import { fonts, space, useTheme } from "../../theme";
+import { Button, SaveFailed, Text } from "../../ui";
 import { FadeRise } from "../../ui/FadeRise";
 import { ACK_TEXT, followUpHeading, followUpStillOpen } from "./followUpModel";
+import { HomeSection, WORD_INSET } from "./HomeSection";
 
-const ANSWERS: FollowUpAnswer[] = ["Yes", "Partly", "Not yet"];
 const ACK_HOLD_MS = 2400;
 const ACK_FADE_MS = 600;
 
@@ -48,9 +48,6 @@ function headingFor(
   return followUpHeading(due.ref, surahNames);
 }
 
-const pickDue = (): DueFollowUp | null =>
-  dueFollowUp(getEntries(), new Date(), loadFollowUpState());
-
 export function FollowUpCard({
   surahNames,
   reduce,
@@ -59,16 +56,21 @@ export function FollowUpCard({
   reduce: boolean;
 }) {
   const { colors } = useTheme();
-  const [due, setDue] = useState<DueFollowUp | null>(pickDue);
-  const [phase, setPhase] = useState<Phase>("ask");
-  const phaseRef = useRef<Phase>("ask");
+  const [opened] = useState(() => openFollowUp());
+  const [due, setDue] = useState<DueFollowUp | null>(opened.due);
+  const firstPhase: Phase = opened.draft ? "note" : "ask";
+  const [phase, setPhase] = useState<Phase>(firstPhase);
+  const phaseRef = useRef<Phase>(firstPhase);
   phaseRef.current = phase;
-  const [answer, setAnswer] = useState<FollowUpAnswer | null>(null);
-  const [note, setNote] = useState("");
+  const dueRef = useRef(due);
+  dueRef.current = due;
+  const [answer, setAnswer] = useState<FollowUpAnswer | null>(
+    opened.draft?.answer ?? null
+  );
+  const [note, setNote] = useState(opened.draft?.note ?? "");
+  const [saveFailed, setSaveFailed] = useState(false);
   const [focused, setFocused] = useState(false);
-  const shown = useRef(new Set<string>());
   const fade = useRef(new Animated.Value(1)).current;
-  const verseKey = due?.verseKey;
   const sessionId = due?.kind === "session" ? due.ref : null;
   const [sessionTitles, setSessionTitles] = useState<Map<string, string>>(
     () => new Map()
@@ -91,28 +93,25 @@ export function FollowUpCard({
     };
   }, [sessionId]);
 
-  useEffect(() => {
-    if (verseKey && !shown.current.has(verseKey)) {
-      shown.current.add(verseKey);
-      track({ type: "followup_shown", verseKey });
-    }
-  }, [verseKey]);
-
   // Entries can arrive after first render (sync, another device) and the tab
   // stays mounted across days: re-pick on focus or sync, never mid-note or
-  // while the acknowledgement is showing.
+  // while the acknowledgement is showing. A note on an entry no longer here
+  // (another account started fresh) is dropped.
   const recheck = useCallback(() => {
     const current = phaseRef.current;
-    if (current === "note" || current === "kept") {
+    const stillOpen =
+      dueRef.current !== null &&
+      followUpStillOpen(getEntries(), dueRef.current);
+    if (current === "kept" || (current === "note" && stillOpen)) {
       return;
     }
-    const next = pickDue();
+    const { due: next, draft } = openFollowUp();
     setDue((prev) => (prev?.entry.id === next?.entry.id ? prev : next));
-    if (current === "gone" && next) {
-      setAnswer(null);
-      setNote("");
+    if (next && (draft || current !== "ask")) {
+      setAnswer(draft?.answer ?? null);
+      setNote(draft?.note ?? "");
       fade.setValue(1);
-      setPhase("ask");
+      setPhase(draft ? "note" : "ask");
     }
   }, [fade]);
 
@@ -171,8 +170,15 @@ export function FollowUpCard({
     saveFollowUpState(
       skipFollowUp(loadFollowUpState(), due.entry.id, new Date())
     );
-    track({ type: "followup_skipped" });
+    writeFollowUpDraft(due.entry.id, null);
     setPhase("gone");
+  }
+
+  function editNote(text: string) {
+    setNote(text);
+    if (due && answer) {
+      writeFollowUpDraft(due.entry.id, { answer, note: text });
+    }
   }
 
   function finish(text: string) {
@@ -182,20 +188,27 @@ export function FollowUpCard({
     // A second tap before re-render would see its own entry and drop the acknowledgement.
     phaseRef.current = "kept";
     if (!followUpStillOpen(getEntries(), due)) {
+      writeFollowUpDraft(due.entry.id, null);
       setPhase("gone");
       return;
     }
-    saveFollowUpState(
-      answerFollowUp(
+    let next;
+    try {
+      next = answerFollowUp(
         due,
         answer,
         text,
         new Date(),
         loadFollowUpState(),
         due.kind === "session" ? sessionTitles.get(due.ref) : undefined
-      )
-    );
-    track({ answer, type: "followup_answered" });
+      );
+    } catch {
+      phaseRef.current = "note";
+      setSaveFailed(true);
+      return;
+    }
+    saveFollowUpState(next);
+    writeFollowUpDraft(due.entry.id, null);
     tapSuccess();
     setPhase("kept");
   }
@@ -203,16 +216,16 @@ export function FollowUpCard({
   if (phase === "kept") {
     return (
       <Animated.View style={{ opacity: fade }}>
-        <Card accessibilityLabel="Follow-up">
+        <HomeSection accessibilityLabel="Follow-up">
           <Text variant="soft">{ACK_TEXT}</Text>
-        </Card>
+        </HomeSection>
       </Animated.View>
     );
   }
 
   return (
     <FadeRise reduce={reduce}>
-      <Card accessibilityLabel="Follow-up" style={{ gap: 0 }}>
+      <HomeSection accessibilityLabel="Follow-up">
         <Text variant="eyebrow">A week on</Text>
         <Text
           accessibilityRole="header"
@@ -236,39 +249,46 @@ export function FollowUpCard({
 
         {phase === "ask" ? (
           <>
-            <View style={{ flexDirection: "row", gap: space.sm }}>
-              {ANSWERS.map((a) => (
+            <Text
+              style={{
+                color: colors.indigoDeep,
+                fontFamily: fonts.readSemiBold,
+                fontSize: 15.5,
+                lineHeight: 22,
+                marginBottom: space.xs,
+              }}
+            >
+              {FOLLOW_UP_COPY.question}
+            </Text>
+            <View
+              style={{
+                columnGap: space.lg,
+                flexDirection: "row",
+                flexWrap: "wrap",
+                marginHorizontal: WORD_INSET,
+              }}
+            >
+              {FOLLOW_UP_ANSWERS.map((a) => (
                 <Button
                   key={a}
-                  kind="secondary"
+                  kind="ghost"
                   title={a}
                   onPress={() => choose(a)}
-                  style={{ flex: 1, paddingHorizontal: space.sm }}
                 />
               ))}
             </View>
-            <View style={{ alignItems: "flex-start", marginTop: space.sm }}>
-              <Pressable
-                accessibilityRole="button"
+            <View style={{ alignItems: "flex-start", marginLeft: WORD_INSET }}>
+              <Button
+                kind="ghost"
+                title={FOLLOW_UP_COPY.later}
                 onPress={skip}
-                hitSlop={4}
-                style={({ pressed }) => ({
-                  justifyContent: "center",
-                  minHeight: 44,
-                  opacity: pressed ? 0.6 : 1,
-                  paddingHorizontal: 4,
-                })}
-              >
-                <Text variant="soft" style={{ fontSize: 15.5 }}>
-                  Skip for now
-                </Text>
-              </Pressable>
+              />
             </View>
           </>
         ) : (
           <>
             <Text variant="soft" style={{ marginBottom: space.sm }}>
-              {answer}
+              {`${FOLLOW_UP_COPY.question} ${answer}`}
             </Text>
             <Text
               nativeID="followup-note"
@@ -280,47 +300,48 @@ export function FollowUpCard({
                 marginBottom: space.xs,
               }}
             >
-              Anything to add? (optional)
+              {FOLLOW_UP_COPY.note}
             </Text>
             <TextInput
               value={note}
-              onChangeText={setNote}
+              onChangeText={editNote}
               onFocus={() => setFocused(true)}
               onBlur={() => setFocused(false)}
               multiline
               textAlignVertical="top"
-              accessibilityLabel="Anything to add? (optional)"
+              accessibilityLabel={FOLLOW_UP_COPY.note}
               accessibilityLabelledBy="followup-note"
               placeholderTextColor={colors.inkFaint}
               selectionColor={colors.indigo}
               style={{
-                backgroundColor: colors.cottonRaised,
-                borderColor: focused ? colors.indigo : colors.lineStrong,
-                borderRadius: radius.md,
-                borderWidth: 1,
+                borderBottomColor: focused ? colors.indigo : colors.lineStrong,
+                borderBottomWidth: 1,
                 color: colors.ink,
                 fontFamily: fonts.read,
                 fontSize: 17,
                 lineHeight: 26,
                 minHeight: 88,
-                paddingHorizontal: space.md,
-                paddingVertical: space.sm + 4,
+                paddingHorizontal: 0,
+                paddingVertical: space.sm,
               }}
             />
             <View
               style={{
-                alignItems: "center",
-                flexDirection: "row",
-                gap: 12,
-                marginTop: 12,
+                alignItems: "flex-start",
+                marginLeft: WORD_INSET,
+                marginTop: space.xs,
               }}
             >
-              <Button title="Save" onPress={() => finish(note)} />
-              <Button kind="ghost" title="Skip" onPress={() => finish("")} />
+              <Button
+                kind="ghost"
+                title={FOLLOW_UP_COPY.keep}
+                onPress={() => finish(note)}
+              />
             </View>
+            {saveFailed ? <SaveFailed /> : null}
           </>
         )}
-      </Card>
+      </HomeSection>
     </FadeRise>
   );
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { greeting, readDesc, streakLine } from "./homeModel";
+import { greeting, readDesc, streakLine, streakStars } from "./homeModel";
 
 describe(greeting, () => {
   it("follows the hour like web", () => {
@@ -23,11 +23,38 @@ describe(streakLine, () => {
   });
 });
 
+describe(streakStars, () => {
+  it("ends the run with today", () => {
+    expect(streakStars(2)).toStrictEqual([
+      "done",
+      "today",
+      "todo",
+      "todo",
+      "todo",
+      "todo",
+      "todo",
+    ]);
+  });
+
+  it("stays at a week for longer runs", () => {
+    const week = [...Array.from({ length: 6 }, () => "done"), "today"];
+    expect(streakStars(7)).toStrictEqual(week);
+    expect(streakStars(40)).toStrictEqual(week);
+  });
+
+  it("has no stars without a run, as on a welcome back", () => {
+    expect(streakStars(0)).toStrictEqual([]);
+    expect(streakStars(1)).toStrictEqual([]);
+  });
+});
+
 describe(readDesc, () => {
   it("offers to continue the last read verse", () => {
-    expect(readDesc({ ayah: 255, surah: 2 })).toBe(
-      "Pick up at Surah 2, verse 255"
+    expect(readDesc({ ayah: 255, surah: 2 }, "Al-Baqarah")).toBe(
+      "Continue Al-Baqarah, verse 255"
     );
-    expect(readDesc(null)).toBe("The Qur’an, with translation and commentary.");
+    expect(readDesc(null, undefined)).toBe(
+      "The Qur’an, with translation and commentary."
+    );
   });
 });

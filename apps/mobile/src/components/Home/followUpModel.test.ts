@@ -16,7 +16,6 @@ const due: DueFollowUp = {
   entry: reflection,
   kind: "tadabbur",
   ref: "2:255",
-  verseKey: "2:255",
 };
 
 describe(followUpHeading, () => {

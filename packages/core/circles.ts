@@ -7,9 +7,11 @@
 // counted by install id alone. A device can be in up to three circles; the
 // first is the one Home leads with. All of it is cached so Home works offline.
 import { clearCircleSurah, parseSurahNumber } from "./circleSurah";
+import { isDuplicateKeyError } from "./dbErrors";
 import { getInstallId, localDay } from "./installId";
 import { onEntryAdded } from "./journal";
-import { insforge } from "./sync/insforge";
+import { backend } from "./sync/backend";
+import type { JournalEntry } from "./types";
 
 /** a-z and 2-9 without i, l, o, 0, 1. Must match the SQL CHECK. */
 export const CIRCLE_CODE_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
@@ -60,12 +62,15 @@ export type CircleLink =
   | { kind: "surah"; surah: number };
 
 const ERROR_COPY: Record<CircleErrorKind, string> = {
-  invalid: "Check the circle's name, surah and verse.",
-  network: "Couldn't reach the server. Check your connection and try again.",
-  "not-found": "This circle isn't available any more.",
+  invalid: "Check the circle’s name, surah and verse.",
+  network: "Couldn’t reach the server. Check your connection and try again.",
+  "not-found": "This circle isn’t available any more.",
   "signed-out": "Sign in to start or change a circle.",
   unknown: "Something went wrong. Please try again.",
 };
+
+/** Shown for a /circle/ link that is neither a circle code nor a surah. */
+export const NOT_A_CIRCLE_LINK = "This isn’t a circle link.";
 
 export function circleError(kind: CircleErrorKind): CircleError {
   return { kind, message: ERROR_COPY[kind] };
@@ -204,29 +209,35 @@ export interface CircleApi {
   get(code: string): Promise<ApiResponse<CircleRow[]>>;
 }
 
-export const insforgeCircleApi: CircleApi = {
-  get: async (code) =>
-    await insforge.database.rpc("get_circle", { p_code: code }),
-  insert: async (row) =>
-    await insforge.database.from("circles").insert([row]).select(COLUMNS),
-  listMine: async () =>
-    await insforge.database
+export const serverCircleApi: CircleApi = {
+  get: async (code) => {
+    const db = await backend.database();
+    return await db.rpc("get_circle", { p_code: code });
+  },
+  insert: async (row) => {
+    const db = await backend.database();
+    return await db.from("circles").insert([row]).select(COLUMNS);
+  },
+  listMine: async () => {
+    const db = await backend.database();
+    return await db
       .from("circles")
       .select(COLUMNS)
       .order("updated_at", { ascending: false })
-      .limit(LIST_LIMIT),
-  remove: async (code) =>
-    await insforge.database
-      .from("circles")
-      .delete()
-      .eq("code", code)
-      .select("code"),
-  update: async (code, patch) =>
-    await insforge.database
+      .limit(LIST_LIMIT);
+  },
+  remove: async (code) => {
+    const db = await backend.database();
+    return await db.from("circles").delete().eq("code", code).select("code");
+  },
+  update: async (code, patch) => {
+    const db = await backend.database();
+    return await db
       .from("circles")
       .update(patch)
       .eq("code", code)
-      .select(COLUMNS),
+      .select(COLUMNS);
+  },
 };
 
 export function circleFromRow(row: unknown): Circle | null {
@@ -253,11 +264,6 @@ export function circleFromRow(row: unknown): Circle | null {
 function errorCode(err: unknown): string {
   const e = err as { code?: unknown; statusCode?: unknown; status?: unknown };
   return String(e?.code ?? e?.statusCode ?? e?.status ?? "");
-}
-
-function isDuplicate(err: unknown): boolean {
-  const code = errorCode(err);
-  return code === "23505" || code === "409";
 }
 
 const SIGNED_OUT_CODES = new Set([
@@ -335,7 +341,7 @@ function validateDraft(
  *  the new circle on this device. */
 export async function createCircle(
   draft: CircleDraft,
-  api: CircleApi = insforgeCircleApi,
+  api: CircleApi = serverCircleApi,
   random: RandomBytes = defaultRandomBytes
 ): Promise<CircleResult<Circle>> {
   const valid = validateDraft(draft);
@@ -355,7 +361,7 @@ export async function createCircle(
         }
         return result;
       }
-      if (!isDuplicate(error)) {
+      if (!isDuplicateKeyError(error)) {
         return fail(toCircleError(error));
       }
     }
@@ -369,7 +375,7 @@ export async function createCircle(
 export async function updateCircle(
   code: string,
   patch: CirclePatch,
-  api: CircleApi = insforgeCircleApi
+  api: CircleApi = serverCircleApi
 ): Promise<CircleResult<Circle>> {
   if (!isCircleCode(code)) {
     return fail(circleError("invalid"));
@@ -416,7 +422,7 @@ export async function updateCircle(
 /** Owner only. Leaves the circle on this device too if it was joined. */
 export async function deleteCircle(
   code: string,
-  api: CircleApi = insforgeCircleApi
+  api: CircleApi = serverCircleApi
 ): Promise<CircleResult<null>> {
   if (!isCircleCode(code)) {
     return fail(circleError("invalid"));
@@ -438,7 +444,7 @@ export async function deleteCircle(
 
 /** The signed-in person's own circles, most recently changed first. */
 export async function listMyCircles(
-  api: CircleApi = insforgeCircleApi
+  api: CircleApi = serverCircleApi
 ): Promise<CircleResult<Circle[]>> {
   try {
     const { data, error } = await api.listMine();
@@ -457,7 +463,7 @@ export async function listMyCircles(
 /** Reads one circle by code; works signed out. */
 export async function fetchCircle(
   code: string,
-  api: CircleApi = insforgeCircleApi
+  api: CircleApi = serverCircleApi
 ): Promise<CircleResult<Circle>> {
   if (!isCircleCode(code)) {
     return fail(circleError("not-found"));
@@ -504,15 +510,20 @@ export function onJoinedCircleChange(listener: Listener): () => void {
 }
 
 function fromStored(raw: unknown): Circle | null {
-  const parsed = raw as Partial<Circle> | null;
+  const parsed = raw as { [K in keyof Circle]?: unknown } | null;
   if (!parsed || typeof parsed !== "object") {
     return null;
   }
-  return circleFromRow({
+  const circle = circleFromRow({
     ...parsed,
-    updated_at: new Date(Number(parsed.updatedAt) || 0).toISOString(),
+    updated_at: null,
     verse_end: parsed.verseEnd,
   });
+  const { updatedAt } = parsed;
+  const isDate =
+    typeof updatedAt === "number" &&
+    !Number.isNaN(new Date(updatedAt).valueOf());
+  return circle && { ...circle, updatedAt: isDate ? updatedAt : 0 };
 }
 
 function readList(): Circle[] {
@@ -635,19 +646,68 @@ function sameCircle(a: Circle, b: Circle): boolean {
   );
 }
 
+// Names of joined circles the owner deleted, kept until the Circles page has
+// said so once.
+const CLOSED_KEY = "mindfulverse.circlesClosed.v1";
+
+function rememberClosed(name: string): void {
+  try {
+    const names = getClosedCircleNames();
+    if (!names.includes(name)) {
+      localStorage.setItem(CLOSED_KEY, JSON.stringify([...names, name]));
+    }
+  } catch {
+    /* storage blocked: the circle still goes, just without the note */
+  }
+}
+
+/** Joined circles that were closed by their owner since the page last said
+ *  so. Clear them with clearClosedCircleNames() once shown. */
+export function getClosedCircleNames(): string[] {
+  try {
+    const parsed = JSON.parse(
+      localStorage.getItem(CLOSED_KEY) ?? "[]"
+    ) as unknown;
+    return Array.isArray(parsed)
+      ? parsed.filter((n): n is string => typeof n === "string")
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+export function clearClosedCircleNames(): void {
+  try {
+    localStorage.removeItem(CLOSED_KEY);
+  } catch {
+    /* nothing to clear */
+  }
+}
+
+/** "Friday friends was closed by its owner." */
+export function closedCircleNote(name: string): string {
+  return `${name} was closed by its owner.`;
+}
+
 async function refreshOne(
   cached: Circle,
   fetcher: (code: string) => Promise<CircleResult<Circle>>
 ): Promise<Circle | null> {
   const result = await fetcher(cached.code);
   if (result.ok) {
-    if (isCircleJoined(cached.code) && !sameCircle(cached, result.value)) {
-      writeJoined(result.value);
+    // Left while this was loading: counting it again would undo the leave.
+    if (isCircleJoined(cached.code)) {
+      if (!sameCircle(cached, result.value)) {
+        writeJoined(result.value);
+      }
+      void touchCircleMembership(cached.code);
     }
-    void touchCircleMembership(cached.code);
     return result.value;
   }
   if (result.error.kind === "not-found") {
+    if (isCircleJoined(cached.code)) {
+      rememberClosed(cached.name);
+    }
     leaveCircle(cached.code);
     return null;
   }
@@ -688,7 +748,8 @@ export type CircleMemberCall = (
 const TOUCHED_KEY = "mindfulverse.circleTouched.v1";
 
 const callMemberRpc: CircleMemberCall = async (fn, args) => {
-  const { error } = await insforge.database.rpc(fn, args);
+  const db = await backend.database();
+  const { error } = await db.rpc(fn, args);
   return error;
 };
 
@@ -708,9 +769,11 @@ function readTouched(): Record<string, string> {
     const parsed = JSON.parse(
       localStorage.getItem(TOUCHED_KEY) ?? "{}"
     ) as unknown;
-    return parsed && typeof parsed === "object"
-      ? (parsed as Record<string, string>)
-      : {};
+    return Object.fromEntries(
+      Object.entries(parsed ?? {}).filter(
+        (item): item is [string, string] => typeof item[1] === "string"
+      )
+    );
   } catch {
     return {};
   }
@@ -737,11 +800,13 @@ export async function touchCircleMembership(
       p_install_id: getInstallId(),
     });
     if (!error) {
+      // Read again: other circles may have been marked during the request.
+      const latest = readTouched();
       // Keep only circles still joined, so the record stays small.
       const kept: Record<string, string> = { [code]: day };
       for (const c of readList()) {
-        if (c.code !== code && touched[c.code]) {
-          kept[c.code] = touched[c.code] ?? "";
+        if (c.code !== code && latest[c.code]) {
+          kept[c.code] = latest[c.code] ?? "";
         }
       }
       localStorage.setItem(TOUCHED_KEY, JSON.stringify(kept));
@@ -765,19 +830,38 @@ async function sendLeave(code: string): Promise<void> {
   }
 }
 
+/** Leaves every circle and forgets what this device kept about them, for
+ *  "Start fresh" when another account signs in. */
+export function forgetCircles(): void {
+  for (const { code } of readList()) {
+    leaveCircle(code);
+  }
+  clearClosedCircleNames();
+  clearCircleSurah();
+  try {
+    for (const key of [JOINED_KEY, OLD_JOINED_KEY, LAST_REFLECTION_KEY]) {
+      localStorage.removeItem(key);
+    }
+  } catch {
+    /* storage blocked */
+  }
+}
+
 export type FetchCount = (
   fn: "circle_member_count" | "circle_week_count",
   code: string
 ) => Promise<ApiResponse<unknown>>;
 
-const fetchCountFromInsforge: FetchCount = async (fn, code) =>
-  await insforge.database.rpc(fn, { p_code: code });
+const fetchCountFromServer: FetchCount = async (fn, code) => {
+  const db = await backend.database();
+  return await db.rpc(fn, { p_code: code });
+};
 
 /** Devices in the circle that opened the app in the last 30 days. Null on any
  *  error. */
 export async function fetchCircleMemberCount(
   code: string,
-  fetcher: FetchCount = fetchCountFromInsforge
+  fetcher: FetchCount = fetchCountFromServer
 ): Promise<number | null> {
   if (!isCircleCode(code)) {
     return null;
@@ -802,8 +886,10 @@ export interface CircleHistoryEntry {
 
 export type FetchHistory = (code: string) => Promise<ApiResponse<unknown>>;
 
-const fetchHistoryFromInsforge: FetchHistory = async (code) =>
-  await insforge.database.rpc("circle_history", { p_code: code });
+const fetchHistoryFromServer: FetchHistory = async (code) => {
+  const db = await backend.database();
+  return await db.rpc("circle_history", { p_code: code });
+};
 
 export function historyFromRows(data: unknown): CircleHistoryEntry[] {
   if (!Array.isArray(data)) {
@@ -828,7 +914,7 @@ export function historyFromRows(data: unknown): CircleHistoryEntry[] {
 /** The surahs a circle has read, oldest first. Empty on any error. */
 export async function fetchCircleHistory(
   code: string,
-  fetcher: FetchHistory = fetchHistoryFromInsforge
+  fetcher: FetchHistory = fetchHistoryFromServer
 ): Promise<CircleHistoryEntry[]> {
   if (!isCircleCode(code)) {
     return [];
@@ -880,15 +966,16 @@ export type FetchWeekCount = (code: string) => Promise<ApiResponse<unknown>>;
 const LAST_REFLECTION_KEY = "mindfulverse.circleReflection.v1";
 const MIN_SHOWN_COUNT = 2;
 
-const sendReflectionToInsforge: SendCircleReflection = async (row) => {
-  const { error } = await insforge.database
-    .from("circle_reflections")
-    .insert([row]);
+const sendReflectionToServer: SendCircleReflection = async (row) => {
+  const db = await backend.database();
+  const { error } = await db.from("circle_reflections").insert([row]);
   return error;
 };
 
-const fetchWeekCountFromInsforge: FetchWeekCount = async (code) =>
-  await insforge.database.rpc("circle_week_count", { p_code: code });
+const fetchWeekCountFromServer: FetchWeekCount = async (code) => {
+  const db = await backend.database();
+  return await db.rpc("circle_week_count", { p_code: code });
+};
 
 function readSent(): string[] {
   try {
@@ -901,22 +988,45 @@ function readSent(): string[] {
       return [raw];
     }
     const parsed = JSON.parse(raw) as unknown;
-    return Array.isArray(parsed) ? parsed.map(String) : [];
+    return Array.isArray(parsed)
+      ? parsed.filter((k): k is string => typeof k === "string")
+      : [];
   } catch {
     return [];
   }
 }
 
+/** The surah a journal entry was written on, or null when it isn't about
+ *  one surah (a theme session, a follow-up, free writing). */
+export function entrySurah(entry: JournalEntry): number | null {
+  const kind = entry.context?.kind;
+  const ref = entry.context?.ref ?? "";
+  if (kind === "tadabbur" || kind === "checkin") {
+    return parseSurahNumber(ref.split(":")[0]);
+  }
+  if (kind === "intention" || kind === "surah") {
+    return parseSurahNumber(ref);
+  }
+  return null;
+}
+
 /** Sends today's row for each joined circle, once per circle and local day.
- *  A no-op outside a circle. Resolves to whether any row was attempted; never
- *  rejects. */
+ *  With `surah`, only circles reading that surah count it; null counts for
+ *  none. A no-op outside a circle. Resolves to whether any row was attempted;
+ *  never rejects. */
 export async function recordCircleReflection(
   now: Date = new Date(),
-  send: SendCircleReflection = sendReflectionToInsforge
+  send: SendCircleReflection = sendReflectionToServer,
+  surah?: number | null
 ): Promise<boolean> {
+  if (surah === null) {
+    return false;
+  }
   try {
     const day = localDay(now);
-    const codes = readList().map((c) => c.code);
+    const codes = readList()
+      .filter((c) => surah === undefined || c.surah === surah)
+      .map((c) => c.code);
     const sent = new Set(readSent().filter((k) => k.endsWith(`:${day}`)));
     let attempted = false;
     for (const code of codes) {
@@ -930,7 +1040,7 @@ export async function recordCircleReflection(
         day,
         install_id: getInstallId(),
       });
-      if (!error || isDuplicate(error)) {
+      if (!error || isDuplicateKeyError(error)) {
         sent.add(key);
       }
     }
@@ -943,14 +1053,15 @@ export async function recordCircleReflection(
 
 let unwireReflections: (() => void) | null = null;
 
-/** Counts every kept journal reflection toward the joined circle. Call once
+/** Counts a kept journal reflection toward the joined circles reading its
+ *  surah. Call once
  *  at app startup; repeat calls are no-ops. Returns an unsubscribe. */
 export function wireCircleReflections(
-  send: SendCircleReflection = sendReflectionToInsforge
+  send: SendCircleReflection = sendReflectionToServer
 ): () => void {
   if (!unwireReflections) {
-    const off = onEntryAdded(() => {
-      void recordCircleReflection(new Date(), send);
+    const off = onEntryAdded((entry) => {
+      void recordCircleReflection(new Date(), send, entrySurah(entry));
     });
     unwireReflections = () => {
       off();
@@ -972,7 +1083,7 @@ function countFrom(data: unknown, key: string): number | null {
  *  (server UTC date). Null on any error. */
 export async function fetchCircleWeekCount(
   code: string,
-  fetcher: FetchWeekCount = fetchWeekCountFromInsforge
+  fetcher: FetchWeekCount = fetchWeekCountFromServer
 ): Promise<number | null> {
   if (!isCircleCode(code)) {
     return null;

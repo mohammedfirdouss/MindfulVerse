@@ -1,22 +1,22 @@
 import { parseFollowUpBody } from "@mindfulverse/core/followUps";
+import { formatDate } from "@mindfulverse/core/journalExport";
+import { viewReflection } from "@mindfulverse/core/reflectionView";
 import type {
   SurahJournalItem,
   ToLookInto,
 } from "@mindfulverse/core/surahJournal";
-import { PART_ORDER, TADABBUR_LABELS } from "@mindfulverse/core/tadabburBody";
-import type { TadabburParts } from "@mindfulverse/core/tadabburBody";
 import type { JournalEntry } from "@mindfulverse/core/types";
 import type { ReactNode } from "react";
 import { View } from "react-native";
 
 import { fonts, space, useTheme } from "../../theme";
 import { LinkPressable, Text } from "../../ui";
-import { formatDate } from "../Journal/journalText";
+import { ReflectionText } from "../Journal/ReflectionText";
 import { followUpLine } from "./sections";
 
 const DATE_STYLE = { fontSize: 14.5, lineHeight: 22 } as const;
 
-/** One written entry inside a card: a hairline above, then its date. */
+/** One written entry: a thin line above, then its date. */
 function ItemFrame({ date, children }: { date: string; children: ReactNode }) {
   const { colors } = useTheme();
   return (
@@ -36,41 +36,10 @@ function ItemFrame({ date, children }: { date: string; children: ReactNode }) {
   );
 }
 
-/** Every labelled part that has text, in the order bodies are written. Walks
- *  core's whole PART_ORDER so no saved part, old or new, is ever left out. */
-function Parts({ parts }: { parts: TadabburParts }) {
-  const { colors } = useTheme();
-  return (
-    <>
-      {PART_ORDER.map((key) =>
-        parts[key] ? (
-          <View key={key}>
-            <Text
-              style={{
-                color: colors.indigo,
-                fontFamily: fonts.readSemiBold,
-                fontSize: 14.5,
-                lineHeight: 22,
-              }}
-            >
-              {TADABBUR_LABELS[key]}
-            </Text>
-            <Text selectable>{parts[key]}</Text>
-          </View>
-        ) : null
-      )}
-    </>
-  );
-}
-
 export function VerseItem({ item }: { item: SurahJournalItem }) {
   return (
     <ItemFrame date={formatDate(item.entry.createdAt)}>
-      {item.parts ? (
-        <Parts parts={item.parts} />
-      ) : (
-        <Text selectable>{item.entry.body}</Text>
-      )}
+      <ReflectionText view={viewReflection(item.entry.body)} />
       {item.followUps.map((f) => {
         const { answer, note } = parseFollowUpBody(f.body);
         return (
@@ -88,7 +57,7 @@ export function AlsoItem({ entry }: { entry: JournalEntry }) {
     <ItemFrame
       date={`${entry.context?.ref ?? ""}, ${formatDate(entry.createdAt)}`}
     >
-      <Text selectable>{entry.body}</Text>
+      <ReflectionText view={viewReflection(entry.body)} />
     </ItemFrame>
   );
 }
@@ -147,9 +116,8 @@ export function LookIntoItem({
           style={{
             color: colors.indigo,
             fontFamily: fonts.readSemiBold,
-            fontSize: 14.5,
+            fontSize: 16,
             lineHeight: 22,
-            textDecorationLine: "underline",
           }}
         >
           {note.verseKey}

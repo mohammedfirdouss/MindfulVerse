@@ -1,4 +1,20 @@
-/* Home: date + greeting, returning beads, the surah lead on cloth, today's verse, the section list. */
+/* Home: greeting and streak, the surah lead, the plan, today's verse, and the
+   section list, apart by space and a thin line. */
+.home-head {
+  position: relative;
+  min-height: 122px;
+  padding-right: 100px;
+}
+/* Beside the greeting, never behind it: cut by the page edge on a phone. */
+.home-pattern {
+  position: absolute;
+  top: -8px;
+  right: 0;
+  display: flex;
+  justify-content: flex-end;
+  height: 131px;
+  overflow: hidden;
+}
 .home-date {
   margin: 8px 0 2px;
   font-size: 0.92rem;
@@ -10,138 +26,140 @@
   letter-spacing: -0.02em;
   margin: 0;
 }
-
-.home-streak {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 6px 0 0;
-  font-size: 0.92rem;
-}
-.home-beads {
-  display: inline-flex;
-  gap: 4px;
-  flex: none;
-}
-.home-beads i {
-  width: 9px;
-  height: 9px;
-  background: var(--line-strong);
-  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
-}
-.home-beads i.on {
-  background: var(--kola);
-}
-
-.home-lead {
-  margin: 22px 0 18px;
-  padding-top: 20px;
-}
-.home-lead-title {
-  font-size: 1.35rem;
+.home-returning {
+  margin: 12px 0 0;
   font-weight: 500;
-  margin: 0;
+  line-height: 1.4;
+  color: var(--indigo-deep);
 }
-.home-lead-line {
-  margin: 8px 0 0;
-  line-height: 1.55;
-}
-.home-lead-actions,
-.home-lead-suggestions {
-  margin-top: 20px;
+.home-stars {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 18px;
+  gap: 7px;
+  margin-bottom: 6px;
 }
-.home-lead-suggestions {
-  gap: 10px;
-  margin-bottom: 0;
-  padding: 0;
-  list-style: none;
+
+.home-section {
+  padding: 22px 0 14px;
+  border-top: 1px solid var(--line);
 }
-.home-lead-quiet {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  font-size: 0.95rem;
-  text-decoration: underline;
+.home-title {
+  margin: 0;
+  font-size: 1.25rem;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+}
+.home-small {
+  margin: 0 0 6px;
+  font-size: 0.92rem;
+  line-height: 1.4;
+  color: var(--ink-faint);
+}
+.home-line {
+  margin: 2px 0 0;
+  line-height: 1.45;
+}
+.link-btn.home-word {
+  min-width: 44px;
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.35;
+  text-align: left;
   text-underline-offset: 3px;
 }
-.home-lead-suggestions + .home-lead-quiet {
+.home-words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
   margin-top: 6px;
 }
 
-.home-verse {
-  margin: 18px 0;
+.home-lead {
+  margin-top: 22px;
 }
-.home-verse .arabic {
+.home-lead-slot:focus {
+  outline: none;
+}
+.home-lead-title {
   margin: 0;
-  font-size: calc(1.6rem * var(--read-scale, 1));
+  font-size: 1.45rem;
+  line-height: 1.25;
 }
-/* Narrow phones: a little smaller, so the sections below show sooner. */
-@media (max-width: 480px) {
-  .home-verse .arabic {
-    font-size: calc(1.4rem * var(--read-scale, 1));
-    line-height: 2.1;
-  }
-}
-.home-verse-translation {
-  font-size: 1.05rem;
-  line-height: 1.6;
-  margin: 8px 0 0;
-}
-.home-verse-ref {
-  margin: 10px 0 0;
-  font-size: 0.92rem;
-}
-.home-today {
-  margin-top: 18px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
-}
-
-/* Section rows: icon well, title + description, chevron. */
-.home-entry {
-  position: relative;
+.home-lead-surah {
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 14px 2px;
+  margin-bottom: 14px;
+}
+.home-lead-surah > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.home-starters {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.home-starters > li {
+  border-bottom: 1px solid var(--line);
+}
+.home-starter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 14px;
+  padding: 7px 0;
   color: var(--ink);
-  transition:
-    transform 0.16s var(--ease-out),
-    opacity 0.16s ease;
 }
-/* Hairline divider that starts after the icon column. */
-.home-entry + .home-entry::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  right: 0;
-  left: 44px;
-  height: 1px;
-  background: var(--line);
+.home-starter-name {
+  flex: 1;
+  font-size: 1.0625rem;
+  font-weight: 500;
 }
-a.home-entry:hover .home-entry-title {
-  color: var(--indigo);
+.home-starter-note {
+  font-size: 0.92rem;
 }
-a.home-entry:hover .home-entry-chevron {
-  transform: translateX(3px);
+.home-circle-count {
+  padding-bottom: 18px;
 }
-a.home-entry:active {
-  transform: scale(0.985);
+
+.home-verse-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 16px;
+}
+.home-verse-ref {
+  margin: 0;
+  font-size: 0.92rem;
+}
+.home-verse .arabic {
+  margin: 8px 0 0;
+  font-size: calc(1.6rem * var(--read-scale, 1) * var(--verse-scale, 1));
+}
+.home-verse-translation {
+  margin: 8px 0 0;
+  font-size: calc(1.05rem * var(--read-scale, 1));
+  line-height: 1.6;
+}
+.home-today {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin-top: 10px;
+}
+
+.home-entry {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+  color: var(--ink);
+  transition: opacity 0.16s ease;
+}
+.home-entry:active {
   opacity: 0.7;
-}
-/* The section's motif, drawn inline in indigo: no circle well. */
-.home-entry-well {
-  flex: none;
-  width: 28px;
-  display: inline-flex;
-  justify-content: center;
-  color: var(--indigo);
 }
 .home-entry-text {
   flex: 1;
@@ -150,15 +168,15 @@ a.home-entry:active {
 .home-entry-title {
   display: block;
   font-size: 1.1rem;
-  font-weight: 500;
-  transition: color 0.15s ease;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--indigo-deep);
 }
 .home-entry-desc {
   display: block;
-  color: var(--ink-faint);
   font-size: 0.95rem;
   line-height: 1.4;
-  margin-top: 1px;
+  color: var(--ink-soft);
 }
 .home-entry-chevron {
   flex: none;
@@ -166,31 +184,79 @@ a.home-entry:active {
   color: var(--indigo);
   transition: transform 0.18s var(--ease-out);
 }
+@media (hover: hover) {
+  .home-entry:hover .home-entry-title,
+  .home-starter:hover .home-starter-name {
+    color: var(--indigo);
+  }
+  .home-entry:hover .home-entry-chevron {
+    transform: translateX(3px);
+  }
+}
 
+.home-foot {
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
 .home-attribution {
   font-size: 0.85rem;
   margin: 0;
   text-align: center;
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .home-entry,
-  .home-entry-chevron,
-  .home-entry-title {
-    transition: none;
-  }
-  a.home-entry:active {
-    transform: none;
-  }
-  a.home-entry:hover .home-entry-chevron {
-    transform: none;
-  }
-}
-.home-circle-count {
-  margin: -6px 0 18px;
-}
-
 .home-links {
   display: inline-flex;
-  gap: 18px;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 18px;
+  margin-top: 12px;
+}
+
+@media (max-width: 719px) {
+  .home-pattern {
+    right: -18px;
+    width: 110px;
+    justify-content: flex-start;
+  }
+  .home-pattern .star-pattern {
+    margin-left: -130px;
+  }
+  .home-date {
+    margin-top: 0;
+  }
+  .home-greeting {
+    font-size: clamp(1.6rem, 7.4vw, 1.8rem);
+  }
+  .home-lead.is-starters {
+    margin-top: 10px;
+    border-top: 0;
+  }
+  .home-verse .arabic {
+    font-size: calc(1.5rem * var(--read-scale, 1) * var(--verse-scale, 1));
+    line-height: 2.05;
+  }
+}
+/* Room for a week of stars beside the pattern. */
+@media (max-width: 359px) {
+  .home-head {
+    padding-right: 62px;
+  }
+  .home-pattern {
+    width: 74px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-entry,
+  .home-entry-chevron {
+    transition: none;
+  }
+  .home-entry:hover .home-entry-chevron {
+    transform: none;
+  }
+}
+
+.home-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
 }

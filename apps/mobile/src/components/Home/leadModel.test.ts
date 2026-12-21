@@ -13,7 +13,9 @@ import {
   starterLabel,
   surahName,
   themePicks,
+  verseCount,
   whereYouAre,
+  withMark,
 } from "./leadModel";
 
 const session = (id: string): TadabburSession => ({
@@ -151,6 +153,25 @@ describe(starterLabel, () => {
   });
 });
 
+describe(verseCount, () => {
+  it("waits for the list", () => {
+    const surahs = new Map([
+      [103, { ayahCount: 3, name: "Al-'Asr", number: 103 }],
+    ]);
+    expect(verseCount(103, surahs)).toBe("3 verses");
+    expect(verseCount(94, surahs)).toBeNull();
+  });
+});
+
+describe(withMark, () => {
+  it("says what the star's colour shows", () => {
+    expect(withMark("Al-Kahf", "done")).toBe("Al-Kahf, finished");
+    expect(withMark("Al-Kahf", "current")).toBe("Al-Kahf, in progress");
+    expect(withMark("Al-Kahf", "started")).toBe("Al-Kahf, begun");
+    expect(withMark("Al-Kahf", undefined)).toBe("Al-Kahf");
+  });
+});
+
 describe("begin copy", () => {
   it("keeps the agreed line", () => {
     expect(BEGIN_LINE).toContain("with Ibn Kathir");
@@ -162,13 +183,8 @@ describe(whereYouAre, () => {
     expect(whereYouAre(4, { ayahCount: 8 })).toBe("Verse 4 of 8");
   });
 
-  it("says so when every verse is pondered", () => {
-    expect(whereYouAre(8, { ayahCount: 8 })).toBe(
-      "You’ve pondered all 8 verses."
-    );
-    expect(whereYouAre(9, { ayahCount: 8 })).toBe(
-      "You’ve pondered all 8 verses."
-    );
+  it("names the last verse plainly", () => {
+    expect(whereYouAre(8, { ayahCount: 8 })).toBe("Verse 8 of 8");
   });
 
   it("still reads well before the surah list has loaded", () => {

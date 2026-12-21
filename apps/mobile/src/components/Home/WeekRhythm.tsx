@@ -1,16 +1,15 @@
-// Home's private rhythm as one quiet line. The day count under the greeting
-// already has the dots. Computed on the device and never sent anywhere.
-import { space } from "../../theme";
+// Home's private rhythm as one quiet line. Computed on the device and never
+// sent anywhere.
 import { Text } from "../../ui";
+import { HomeSection } from "./HomeSection";
 import type { RhythmView } from "./weekModel";
 
 export function WeekRhythm({ rhythm }: { rhythm: RhythmView }) {
   return (
-    <Text
-      variant="soft"
-      style={{ fontSize: 14.5, lineHeight: 20, marginTop: space.sm }}
-    >
-      {rhythm.line}
-    </Text>
+    <HomeSection style={{ paddingTop: 16 }}>
+      <Text variant="soft" style={{ fontSize: 15.5, lineHeight: 22 }}>
+        {rhythm.line}
+      </Text>
+    </HomeSection>
   );
 }

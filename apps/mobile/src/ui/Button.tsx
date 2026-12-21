@@ -1,27 +1,20 @@
+import type { ReactNode } from "react";
 import { ActivityIndicator, Pressable } from "react-native";
 import type { PressableProps, ViewStyle } from "react-native";
 
 import { tapLight } from "../platform/haptics";
 import { fonts, radius, useTheme } from "../theme";
-import { useOnCloth } from "./adire";
 import { Text } from "./Text";
 
-export type ButtonKind =
-  | "primary"
-  | "secondary"
-  | "ghost"
-  | "cloth"
-  | "clothQuiet";
+type ButtonKind = "primary" | "secondary" | "ghost";
 
-/** Web's .btn: flat indigo block, square-shouldered; .secondary is outlined,
- *  .ghost is a bare link-style action. `cloth` is the cotton button that sits
- *  on an AdireCloth panel; `clothQuiet` is its outlined form, for a row of
- *  choices where only one action should be filled. Primary and cloth buttons
- *  tap lightly on press. */
+/** `ghost` is the usual one: plain words. A page's main action is a
+ *  CartoucheButton. Primary buttons tap lightly on press. */
 export function Button({
   title,
   kind = "primary",
   busy = false,
+  icon,
   disabled,
   style,
   onPress,
@@ -30,28 +23,39 @@ export function Button({
   title: string;
   kind?: ButtonKind;
   busy?: boolean;
+  /** Drawn before the title, in place of the busy spinner. */
+  icon?: ReactNode;
   style?: ViewStyle;
 }) {
-  const { colors, scheme } = useTheme();
-  const onCloth = useOnCloth();
+  const { colors } = useTheme();
   const filled = kind === "primary";
-  const cloth = kind === "cloth";
-  const clothQuiet = kind === "clothQuiet";
-  // On night cloth a cotton button would read as a dark slab: use the light indigo instead.
-  const clothFace = scheme === "dark" ? colors.indigo : colors.cottonRaised;
-  const clothText = scheme === "dark" ? colors.cotton : colors.indigoDeep;
   // A disabled filled button becomes an empty outline: clearly off, no new colour
   // (half-strength indigo over cotton reads as a muddy violet).
-  const off = !!disabled && !busy && (filled || cloth);
-  const fg = off
-    ? colors.inkFaint
-    : filled
-      ? colors.cottonRaised
-      : cloth
-        ? clothText
-        : clothQuiet
-          ? onCloth.strong
-          : colors.indigo;
+  const off = !!disabled && !busy && filled;
+  let fg = colors.indigo;
+  if (off) {
+    fg = colors.inkFaint;
+  } else if (filled) {
+    fg = colors.cottonRaised;
+  }
+  const ground = (pressed: boolean) => {
+    if (off || !(filled || pressed) || kind === "ghost") {
+      return "transparent";
+    }
+    if (filled) {
+      return pressed ? colors.indigoDeep : colors.indigo;
+    }
+    return colors.indigoWash;
+  };
+  const edge = (pressed: boolean) => {
+    if (off) {
+      return colors.lineStrong;
+    }
+    if (kind === "ghost") {
+      return "transparent";
+    }
+    return pressed && filled ? colors.indigoDeep : colors.indigo;
+  };
   return (
     <Pressable
       accessibilityRole="button"
@@ -59,7 +63,7 @@ export function Button({
       disabled={disabled || busy}
       {...rest}
       onPress={(e) => {
-        if (filled || cloth) {
+        if (filled) {
           tapLight();
         }
         onPress?.(e);
@@ -67,34 +71,8 @@ export function Button({
       style={({ pressed }) => [
         {
           alignItems: "center",
-          backgroundColor: off
-            ? "transparent"
-            : cloth
-              ? pressed
-                ? scheme === "dark"
-                  ? colors.indigoDeep
-                  : colors.indigoWash
-                : clothFace
-              : filled
-                ? pressed
-                  ? colors.indigoDeep
-                  : colors.indigo
-                : pressed && kind === "secondary"
-                  ? colors.indigoWash
-                  : pressed && clothQuiet
-                    ? "rgba(255,255,255,0.08)"
-                    : "transparent",
-          borderColor: off
-            ? colors.lineStrong
-            : kind === "ghost"
-              ? "transparent"
-              : cloth
-                ? clothFace
-                : clothQuiet
-                  ? onCloth.soft
-                  : pressed && filled
-                    ? colors.indigoDeep
-                    : colors.indigo,
+          backgroundColor: ground(pressed),
+          borderColor: edge(pressed),
           borderRadius: radius.sm,
           borderWidth: 1,
           flexDirection: "row",
@@ -109,7 +87,7 @@ export function Button({
         style,
       ]}
     >
-      {busy ? <ActivityIndicator color={fg} /> : null}
+      {busy ? <ActivityIndicator color={fg} /> : icon}
       <Text
         style={{
           color: fg,

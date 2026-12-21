@@ -1,8 +1,6 @@
-// ============================================================================
-// DATA CONTRACT — the single source of truth for all bundled data shapes.
-// The data-pipeline and content agents PRODUCE these; the UI agents CONSUME them.
-// Do not change a shape without updating both sides.
-// ============================================================================
+import type { KhatmPlan } from "./khatm";
+
+// The shapes of all bundled data. Change a shape here and in the data build together.
 
 /** "surah:ayah", e.g. "2:255". */
 export type VerseKey = string;
@@ -48,7 +46,7 @@ export interface SurahMeta {
  *  as a map keyed by ayah number (string). Text is cleaned, verbatim (no rewriting). */
 export type SurahTafsir = Record<string, string>;
 
-/** A surah's introduction (Ibn Kathir). Served from /data/info/{n}.json. */
+/** A surah's introduction (Maududi's Tafhim al-Qur'an). Served from /data/info/{n}.json. */
 export interface SurahInfo {
   surah: number;
   name: string;
@@ -105,9 +103,11 @@ export interface JournalEntry {
       | "session"
       | "checkin"
       | "tadabbur"
+      // Legacy: only old entries carry "free"; nothing writes it now.
       | "free"
       | "intention"
-      | "followup";
+      | "followup"
+      | "surah";
     ref?: string;
   };
 }
@@ -124,6 +124,8 @@ export interface LocalProgress {
   sessionProgress: Record<string, { step: number; completedAt?: number }>;
   surahTadabbur: Record<string, { ayah: number; updatedAt: number }>;
   lastRead: { surah: number; ayah: number; at: number } | null;
+  /** The Khatm plan, ended ones included so the end syncs. */
+  khatm: KhatmPlan | null;
 }
 
 /** One juz or hizb: an inclusive verse-key range. */

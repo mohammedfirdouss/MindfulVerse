@@ -1,6 +1,6 @@
-import { track } from "@mindfulverse/core/analytics";
 import { leaveCircle } from "@mindfulverse/core/circles";
 import { useAccount } from "@mindfulverse/core/sync/auth";
+import { backend } from "@mindfulverse/core/sync/backend";
 import { deleteAccount } from "@mindfulverse/core/sync/deleteAccount";
 import {
   getSyncStatus,
@@ -10,29 +10,46 @@ import {
   syncNow,
 } from "@mindfulverse/core/sync/engine";
 import type { SyncStatus } from "@mindfulverse/core/sync/engine";
-import { insforge } from "@mindfulverse/core/sync/insforge";
 // /account — optional identity. The whole app works signed-out; an account
 // only backs up your journal and progress across devices.
-import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
 
-import FeedbackLink from "../components/FeedbackLink";
+import Cartouche from "../components/Cartouche";
+import CodeInput from "../components/CodeInput";
+import ConfirmDialog from "../components/ConfirmDialog";
+import { feedbackHref } from "../components/FeedbackLink";
+import MainAction from "../components/MainAction";
+import ReminderSetting from "../components/ReminderSetting";
 import {
-  disableReminder,
-  enableReminder,
-  getReminder,
-  pushSupport,
-  updateReminderTime,
-} from "../lib/push";
+  ExportIcon,
+  MailIcon,
+  MoonIcon,
+  ShieldIcon,
+  SunIcon,
+} from "../components/SettingIcons";
+import { SettingRow } from "../components/SettingRow";
+import { StarMark, StarPattern } from "../components/Star";
+import { disableReminder } from "../lib/push";
 import { getTheme, setTheme } from "../lib/theme";
 import type { Theme } from "../lib/theme";
+import {
+  confirmEmail,
+  forgetSession,
+  recheckUser,
+  resetPassword,
+  sendCode,
+  signIn,
+  signInWithGoogle,
+  signOut as endSession,
+  signUp,
+} from "../platform/neon";
+import type { SignInOutcome } from "../platform/neon";
 
-const NETWORK_ERROR =
-  "Couldn't reach the server. Check your connection and try again.";
+import "../components/line-rows.css";
+import "./account.css";
 
-function notificationsBlocked(): boolean {
-  return "Notification" in window && Notification.permission === "denied";
-}
+const MIN_PASSWORD_LENGTH = 8;
+type Mode = "signin" | "signup" | "reset";
 
 function GoogleMark() {
   return (
@@ -60,133 +77,38 @@ function GoogleMark() {
 export default function Account() {
   const { user, loading, refresh } = useAccount();
   const [status, setStatus] = useState<SyncStatus>(getSyncStatus());
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const [mode, setMode] = useState<Mode>("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [otp, setOtp] = useState("");
   const [pendingVerification, setPendingVerification] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [oauthProviders, setOauthProviders] = useState<string[]>([]);
+  const [resetCodeSent, setResetCodeSent] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const [reminderOn, setReminderOn] = useState(false);
-  const [reminderTime, setReminderTime] = useState("07:00");
-  const [reminderBusy, setReminderBusy] = useState(false);
-  const [reminderNotice, setReminderNotice] = useState<string | null>(null);
-  const [reminderError, setReminderError] = useState<string | null>(null);
-  const [reminderBlocked, setReminderBlocked] = useState(notificationsBlocked);
-  // The time last saved to the subscription — edits commit on blur, and only
-  // when they actually differ.
-  const savedTime = useRef("07:00");
+  const [showPassword, setShowPassword] = useState(false);
+  const [asking, setAsking] = useState<"fresh" | null>(null);
+  // The person shown in the prompt. Another tab can change who is signed in.
+  const [deleting, setDeleting] = useState<{
+    email: string;
+    id: string;
+  } | null>(null);
+  // Goes up when the reminder is removed here, so the switch reads it again.
+  const [reminderRound, setReminderRound] = useState(0);
+
+  // A question asked about one account never carries over to the next.
+  const userId = user?.id;
+  useEffect(() => {
+    setAsking(null);
+    setDeleting(null);
+  }, [userId]);
 
   useEffect(() => {
     document.title = "Account | MindfulVerse";
   }, []);
 
-  // Fire sync_done only when the status actually transitions to a terminal
-  // state, never on every render/poll.
-  const prevStatus = useRef<SyncStatus>(status);
-  useEffect(
-    () =>
-      onSyncStatus((s) => {
-        if (s !== prevStatus.current && (s === "synced" || s === "error")) {
-          track({ ok: s === "synced", type: "sync_done" });
-        }
-        prevStatus.current = s;
-        setStatus(s);
-      }),
-    []
-  );
-
-  useEffect(() => {
-    // Enabled providers come from backend metadata; render only what exists.
-    insforge.auth
-      .getPublicAuthConfig()
-      .then(({ data }) => setOauthProviders(data?.oAuthProviders ?? []))
-      .catch(() => setOauthProviders([]));
-  }, []);
-
-  useEffect(() => {
-    if (!user || pushSupport() !== "ok") {
-      return;
-    }
-    getReminder()
-      .then((r) => {
-        if (r) {
-          setReminderOn(true);
-          setReminderTime(r.time);
-          savedTime.current = r.time;
-        }
-      })
-      .catch(() => {
-        /* no existing subscription on this device — leave defaults */
-      });
-  }, [user]);
-
-  async function toggleReminder(next: boolean) {
-    setReminderBusy(true);
-    setReminderError(null);
-    try {
-      if (next) {
-        const { error: failure, welcomed } = await enableReminder(reminderTime);
-        if (failure) {
-          if (notificationsBlocked()) {
-            setReminderBlocked(true);
-          } else if (failure === "Notifications were not allowed.")
-          // Prompt dismissed without choosing — not blocked, so it can be asked again.
-          {
-            setReminderError(
-              "Notifications weren't allowed. Try again and choose Allow."
-            );
-          } else {
-            setReminderError(failure);
-          }
-          return;
-        }
-        track({ enabled: true, type: "reminder_set" });
-        setReminderOn(true);
-        savedTime.current = reminderTime;
-        setReminderNotice(
-          welcomed ? "Sent today’s verse so you can see it." : null
-        );
-      } else {
-        await disableReminder();
-        track({ enabled: false, type: "reminder_set" });
-        setReminderOn(false);
-        setReminderNotice(null);
-      }
-    } catch {
-      setReminderError("Couldn't set the reminder. Try again.");
-    } finally {
-      setReminderBusy(false);
-    }
-  }
-
-  // With the reminder already on, a time edit must reach the stored
-  // subscription — otherwise pushes keep firing at the old time.
-  // Called on blur, not per keystroke: time inputs fire change for each
-  // segment edit, and each update would be a racing network write.
-  async function commitReminderTime(time: string) {
-    if (!reminderOn || !time || time === savedTime.current) {
-      return;
-    }
-    setReminderBusy(true);
-    setReminderError(null);
-    try {
-      const { error: failure } = await updateReminderTime(time);
-      if (failure) {
-        setReminderError(failure);
-        return;
-      }
-      savedTime.current = time;
-      setReminderNotice("Saved.");
-    } catch {
-      setReminderError("Couldn't save the time. Try again.");
-    } finally {
-      setReminderBusy(false);
-    }
-  }
+  useEffect(() => onSyncStatus(setStatus), []);
 
   // Only promise a backup once the first sync actually landed.
   function signedInNotice(): string {
@@ -195,95 +117,115 @@ export default function Account() {
       : "Signed in.";
   }
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
+  function switchMode(next: Mode) {
+    setMode(next);
+    setPassword("");
+    setShowPassword(false);
+    setOtp("");
+    setResetCodeSent(false);
     setError(null);
-    setBusy(true);
-    try {
-      if (mode === "signup") {
-        const { data, error: failure } = await insforge.auth.signUp({
-          email,
-          password,
-        });
-        if (failure) {
-          setNotice(null);
-          return setError(failure.message);
-        }
-        if (data?.requireEmailVerification) {
-          setPendingVerification(true);
-          setNotice("Check your email for a 6-digit code.");
-          return;
-        }
-        track({ method: "password", type: "account_signup" });
-      } else {
-        const { error: failure } = await insforge.auth.signInWithPassword({
-          email,
-          password,
-        });
-        if (failure) {
-          setNotice(null);
-          return setError(failure.message);
-        }
-        track({ method: "password", type: "account_signin" });
-      }
-      await refresh();
-      await syncNow();
-      setNotice(signedInNotice());
-    } catch {
-      setNotice(null);
-      setError(NETWORK_ERROR);
-    } finally {
-      setBusy(false);
-    }
+    setNotice(null);
   }
 
-  async function submitCode(e: React.FormEvent) {
-    e.preventDefault();
+  async function finishSignIn() {
+    setPendingVerification(false);
+    setMode("signin");
+    setResetCodeSent(false);
+    setOtp("");
+    setPassword("");
+    await refresh();
+    await syncNow();
+    setNotice(signedInNotice());
+  }
+
+  async function submitForm(send: () => Promise<string | null>) {
     setError(null);
     setBusy(true);
     try {
-      const { error: failure } = await insforge.auth.verifyEmail({
-        email,
-        otp,
-      });
-      if (failure) {
+      const problem = await send();
+      if (problem) {
         setNotice(null);
-        return setError(failure.message);
+        setError(problem);
       }
-      track({ method: "password", type: "account_signup" });
-      setPendingVerification(false);
-      setOtp("");
-      await refresh();
-      await syncNow();
-      setNotice(signedInNotice());
-    } catch {
-      setNotice(null);
-      setError(NETWORK_ERROR);
     } finally {
       setBusy(false);
     }
   }
 
-  async function google() {
-    track({ method: "google", type: "account_signin" });
-    await insforge.auth.signInWithOAuth("google", {
-      redirectTo: `${window.location.origin}/account`,
+  async function settle({
+    needsCode,
+    problem,
+  }: SignInOutcome): Promise<string | null> {
+    if (problem) {
+      return problem;
+    }
+    if (needsCode) {
+      setOtp("");
+      setPendingVerification(true);
+      setNotice(null);
+    } else {
+      await finishSignIn();
+    }
+    return null;
+  }
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    void submitForm(async () => {
+      if (mode === "signup") {
+        return await settle(await signUp(email, password));
+      }
+      if (mode === "signin") {
+        return await settle(await signIn(email, password));
+      }
+      if (resetCodeSent) {
+        return await settle(await resetPassword(email, otp, password));
+      }
+      const problem = await sendCode(email, "forget-password");
+      if (!problem) {
+        setResetCodeSent(true);
+      }
+      return problem;
     });
   }
 
-  async function resolveSwitch(choice: "merge" | "fresh") {
-    if (choice === "fresh") {
-      // oxlint-disable-next-line no-alert -- native confirm is the intended destructive-action prompt
-      const sure = window.confirm(
-        "Start fresh? This clears this device. The other account’s backup stays safe."
-      );
-      if (!sure) {
-        return;
+  function submitCode(e: React.FormEvent) {
+    e.preventDefault();
+    void submitForm(async () => {
+      const problem = await confirmEmail(email, otp);
+      if (!problem) {
+        await finishSignIn();
       }
-    }
+      return problem;
+    });
+  }
+
+  function resendCode() {
+    void submitForm(async () => {
+      const problem = await sendCode(
+        email,
+        pendingVerification ? "email-verification" : "forget-password"
+      );
+      if (!problem) {
+        setOtp("");
+        setNotice("We’ve sent a new code. Use the latest one.");
+      }
+      return problem;
+    });
+  }
+
+  async function google() {
+    await submitForm(signInWithGoogle);
+  }
+
+  async function resolveSwitch(choice: "merge" | "fresh") {
+    setAsking(null);
     setBusy(true);
     try {
-      await resolveOwnerMismatch(choice);
+      if (!(await resolveOwnerMismatch(choice))) {
+        setError("Couldn’t reach the server. Nothing changed. Try again.");
+        return;
+      }
       setNotice(
         choice === "merge"
           ? "Merged into your account."
@@ -294,488 +236,443 @@ export default function Account() {
     }
   }
 
-  async function signOut() {
-    // Drop the push subscription first: once signed out, RLS no longer lets us
-    // delete our own row, and it would keep receiving reminders.
+  // Drop the push subscription first: once signed out, RLS no longer lets us
+  // delete our own row, and it would keep receiving reminders.
+  async function dropReminder() {
     try {
       await disableReminder();
+      setReminderRound((n) => n + 1);
     } catch {
-      /* best effort — sign-out must proceed regardless */
+      /* best effort: signing out must proceed regardless */
     }
-    await insforge.auth.signOut();
-    track({ type: "account_signout" });
-    await refresh();
-    setNotice("Signed out. Your entries stay on this device.");
   }
 
-  async function deleteMyData() {
-    if (!user) {
-      return;
-    }
-    // oxlint-disable-next-line no-alert -- native confirm is the intended destructive-action prompt
-    const sure = window.confirm(
-      "Delete your account? This deletes your email and sign-in, your synced journal and progress, your reminders and any circles you started. It can't be undone. This device keeps its entries."
-    );
-    if (!sure) {
-      return;
-    }
+  async function signOut() {
+    await dropReminder();
+    await submitForm(async () => {
+      const problem = await endSession();
+      if (!problem) {
+        await refresh();
+        setNotice("Signed out. Your entries stay on this device.");
+      }
+      return problem;
+    });
+  }
+
+  async function deleteMyData(person: { email: string; id: string }) {
+    setDeleting(null);
     setBusy(true);
     try {
-      // Only sign out once every delete succeeded — signing out on a partial
-      // failure would strand data the user believes is gone.
-      const [circles, ...rest] = await Promise.all([
-        insforge.database
-          .from("circles")
-          .delete()
-          .eq("owner_id", user.id)
-          .select("code"),
-        insforge.database
-          .from("journal_entries")
-          .delete()
-          .eq("user_id", user.id),
-        insforge.database.from("progress").delete().eq("user_id", user.id),
-        insforge.database
-          .from("push_subscriptions")
-          .delete()
-          .eq("user_id", user.id),
-      ]);
-      if (circles.error || rest.some((r) => r.error)) {
+      // Another tab may have signed in as someone else since this was shown.
+      let now: { id: string } | null | undefined;
+      try {
+        now = await recheckUser();
+      } catch {
         setNotice(null);
-        setError("Couldn't delete everything. Please try again.");
+        setError("Couldn’t reach the server. Nothing was deleted.");
+        return;
+      }
+      if (now?.id !== person.id) {
+        await refresh();
+        setNotice(null);
+        setError("You’re no longer signed in to that account here.");
+        return;
+      }
+      // Deleting the account takes its journal, progress, reminders and circles
+      // with it. Nothing is deleted before it: if it failed after that, the
+      // next sync would send this device's entries back up.
+      const db = await backend.database();
+      const circles = await db
+        .from("circles")
+        .select("code")
+        .eq("owner_id", person.id);
+      if (circles.error || !(await deleteAccount(person.id))) {
+        setNotice(null);
+        setError("Couldn’t delete your account. Please try again.");
         return;
       }
       // A deleted circle no longer exists for anyone, this device included.
-      const deleted = (circles.data ?? []) as { code: string }[];
-      for (const c of deleted) {
+      for (const c of (circles.data ?? []) as { code: string }[]) {
         leaveCircle(c.code);
       }
-      // Then the account itself: the email and sign-in.
-      if (!(await deleteAccount())) {
-        setNotice(null);
-        setError(
-          "Your synced data is deleted, but the account couldn't be. Please try again."
-        );
-        return;
-      }
       setError(null);
-      await signOut();
+      await dropReminder();
+      await forgetSession();
+      await refresh();
       setNotice("Your account is deleted. Entries on this device stay here.");
     } finally {
       setBusy(false);
     }
   }
 
+  const title = pendingVerification
+    ? "Check your email"
+    : mode === "signup"
+      ? "Create account"
+      : mode === "reset"
+        ? "Set a new password"
+        : "Sign in";
+
   if (loading) {
     return (
-      <div className="stack account-page">
-        <header>
-          <h1>Your account</h1>
-        </header>
-        <div className="auth-card">
-          <p className="soft" style={{ margin: 0 }}>
-            Loading…
-          </p>
-        </div>
+      <div className="account">
+        <h1>Account</h1>
+        <p className="soft">Loading…</p>
       </div>
     );
   }
 
-  return (
-    <div className="stack account-page">
-      <header>
-        <h1>
-          {user
-            ? "Your account"
-            : mode === "signup"
-              ? "Create account"
-              : "Sign in"}
-        </h1>
-      </header>
+  const problem = error && (
+    <p className="form-error" role="alert">
+      {error}
+    </p>
+  );
+  const message = notice && (
+    <p className="account-notice" role="status">
+      {notice}
+    </p>
+  );
 
-      {notice && (
-        <div className="notice-wash">
-          <p>{notice}</p>
-        </div>
-      )}
-
-      {user ? (
-        <div className="auth-card stack">
-          <div>
-            <div style={{ fontSize: "1.1rem", fontWeight: 600 }}>
-              {user.name ?? user.email}
-            </div>
-            {user.name && (
-              <div className="soft" style={{ fontSize: ".9rem" }}>
-                {user.email}
-              </div>
-            )}
-          </div>
-
-          {statusLabel(status) && (
-            <p className="soft" style={{ margin: 0 }}>
+  if (user) {
+    const name = user.name || user.email;
+    return (
+      <div className="account account-in">
+        <h1 className="sr-only">Your account</h1>
+        <section className="account-plate" aria-label="Signed in as">
+          <StarMark n={[...name][0]?.toLocaleUpperCase() ?? ""} size={76} />
+          <div className="account-who">
+            <p className="account-name">{name}</p>
+            {user.name && <p className="account-email">{user.email}</p>}
+            <p className="account-status" role="status">
               {statusLabel(status)}
             </p>
-          )}
+          </div>
+          <button
+            type="button"
+            className="link-btn"
+            onClick={() => void syncNow()}
+            disabled={status === "syncing"}
+          >
+            Sync now
+          </button>
+        </section>
 
+        <div className="account-settings">
+          {message}
+          {problem}
           {status === "switched-account" && (
-            <div className="notice-wash stack">
-              <p className="soft" style={{ margin: 0 }}>
+            <div className="account-ask">
+              <p>
                 This device has entries from another account. Nothing syncs
                 until you choose.
               </p>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                <button
-                  type="button"
-                  className="btn"
+              <div className="account-choices">
+                <MainAction
                   disabled={busy}
                   onClick={() => void resolveSwitch("merge")}
                 >
                   Merge them
-                </button>
-                <button
-                  type="button"
-                  className="btn secondary"
+                </MainAction>
+                <Cartouche
+                  second
                   disabled={busy}
-                  onClick={() => void resolveSwitch("fresh")}
+                  onClick={() => setAsking("fresh")}
                 >
                   Start fresh
-                </button>
+                </Cartouche>
               </div>
             </div>
           )}
 
-          {error && (
-            <p className="form-error" role="alert" aria-live="assertive">
-              {error}
-            </p>
-          )}
-
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+          <div className="line-rows">
+            <ReminderSetting key={reminderRound} />
+            <Appearance />
+            <SettingRow
+              icon={<ExportIcon />}
+              title="Export your journal"
+              note="As a PDF or plain text"
+              to="/journal"
+            />
+            <HelpRows subject="About my MindfulVerse account" />
+          </div>
+          <DeviceNote />
+          <div className="account-leave">
             <button
               type="button"
-              className="btn secondary"
-              onClick={() => void syncNow()}
-              disabled={status === "syncing"}
+              className="link-btn"
+              onClick={() => void signOut()}
+              disabled={busy}
             >
-              Sync now
-            </button>
-            <Link to="/journal" className="btn secondary">
-              Export journal
-            </Link>
-          </div>
-
-          <div className="auth-section stack">
-            <div>
-              <div style={{ fontWeight: 600 }}>
-                Daily verse reminder
-                {reminderOn && <span className="soft"> (on)</span>}
-              </div>
-            </div>
-            {pushSupport() === "needs-install" && (
-              <ol className="soft" style={{ margin: 0, paddingLeft: 20 }}>
-                <li>
-                  Tap <strong>Share</strong> in Safari.
-                </li>
-                <li>
-                  Choose <strong>Add to Home Screen</strong>.
-                </li>
-                <li>Open it from your Home Screen and turn it on here.</li>
-              </ol>
-            )}
-            {pushSupport() === "unsupported" && (
-              <p className="soft" style={{ margin: 0 }}>
-                This browser can&rsquo;t show notifications.
-              </p>
-            )}
-            {pushSupport() === "ok" && reminderBlocked && !reminderOn && (
-              <p className="soft" style={{ margin: 0 }}>
-                Notifications are blocked. Allow them in site settings, then
-                reload.
-              </p>
-            )}
-            {pushSupport() === "ok" && !reminderBlocked && !reminderOn && (
-              <div
-                style={{
-                  alignItems: "center",
-                  display: "flex",
-                  flexWrap: "wrap",
-                  gap: 12,
-                }}
-              >
-                <label
-                  htmlFor="reminder-time"
-                  style={{ alignItems: "center", display: "flex", gap: 8 }}
-                >
-                  <span>Remind me at</span>
-                  <input
-                    id="reminder-time"
-                    type="time"
-                    step={900}
-                    className="field-input"
-                    value={reminderTime}
-                    onChange={(e) => setReminderTime(e.target.value)}
-                    style={{ width: "auto" }}
-                  />
-                </label>
-                <button
-                  type="button"
-                  className="btn"
-                  disabled={reminderBusy || !reminderTime}
-                  onClick={() => void toggleReminder(true)}
-                >
-                  {reminderBusy ? "Turning on…" : "Turn on"}
-                </button>
-              </div>
-            )}
-            {pushSupport() === "ok" && reminderOn && (
-              <div
-                style={{
-                  alignItems: "center",
-                  display: "flex",
-                  flexWrap: "wrap",
-                  gap: 12,
-                }}
-              >
-                <label
-                  htmlFor="reminder-time"
-                  style={{ alignItems: "center", display: "flex", gap: 8 }}
-                >
-                  <span>Every day at</span>
-                  <input
-                    id="reminder-time"
-                    type="time"
-                    step={900}
-                    className="field-input"
-                    value={reminderTime}
-                    onChange={(e) => setReminderTime(e.target.value)}
-                    onBlur={(e) => void commitReminderTime(e.target.value)}
-                    style={{ width: "auto" }}
-                  />
-                </label>
-                <button
-                  type="button"
-                  className="link-btn"
-                  disabled={reminderBusy}
-                  onClick={() => void toggleReminder(false)}
-                >
-                  Turn off
-                </button>
-              </div>
-            )}
-            {reminderNotice && (
-              <p className="soft" style={{ margin: 0 }}>
-                {reminderNotice}
-              </p>
-            )}
-            {reminderError && (
-              <p className="form-error" role="alert" aria-live="assertive">
-                {reminderError}
-              </p>
-            )}
-          </div>
-
-          <div
-            className="auth-section"
-            style={{
-              alignItems: "center",
-              display: "flex",
-              flexWrap: "wrap",
-              gap: 8,
-            }}
-          >
-            <button type="button" className="btn ghost" onClick={signOut}>
               Sign out
             </button>
             <button
               type="button"
-              className="btn ghost"
-              style={{ color: "var(--kola)" }}
-              onClick={deleteMyData}
+              className="link-btn account-delete"
+              onClick={() => setDeleting({ email: user.email, id: user.id })}
               disabled={busy}
             >
               Delete account
             </button>
           </div>
-
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "8px 20px" }}>
-            <FeedbackLink subject="About my MindfulVerse account" />
-            <Link
-              to="/privacy"
-              className="soft"
-              style={{ fontSize: ".9rem", textDecoration: "underline" }}
-            >
-              Privacy
-            </Link>
-          </div>
         </div>
-      ) : (
-        <div className="auth-card stack">
-          {pendingVerification ? (
-            <form className="stack" onSubmit={submitCode}>
-              <p className="soft" style={{ margin: 0 }}>
-                Enter the 6-digit code we emailed to {email}.
-              </p>
-              <label className="field otp" htmlFor="account-otp">
-                <span className="field-label">Verification code</span>
-                <input
-                  id="account-otp"
-                  className="field-input"
-                  value={otp}
-                  onChange={(e) => setOtp(e.target.value)}
-                  inputMode="numeric"
-                  pattern="[0-9]{6}"
-                  maxLength={6}
-                  placeholder="123456"
-                  required
-                />
-              </label>
-              {error && (
-                <p className="form-error" role="alert" aria-live="assertive">
-                  {error}
-                </p>
-              )}
-              <button
-                className="btn"
-                type="submit"
-                disabled={busy}
-                style={{ width: "100%" }}
-              >
-                {busy ? "Verifying…" : "Verify & sign in"}
-              </button>
-              <p
-                className="soft"
-                style={{ fontSize: ".95rem", margin: 0, textAlign: "center" }}
-              >
+
+        {deleting && (
+          <ConfirmDialog
+            title="Delete your account?"
+            action="Delete account"
+            keep="Keep it"
+            onConfirm={() => void deleteMyData(deleting)}
+            onClose={() => setDeleting(null)}
+          >
+            <p className="confirm-who">{deleting.email}</p>
+            <p>
+              This deletes your email and sign-in, your synced journal and
+              progress, your reminders and any circles you started. It can’t be
+              undone. This device keeps its entries.
+            </p>
+          </ConfirmDialog>
+        )}
+        {asking === "fresh" && (
+          <ConfirmDialog
+            title="Start fresh?"
+            action="Clear this device"
+            keep="Cancel"
+            onConfirm={() => void resolveSwitch("fresh")}
+            onClose={() => setAsking(null)}
+          >
+            <p>
+              This clears the journal, progress and drafts on this device, and
+              leaves its circles. What the other account backed up stays safe.
+            </p>
+          </ConfirmDialog>
+        )}
+      </div>
+    );
+  }
+
+  const codeStep = pendingVerification || (mode === "reset" && resetCodeSent);
+  return (
+    <div className={`account account-out${codeStep ? " account-code" : ""}`}>
+      <section className="account-welcome">
+        <StarPattern columns={6} rows={1} />
+        <p className="account-welcome-title">Your journal, on every device</p>
+        <p className="soft">
+          An account backs up what you write. You also need one to start a
+          circle or get a daily reminder. Everything else works without one.
+        </p>
+      </section>
+
+      <div className="account-form">
+        <h1>{title}</h1>
+        {message}
+
+        {!codeStep && mode !== "reset" && (
+          <>
+            <button
+              type="button"
+              className="link-btn account-google"
+              onClick={() => void google()}
+              disabled={busy}
+            >
+              <GoogleMark />
+              Continue with Google
+            </button>
+            <p className="account-or">or use your email</p>
+          </>
+        )}
+
+        <form
+          className="account-fields"
+          onSubmit={pendingVerification ? submitCode : submit}
+        >
+          {codeStep ? (
+            <>
+              <p className="soft account-lead">
+                {pendingVerification
+                  ? "We sent a code to "
+                  : "If it has an account, we sent a code to "}
+                <strong>{email}</strong>.{" "}
                 <button
                   type="button"
                   className="link-btn"
                   onClick={() => {
                     setPendingVerification(false);
+                    setResetCodeSent(false);
                     setOtp("");
                     setError(null);
                     setNotice(null);
                   }}
                 >
-                  Use a different email
+                  Change email
                 </button>
               </p>
-            </form>
-          ) : (
-            <>
-              <form className="stack" onSubmit={submit}>
-                <label className="field" htmlFor="account-email">
-                  <span className="field-label">Email</span>
-                  <input
-                    id="account-email"
-                    className="field-input"
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    autoComplete="email"
-                    placeholder="you@example.com"
-                    required
-                  />
-                </label>
-                <label className="field" htmlFor="account-password">
-                  <span className="field-label">Password</span>
-                  <input
-                    id="account-password"
-                    className="field-input"
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    autoComplete={
-                      mode === "signup" ? "new-password" : "current-password"
-                    }
-                    placeholder={
-                      mode === "signup" ? "At least 6 characters" : ""
-                    }
-                    required
-                  />
-                </label>
-                {error && (
-                  <p className="form-error" role="alert" aria-live="assertive">
-                    {error}
-                  </p>
-                )}
-                <button
-                  className="btn"
-                  type="submit"
-                  disabled={busy}
-                  style={{ width: "100%" }}
-                >
-                  {busy
-                    ? "Please wait…"
-                    : mode === "signup"
-                      ? "Create account"
-                      : "Sign in"}
-                </button>
-                <p
-                  className="soft"
-                  style={{
-                    fontSize: ".95rem",
-                    margin: "4px 0 0",
-                    textAlign: "center",
-                  }}
-                >
-                  {mode === "signin" ? (
-                    <>
-                      New here?{" "}
-                      <button
-                        type="button"
-                        className="link-btn"
-                        onClick={() => {
-                          setMode("signup");
-                          setError(null);
-                        }}
-                      >
-                        Create an account
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      Already have an account?{" "}
-                      <button
-                        type="button"
-                        className="link-btn"
-                        onClick={() => {
-                          setMode("signin");
-                          setError(null);
-                        }}
-                      >
-                        Sign in
-                      </button>
-                    </>
-                  )}
-                </p>
-              </form>
-
-              {oauthProviders.includes("google") && (
-                <>
-                  <div className="or-divider">or</div>
-                  <button
-                    type="button"
-                    className="btn secondary"
-                    onClick={google}
-                    style={{ width: "100%" }}
-                  >
-                    <GoogleMark />
-                    Continue with Google
-                  </button>
-                </>
-              )}
+              <CodeInput value={otp} onChange={setOtp} />
             </>
+          ) : (
+            <label className="field" htmlFor="account-email">
+              <span className="field-label">Email</span>
+              <input
+                id="account-email"
+                className="field-input"
+                type="email"
+                placeholder="you@example.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                autoComplete="email"
+                required
+              />
+            </label>
+          )}
+
+          {!pendingVerification && (mode !== "reset" || resetCodeSent) && (
+            <div className="field">
+              <label className="field-label" htmlFor="account-password">
+                {mode === "reset" ? "New password" : "Password"}
+              </label>
+              <div className="password-box">
+                <input
+                  id="account-password"
+                  className="field-input"
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  autoComplete={
+                    mode === "signin" ? "current-password" : "new-password"
+                  }
+                  minLength={
+                    mode === "signin" ? undefined : MIN_PASSWORD_LENGTH
+                  }
+                  aria-describedby={
+                    mode === "signin" ? undefined : "account-password-note"
+                  }
+                  required
+                />
+                <button
+                  type="button"
+                  className="password-show"
+                  aria-pressed={showPassword}
+                  aria-label="Show password"
+                  onClick={() => setShowPassword(!showPassword)}
+                >
+                  {showPassword ? "Hide" : "Show"}
+                </button>
+              </div>
+              {mode !== "signin" && (
+                <p className="field-note" id="account-password-note">
+                  At least {MIN_PASSWORD_LENGTH} characters
+                </p>
+              )}
+            </div>
+          )}
+
+          {mode === "reset" && !resetCodeSent && (
+            <p className="soft account-lead">
+              We’ll email you a code to set a new one.
+            </p>
+          )}
+          {problem}
+          <MainAction disabled={busy}>
+            {busy
+              ? "Please wait…"
+              : pendingVerification
+                ? "Confirm and sign in"
+                : mode === "signup"
+                  ? "Create account"
+                  : mode === "signin"
+                    ? "Sign in"
+                    : resetCodeSent
+                      ? "Save and sign in"
+                      : "Email me a code"}
+          </MainAction>
+        </form>
+
+        <div className="account-switch soft">
+          {mode === "signin" && !pendingVerification && (
+            <button
+              type="button"
+              className="link-btn"
+              onClick={() => switchMode("reset")}
+            >
+              Forgot your password?
+            </button>
+          )}
+          {codeStep && (
+            <p>
+              No email? Check your spam folder, or{" "}
+              <button
+                type="button"
+                className="link-btn"
+                disabled={busy}
+                onClick={resendCode}
+              >
+                send a new code
+              </button>
+              .
+            </p>
+          )}
+          {mode === "signin" && !pendingVerification ? (
+            <p>
+              New here?{" "}
+              <button
+                type="button"
+                className="link-btn"
+                onClick={() => switchMode("signup")}
+              >
+                Create an account
+              </button>
+            </p>
+          ) : (
+            <p>
+              {mode === "reset" ? "Remembered it?" : "Already have an account?"}{" "}
+              <button
+                type="button"
+                className="link-btn"
+                onClick={() => {
+                  setPendingVerification(false);
+                  switchMode("signin");
+                }}
+              >
+                Sign in
+              </button>
+            </p>
           )}
         </div>
+      </div>
+
+      {!codeStep && (
+        <>
+          <div className="line-rows">
+            <Appearance />
+            <HelpRows subject="Feedback on MindfulVerse" />
+          </div>
+          <DeviceNote />
+        </>
       )}
-
-      <Appearance />
-
-      <p className="soft" style={{ fontSize: ".9rem", margin: "12px 0 0" }}>
-        We anonymously count days the app is opened. Your writing stays on this
-        device unless you sync.
-      </p>
     </div>
+  );
+}
+
+function HelpRows({ subject }: { subject: string }) {
+  return (
+    <>
+      <SettingRow
+        icon={<MailIcon />}
+        title="Send feedback"
+        href={feedbackHref(subject)}
+      />
+      <SettingRow icon={<ShieldIcon />} title="Privacy" to="/privacy" />
+      <SettingRow icon={<ShieldIcon />} title="Terms of use" to="/terms" />
+    </>
+  );
+}
+
+function DeviceNote() {
+  return (
+    <p className="account-note">
+      We anonymously count days the app is opened. If you joined a circle, its
+      code is sent too. Your writing stays on this device unless you sign in to
+      back it up.
+    </p>
   );
 }
 
@@ -787,30 +684,23 @@ function Appearance() {
     setThemeState(t);
   };
   return (
-    <section className="auth-section stack" aria-labelledby="appearance-title">
-      <h2 id="appearance-title" style={{ fontSize: "1.1rem" }}>
-        Appearance
-      </h2>
-      <div
-        className="appearance-choices"
-        role="radiogroup"
-        aria-labelledby="appearance-title"
-      >
+    <SettingRow
+      icon={theme === "light" ? <SunIcon /> : <MoonIcon />}
+      title="Appearance"
+    >
+      <fieldset className="account-tabs" aria-label="Appearance">
         {(["light", "dark"] as const).map((t) => (
-          <button
-            key={t}
-            type="button"
-            role="radio"
-            aria-checked={theme === t}
-            className={
-              theme === t ? "appearance-choice on" : "appearance-choice"
-            }
-            onClick={() => choose(t)}
-          >
-            {t === "light" ? "Light" : "Night"}
-          </button>
+          <label key={t}>
+            <input
+              type="radio"
+              name="appearance"
+              checked={theme === t}
+              onChange={() => choose(t)}
+            />
+            <span>{t === "light" ? "Light" : "Night"}</span>
+          </label>
         ))}
-      </div>
-    </section>
+      </fieldset>
+    </SettingRow>
   );
 }

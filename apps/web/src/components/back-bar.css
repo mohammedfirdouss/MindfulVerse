@@ -1,0 +1,81 @@
+/* A back link that stays at the top of a long page. No box: the page's own
+   ground behind it, and a hairline only once the page has moved under it. */
+.back-bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 52px;
+  margin: -10px -18px 0;
+  padding: calc(6px + env(safe-area-inset-top)) 18px 6px;
+  background: color-mix(in srgb, var(--cotton) 92%, transparent);
+  border-bottom: 1px solid transparent;
+  transition: border-color 0.2s var(--ease-out);
+}
+@supports (backdrop-filter: blur(1px)) {
+  .back-bar {
+    background: color-mix(in srgb, var(--cotton) 97%, transparent);
+    backdrop-filter: blur(14px);
+  }
+}
+.back-bar.is-moved {
+  border-bottom-color: var(--line);
+}
+/* A verse opened from a link lands below the bar, not under it. */
+html:has(.back-bar) {
+  scroll-padding-top: calc(64px + env(safe-area-inset-top));
+}
+@media (min-width: 720px) {
+  .back-bar {
+    margin: -14px -22px 0;
+    padding-inline: 22px;
+  }
+}
+
+/* A smaller pointed outline than a page's main buttons. */
+.cartouche.back-pill {
+  min-height: 38px;
+  padding: 0 20px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.back-pill .cartouche-end {
+  width: 20px;
+}
+.back-pill .cartouche-text {
+  padding: 4px 4px;
+}
+/* The tap area stays thumb-sized though the shape is small. */
+.back-pill::after {
+  content: "";
+  position: absolute;
+  inset: -4px -4px;
+}
+
+.back-bar-title {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--indigo-deep);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateY(4px);
+  transition:
+    opacity 0.2s var(--ease-out),
+    transform 0.2s var(--ease-out);
+}
+.is-scrolled .back-bar-title,
+.title-always .back-bar-title {
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .back-bar,
+  .back-bar-title {
+    transition: none;
+  }
+}

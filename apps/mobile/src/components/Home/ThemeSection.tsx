@@ -3,14 +3,14 @@
 import { loadSessions } from "@mindfulverse/core/data";
 import { getAllSessionProgress } from "@mindfulverse/core/progress";
 import type { TadabburSession } from "@mindfulverse/core/types";
-import { useFocusEffect } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { View } from "react-native";
 
 import { space, useTheme } from "../../theme";
-import { LinkPressable, Text } from "../../ui";
+import { Button, LinkPressable, Text } from "../../ui";
 import { ChevronIcon } from "../../ui/icons";
-import { HomeEntryDivider } from "./HomeEntry";
+import { Hairline, HomeSection, WORD_INSET } from "./HomeSection";
 import { themePicks } from "./leadModel";
 
 export function ThemeSection() {
@@ -36,20 +36,12 @@ export function ThemeSection() {
   }
 
   return (
-    <View
-      accessibilityLabel="Or ponder a theme"
-      style={{ marginTop: space.lg }}
-    >
-      <Text
-        variant="h2"
-        accessibilityRole="header"
-        style={{ fontSize: 20, lineHeight: 26 }}
-      >
-        Or ponder a theme
-      </Text>
+    <HomeSection accessibilityLabel="Or ponder a theme">
+      <Text variant="h2">Or ponder a theme</Text>
       <View style={{ marginTop: space.xs }}>
-        {picks.map((p) => (
+        {picks.map((p, i) => (
           <View key={p.id}>
+            {i > 0 ? <Hairline /> : null}
             <LinkPressable
               href={{ params: { id: p.id }, pathname: "/sessions/[id]" }}
               accessibilityLabel={p.title}
@@ -62,28 +54,22 @@ export function ThemeSection() {
                 paddingVertical: 12,
               })}
             >
-              <Text style={{ color: colors.ink, flex: 1, fontSize: 17.8 }}>
+              <Text style={{ color: colors.ink, flex: 1, lineHeight: 24 }}>
                 {p.title}
               </Text>
               <ChevronIcon color={colors.indigo} />
             </LinkPressable>
-            <HomeEntryDivider />
           </View>
         ))}
       </View>
-      <LinkPressable
-        href="/sessions"
-        style={({ pressed }) => ({
-          alignSelf: "flex-start",
-          justifyContent: "center",
-          minHeight: 44,
-          opacity: pressed ? 0.6 : 1,
-        })}
-      >
-        <Text style={{ color: colors.indigo, fontSize: 16.5 }}>
-          See all themes
-        </Text>
-      </LinkPressable>
-    </View>
+      <View style={{ alignItems: "flex-start", marginLeft: WORD_INSET }}>
+        <Button
+          kind="ghost"
+          accessibilityRole="link"
+          title="See all themes"
+          onPress={() => router.push("/sessions")}
+        />
+      </View>
+    </HomeSection>
   );
 }

@@ -1,0 +1,101 @@
+/* Eight-pointed stars. Only finished and current ones are filled. */
+.star-panel,
+.star-mark,
+.star-pattern {
+  --star-ink: var(--indigo-deep);
+  --star-line: #cbd3ea;
+  --star-fill: #dbe2f7;
+  --star-edge: #a9b7e3;
+  --star-gold-fill: #f6e6c2;
+  --star-gold-edge: #b98a2e;
+  --star-gold-text: #80590f;
+}
+[data-theme="dark"] :is(.star-panel, .star-mark, .star-pattern) {
+  --star-line: #343b58;
+  --star-fill: #2b3560;
+  --star-edge: #5565a3;
+  --star-gold-fill: #4a3d22;
+  --star-gold-edge: #dcb76c;
+  --star-gold-text: #dcb76c;
+}
+.star {
+  position: relative;
+  display: block;
+}
+.star svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.star path {
+  fill: none;
+  stroke: var(--star-line);
+  stroke-width: 1.15;
+  vector-effect: non-scaling-stroke;
+  transition:
+    fill 0.2s ease,
+    stroke 0.2s ease;
+}
+.star .star-inner {
+  stroke: transparent;
+  stroke-width: 1;
+}
+.star-num {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 1.1875rem;
+  font-weight: 400;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.is-done .star-outer,
+.is-done-today .star-outer {
+  fill: var(--star-fill);
+  stroke: var(--star-edge);
+}
+.is-today .star-outer {
+  fill: var(--star-gold-fill);
+  stroke: var(--star-gold-edge);
+}
+.is-done-today .star-outer,
+.is-late .star-outer {
+  stroke: var(--star-gold-edge);
+}
+.star-cell:not(.is-todo) .star-num,
+.star-mark:not(.is-todo) .star-num {
+  color: var(--star-ink);
+  font-weight: 600;
+}
+@media (prefers-reduced-motion: reduce) {
+  .star path {
+    transition: none;
+  }
+}
+.star-mark {
+  flex: none;
+  display: inline-block;
+  color: var(--ink-soft);
+}
+.star-mark .star-num {
+  font-size: 0.31em;
+}
+.star-mark.is-long .star-num {
+  font-size: 0.26em;
+}
+.is-plain .star-outer {
+  stroke: var(--star-edge);
+}
+.star-pattern {
+  flex: none;
+  display: block;
+  overflow: visible;
+  pointer-events: none;
+}
+.star-pattern path {
+  fill: none;
+  stroke: var(--star-line);
+  stroke-width: 1.15;
+  vector-effect: non-scaling-stroke;
+}

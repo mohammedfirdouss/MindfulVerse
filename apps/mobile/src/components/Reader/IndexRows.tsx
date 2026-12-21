@@ -4,10 +4,10 @@ import {
 } from "@mindfulverse/core/surahNames";
 import type { Division, SurahMeta } from "@mindfulverse/core/types";
 import { memo } from "react";
-import { View } from "react-native";
+import { useWindowDimensions, View } from "react-native";
 
 import { fonts, radius, space, useTheme } from "../../theme";
-import { ArabicText, Diamond, LinkPressable, Text } from "../../ui";
+import { ArabicText, LinkPressable, Star, surahTone, Text } from "../../ui";
 
 /** href for "surah s from ayah a": no ?v= when it starts at the top. */
 export function verseHref(surah: number, ayah: number) {
@@ -22,76 +22,110 @@ export function verseHref(surah: number, ayah: number) {
       } as const);
 }
 
-/** One surah in the index: diamond numeral, name and place of revelation,
- *  the Arabic name on the right. */
-export const SurahRow = memo(({ surah }: { surah: SurahMeta }) => {
-  const { colors } = useTheme();
-  const ayahs = `${surah.ayahCount} ${surah.ayahCount === 1 ? "verse" : "verses"}`;
-  const place = revelationPlace(surah.number);
-  const arabic = arabicSurahName(surah.number);
-  return (
-    <LinkPressable
-      href={verseHref(surah.number, 1)}
-      accessibilityLabel={`Surah ${surah.number}, ${surah.name}, ${place ? `${place}, ` : ""}${ayahs}`}
-      style={({ pressed }) => ({
-        alignItems: "center",
-        backgroundColor: pressed ? colors.indigoWash : "transparent",
-        borderRadius: radius.md,
-        flexDirection: "row",
-        gap: 14,
-        marginHorizontal: -space.sm,
-        paddingHorizontal: space.sm,
-        paddingVertical: 12,
-      })}
-    >
-      <Diamond label={surah.number} size={40} tone="outline" />
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Text
-          style={{
-            fontFamily: fonts.readSemiBold,
-            fontSize: 17.5,
-            lineHeight: 24,
-          }}
-        >
-          {surah.name}
-        </Text>
-        <Text variant="muted" style={{ fontSize: 14, lineHeight: 20 }}>
-          {place ? `${place}, ` : ""}
-          {ayahs}
-        </Text>
-      </View>
-      {arabic ? (
-        <ArabicText
-          importantForAccessibility="no"
-          accessibilityElementsHidden
-          numberOfLines={1}
-          style={{
-            color: colors.indigoDeep,
-            flexShrink: 0,
-            fontSize: 22,
-            lineHeight: 40,
-            maxWidth: "40%",
-          }}
-        >
-          {arabic}
-        </ArabicText>
-      ) : null}
-    </LinkPressable>
-  );
-});
+const STAR = 42;
+const GAP = 14;
+const STACK_SCALE = 1.3;
 
-/** The hairline between index rows, starting under the text. */
+/** Gold for the surah last read, blue for one finished in Tadabbur. */
+function placeInSurah(finished: boolean, lastRead: boolean) {
+  return {
+    said: `${lastRead ? ", last read" : ""}${finished ? ", finished in Tadabbur" : ""}`,
+    tone: surahTone(lastRead ? "current" : finished ? "done" : undefined),
+  };
+}
+
+/** One surah in the index: its number in a star, name and place of revelation,
+ *  the Arabic name on the right. */
+export const SurahRow = memo(
+  ({
+    surah,
+    finished,
+    lastRead,
+  }: {
+    surah: SurahMeta;
+    finished: boolean;
+    lastRead: boolean;
+  }) => {
+    const { colors } = useTheme();
+    const { said, tone } = placeInSurah(finished, lastRead);
+    const ayahs = `${surah.ayahCount} ${surah.ayahCount === 1 ? "verse" : "verses"}`;
+    const place = revelationPlace(surah.number);
+    const arabic = arabicSurahName(surah.number);
+    const { fontScale } = useWindowDimensions();
+    // Large text: the Arabic name goes under the English one.
+    const stacked = fontScale > STACK_SCALE;
+    const arabicName = arabic ? (
+      <ArabicText
+        importantForAccessibility="no"
+        accessibilityElementsHidden
+        numberOfLines={stacked ? undefined : 1}
+        style={{
+          flexShrink: 0,
+          fontSize: 22,
+          lineHeight: 40,
+          maxWidth: stacked ? undefined : "40%",
+          textAlign: stacked ? "left" : "right",
+        }}
+      >
+        {arabic}
+      </ArabicText>
+    ) : null;
+    return (
+      <LinkPressable
+        href={verseHref(surah.number, 1)}
+        accessibilityLabel={`Surah ${surah.number}, ${surah.name}, ${place ? `${place}, ` : ""}${ayahs}${said}`}
+        style={({ pressed }) => ({
+          alignItems: "center",
+          backgroundColor: pressed ? colors.indigoWash : "transparent",
+          borderRadius: radius.md,
+          flexDirection: "row",
+          gap: GAP,
+          marginHorizontal: -space.sm,
+          paddingHorizontal: space.sm,
+          paddingVertical: 12,
+        })}
+      >
+        <Star label={surah.number} size={STAR} tone={tone} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text
+            style={{
+              fontFamily: fonts.readSemiBold,
+              fontSize: 17.5,
+              lineHeight: 24,
+            }}
+          >
+            {surah.name}
+          </Text>
+          <Text variant="muted" style={{ fontSize: 14, lineHeight: 20 }}>
+            {place ? `${place}, ` : ""}
+            {ayahs}
+          </Text>
+          {stacked ? arabicName : null}
+        </View>
+        {stacked ? null : arabicName}
+      </LinkPressable>
+    );
+  }
+);
+
+/** The hairline between index rows, as wide as the rows. */
 export function IndexDivider() {
   const { colors } = useTheme();
-  return (
-    <View style={{ backgroundColor: colors.line, height: 1, marginLeft: 54 }} />
-  );
+  return <View style={{ backgroundColor: colors.line, height: 1 }} />;
 }
 
 function split(key: string): [number, number] {
   const [s, a] = key.split(":").map(Number);
   return [s, a];
 }
+
+export type JuzState = "done" | "late" | "today" | "todo";
+const JUZ_SAID = {
+  done: ", done in your Khatm plan",
+  late: ", still waiting in your Khatm plan",
+  today: ", today in your Khatm plan",
+  todo: "",
+} as const;
 
 /** One juz (web Reader.tsx juz card). Web opens a juz page; that page is out
  *  of v1 scope on native, so the juz and its hizbs open the surah reader at
@@ -101,20 +135,23 @@ export const JuzRow = memo(
     juz,
     hizbs,
     nameOf,
+    state = "todo",
   }: {
     juz: Division;
     hizbs: Division[];
     nameOf: (surah: number) => string;
+    /** Where this juz is in the reader's 30-day Khatm plan. */
+    state?: JuzState;
   }) => {
     const { colors } = useTheme();
     const [fs, fa] = split(juz.first);
     const [ls, la] = split(juz.last);
     const range = `${nameOf(fs)} ${fa} – ${nameOf(ls)} ${la}`;
     return (
-      <View style={{ paddingVertical: 12 }}>
+      <View style={{ paddingBottom: 4, paddingTop: space.sm }}>
         <LinkPressable
           href={verseHref(fs, fa)}
-          accessibilityLabel={`Juz ${juz.n}, ${range}`}
+          accessibilityLabel={`Juz ${juz.n}, ${range}${JUZ_SAID[state]}`}
           style={({ pressed }) => ({
             backgroundColor: pressed ? colors.indigoWash : "transparent",
             borderRadius: radius.md,
@@ -123,8 +160,10 @@ export const JuzRow = memo(
             paddingVertical: 4,
           })}
         >
-          <View style={{ alignItems: "center", flexDirection: "row", gap: 14 }}>
-            <Diamond label={juz.n} size={40} />
+          <View
+            style={{ alignItems: "center", flexDirection: "row", gap: GAP }}
+          >
+            <Star label={juz.n} size={STAR} tone={state} />
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text
                 style={{
@@ -145,7 +184,7 @@ export const JuzRow = memo(
               scale={0.7}
               numberOfLines={1}
               importantForAccessibility="no"
-              style={{ marginLeft: 54 }}
+              style={{ marginLeft: STAR + GAP }}
             >
               {juz.opening}
             </ArabicText>
@@ -154,9 +193,9 @@ export const JuzRow = memo(
         <View
           style={{
             flexDirection: "row",
-            gap: space.sm,
-            marginLeft: 54,
-            marginTop: 2,
+            columnGap: space.lg,
+            flexWrap: "wrap",
+            marginLeft: STAR + GAP,
           }}
         >
           {hizbs.map((h) => {
@@ -166,20 +205,19 @@ export const JuzRow = memo(
                 key={h.n}
                 href={verseHref(hs, ha)}
                 accessibilityLabel={`Hizb ${h.n}`}
-                hitSlop={6}
                 style={({ pressed }) => ({
-                  backgroundColor: pressed
-                    ? colors.indigoWash
-                    : colors.cottonRaised,
-                  borderColor: colors.lineStrong,
-                  borderRadius: 14,
-                  borderWidth: 1,
-                  paddingHorizontal: 12,
-                  paddingVertical: 4,
+                  justifyContent: "center",
+                  minHeight: 44,
+                  minWidth: 44,
+                  opacity: pressed ? 0.7 : 1,
                 })}
               >
                 <Text
-                  style={{ color: colors.indigo, fontSize: 14, lineHeight: 19 }}
+                  style={{
+                    color: colors.indigo,
+                    fontSize: 15.5,
+                    lineHeight: 21,
+                  }}
                 >
                   Hizb {h.n}
                 </Text>

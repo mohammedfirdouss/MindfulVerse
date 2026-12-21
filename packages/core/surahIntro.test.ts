@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { INTRO_CREDIT, introBlocks, introSections } from "./surahIntro";
+import { INTRO_CREDIT, introSections } from "./surahIntro";
 
 const INFO = join(import.meta.dirname, "../../apps/web/public/data/info");
 const info = (surah: number): string =>
@@ -167,20 +167,6 @@ describe(introSections, () => {
       );
       expect(emptyWhy).toStrictEqual([]);
     }
-  });
-});
-
-describe(introBlocks, () => {
-  it("flattens sections into headings and paragraphs", () => {
-    expect(
-      introBlocks("Name\n\nIt is named.\n\nBackground\n\nWhy the name?\n\nSo.")
-    ).toStrictEqual([
-      { kind: "heading", text: WHY },
-      { kind: "heading", text: "Why the name?" },
-      { kind: "paragraph", text: "So." },
-      { kind: "heading", text: "Name" },
-      { kind: "paragraph", text: "It is named." },
-    ]);
   });
 });
 

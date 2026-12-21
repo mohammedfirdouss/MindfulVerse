@@ -9,18 +9,130 @@
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
     <meta name="theme-color" content="#2a3a8c" />
-    <link rel="stylesheet" href="/fonts/fonts.css" />
+    <style>
+      /* Interface: Outfit (OFL). Long reading: Literata (OFL). Latin subsets, self-hosted. */
+      @font-face {
+        font-family: "Outfit";
+        font-style: normal;
+        font-weight: 400;
+        font-display: swap;
+        src: url(/fonts/outfit-regular.woff2) format("woff2");
+      }
+      @font-face {
+        font-family: "Outfit";
+        font-style: normal;
+        font-weight: 500;
+        font-display: swap;
+        src: url(/fonts/outfit-medium.woff2) format("woff2");
+      }
+      @font-face {
+        font-family: "Outfit";
+        font-style: normal;
+        font-weight: 600;
+        font-display: swap;
+        src: url(/fonts/outfit-semibold.woff2) format("woff2");
+      }
+      @font-face {
+        font-family: "Literata";
+        font-style: normal;
+        font-weight: 400;
+        font-display: swap;
+        src: url(/fonts/literata-regular.woff2) format("woff2");
+      }
+      @font-face {
+        font-family: "Literata";
+        font-style: italic;
+        font-weight: 400;
+        font-display: swap;
+        src: url(/fonts/literata-italic.woff2) format("woff2");
+      }
+
+      /* KFGQPC Uthmanic Hafs — the Madinah mushaf script (freely distributed by the King Fahd Complex). */
+      @font-face {
+        font-family: "Uthmanic Hafs";
+        font-style: normal;
+        font-weight: 400;
+        font-display: swap;
+        src: url("/fonts/uthmanic-hafs.woff2") format("woff2");
+      }
+    </style>
+    <script>
+      // A surah can't show until its verses arrive, so start fetching them now
+      // instead of after the app's script runs. The fonts are left out on
+      // purpose: preloading them slowed the first verse by half a second on a
+      // throttled phone, because they took bandwidth from the script.
+      (function () {
+        var m = /^\/read\/(\d{1,3})\/?$/.exec(location.pathname);
+        var n = m ? Number(m[1]) : 0;
+        if (n < 1 || n > 114) {
+          return;
+        }
+        var files = [
+          "/data/quran/" + n + ".json",
+          "/data/surahs.json",
+          "/data/tafsir-index.json",
+        ];
+        for (var i = 0; i < files.length; i++) {
+          var link = document.createElement("link");
+          link.rel = "preload";
+          link.href = files[i];
+          link.as = "fetch";
+          link.crossOrigin = "anonymous";
+          document.head.appendChild(link);
+        }
+      })();
+    </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://mindfulverse.app/#organization",
+            "name": "MindfulVerse",
+            "url": "https://mindfulverse.app/",
+            "logo": "https://mindfulverse.app/mark-v2-512.png",
+            "email": "mindfulverse.app@gmail.com"
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://mindfulverse.app/#website",
+            "name": "MindfulVerse",
+            "url": "https://mindfulverse.app/",
+            "inLanguage": "en",
+            "publisher": { "@id": "https://mindfulverse.app/#organization" }
+          },
+          {
+            "@type": "WebApplication",
+            "@id": "https://mindfulverse.app/#app",
+            "name": "MindfulVerse",
+            "url": "https://mindfulverse.app/",
+            "description": "Ponder a surah verse by verse with Ibn Kathir, write what it says to you and one thing you will do. Free, no ads, works offline.",
+            "applicationCategory": "LifestyleApplication",
+            "operatingSystem": "Any",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD"
+            },
+            "publisher": { "@id": "https://mindfulverse.app/#organization" }
+          }
+        ]
+      }
+    </script>
     <title>MindfulVerse: Quranic Contemplation</title>
     <meta
       name="description"
-      content="Sit with the Qur’an — a verse for today, guided tadabbur reflection, dhikr paced to your breath, and a private journal. Free, works offline."
+      content="Sit with the Qur’an: a verse for today, guided tadabbur reflection and a private journal. Free, works offline."
     />
     <!-- Social previews (WhatsApp, X, etc.) -->
     <meta property="og:type" content="website" />
     <meta property="og:title" content="MindfulVerse: Sit with the Qur’an" />
     <meta
       property="og:description"
-      content="A verse for today, guided reflection, dhikr & a private journal. Free, no sign-up, works offline."
+      content="A verse for today, guided reflection and a private journal. Free, no sign-up, works offline."
     />
     <meta property="og:url" content="https://mindfulverse.app/" />
     <meta property="og:image" content="https://mindfulverse.app/og.png" />
@@ -30,7 +142,7 @@
     <meta name="twitter:title" content="MindfulVerse: Sit with the Qur’an" />
     <meta
       name="twitter:description"
-      content="A verse for today, guided reflection, dhikr & a private journal. Free, no sign-up, works offline."
+      content="A verse for today, guided reflection and a private journal. Free, no sign-up, works offline."
     />
     <meta name="twitter:image" content="https://mindfulverse.app/og.png" />
     <style>
@@ -85,10 +197,28 @@
           animation: none;
         }
       }
+      #intro {
+        max-width: 40rem;
+        margin: 0 auto;
+        padding: 32px 20px;
+      }
+      .has-js #intro {
+        display: none;
+      }
     </style>
+    <noscript>
+      <style>
+        #splash {
+          display: none;
+        }
+      </style>
+    </noscript>
   </head>
   <body>
     <script>
+      // Scripts run here, so keep the introduction below out of reach of the
+      // keyboard and screen readers while the app loads.
+      document.documentElement.classList.add("has-js");
       // Apply the saved theme before anything paints (no light-flash at night).
       try {
         if (localStorage.getItem("mindfulverse.theme.v1") === "dark") {
@@ -110,7 +240,55 @@
       </div>
       <div class="word">MindfulVerse</div>
     </div>
-    <div id="root"></div>
+    <div id="root">
+      <!-- For crawlers and browsers that don't run scripts. React replaces it. -->
+      <main id="intro">
+        <h1>MindfulVerse: sit with one surah, live what it says</h1>
+        <p>
+          MindfulVerse is a free app for reflecting on the Qur’an. Ponder a
+          surah verse by verse with the commentary of Ibn Kathir. Write what it
+          says to you and one thing you will do. A week later, MindfulVerse asks
+          if you did it.
+        </p>
+        <h2>What you can do</h2>
+        <ul>
+          <li>
+            <a href="/read">Read the Qur’an</a> in Arabic with an English
+            translation and commentary, or listen to one of four reciters.
+          </li>
+          <li>
+            <a href="/topics">Find verses by topic</a>, such as patience or
+            gratitude.
+          </li>
+          <li>
+            <a href="/circles">Read together in a circle</a>. Pick a surah and
+            share the link, and each of you reflects in your own words.
+          </li>
+          <li>
+            <a href="/khatm">Follow a Khatm plan</a> to finish the Qur’an in 30
+            days or 7.
+          </li>
+          <li>
+            Keep a private journal of your reflections, and download it as a PDF
+            or plain text.
+          </li>
+        </ul>
+        <p>
+          There are no ads, and it works offline. Listening needs a connection.
+        </p>
+        <p>
+          Developers can use the <a href="/developers">daily verse API</a>, free
+          for non-commercial use.
+        </p>
+        <p>
+          Questions or feedback:
+          <a href="mailto:mindfulverse.app@gmail.com"
+            >mindfulverse.app@gmail.com</a
+          >
+        </p>
+        <p><a href="/privacy">Privacy</a> <a href="/terms">Terms</a></p>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -6,12 +6,13 @@ import { sessionStatusText } from "@mindfulverse/core/sessionStatus";
 import type { TadabburSession } from "@mindfulverse/core/types";
 import { Stack, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, View } from "react-native";
+import { ActivityIndicator, Pressable, View } from "react-native";
 
 import { sessionRows } from "../../src/components/Sessions/logic";
 import type { SessionRow } from "../../src/components/Sessions/logic";
+import { wordActions } from "../../src/components/Tadabbur/layout";
 import { fonts, space, useTheme } from "../../src/theme";
-import { Button, Card, LinkPressable, Screen, Text } from "../../src/ui";
+import { Button, LinkPressable, Screen, Text } from "../../src/ui";
 import { ChevronIcon } from "../../src/ui/icons";
 
 type Status =
@@ -29,24 +30,15 @@ function stateWords(row: SessionRow): string {
   return sessionStatusText(KIND[row.state], row.step, row.session.steps.length);
 }
 
-function StateLabel({ row }: { row: SessionRow }) {
-  const { colors } = useTheme();
-  return (
-    <Text
-      variant="muted"
-      style={row.state === "inProgress" ? { color: colors.indigo } : undefined}
-    >
-      {stateWords(row)}
-    </Text>
-  );
-}
-
 function Row({ row, first }: { row: SessionRow; first: boolean }) {
   const { colors } = useTheme();
+  const state = stateWords(row);
   return (
     <LinkPressable
       href={`/sessions/${row.session.id}`}
-      accessibilityLabel={`${row.session.theme}. ${stateWords(row)}`}
+      accessibilityLabel={
+        state ? `${row.session.theme}. ${state}` : row.session.theme
+      }
       style={({ pressed }) => ({
         alignItems: "center",
         backgroundColor: pressed ? colors.indigoWash : "transparent",
@@ -59,18 +51,86 @@ function Row({ row, first }: { row: SessionRow; first: boolean }) {
         paddingVertical: 12,
       })}
     >
-      <Text
-        style={{
-          color: colors.ink,
-          flex: 1,
-          fontFamily: fonts.readMedium,
-        }}
-      >
-        {row.session.theme}
-      </Text>
-      <StateLabel row={row} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text
+          style={{
+            fontFamily: fonts.readSemiBold,
+            fontSize: 17.5,
+            lineHeight: 24,
+          }}
+        >
+          {row.session.theme}
+        </Text>
+        {state ? (
+          <Text
+            style={{
+              color:
+                row.state === "inProgress" ? colors.indigo : colors.inkFaint,
+              fontSize: 14,
+              lineHeight: 20,
+            }}
+          >
+            {state}
+          </Text>
+        ) : null}
+      </View>
       <ChevronIcon color={colors.inkFaint} />
     </LinkPressable>
+  );
+}
+
+/** How many themes show before the rest fold away (matches web). */
+const THEMES_SHOWN = 4;
+
+/** A row that opens to show more theme rows. */
+function FoldedRows({
+  label,
+  rows,
+  topBorder,
+}: {
+  label: string;
+  rows: SessionRow[];
+  topBorder: boolean;
+}) {
+  const { colors } = useTheme();
+  const [open, setOpen] = useState(false);
+  return (
+    <View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        onPress={() => setOpen((v) => !v)}
+        style={({ pressed }) => ({
+          alignItems: "center",
+          backgroundColor: pressed ? colors.indigoWash : "transparent",
+          borderBottomWidth: open ? 0 : 1,
+          borderColor: colors.line,
+          borderTopWidth: topBorder ? 1 : 0,
+          flexDirection: "row",
+          gap: 12,
+          minHeight: 56,
+          paddingVertical: 12,
+        })}
+      >
+        <Text
+          style={{
+            color: colors.inkSoft,
+            flex: 1,
+            fontFamily: fonts.readMedium,
+          }}
+        >
+          {label}
+        </Text>
+        <View style={{ transform: [{ rotate: open ? "-90deg" : "90deg" }] }}>
+          <ChevronIcon color={colors.inkFaint} />
+        </View>
+      </Pressable>
+      {open
+        ? rows.map((row, i) => (
+            <Row key={row.session.id} row={row} first={i === 0} />
+          ))
+        : null}
+    </View>
   );
 }
 
@@ -110,6 +170,10 @@ export default function Sessions() {
       status.kind === "ready" ? sessionRows(status.sessions, progress) : [],
     [status, progress]
   );
+  const open = rows.filter((r) => r.state !== "completed");
+  const shown = open.slice(0, THEMES_SHOWN);
+  const more = open.slice(THEMES_SHOWN);
+  const done = rows.filter((r) => r.state === "completed");
 
   return (
     <Screen edges="bottom">
@@ -129,31 +193,47 @@ export default function Sessions() {
       ) : null}
 
       {status.kind === "error" ? (
-        <Card>
+        <View style={{ gap: space.md }}>
           <Text variant="h2">We couldn’t reach the sessions</Text>
           <Text variant="muted">
             Something interrupted them loading. Try again in a moment.
           </Text>
-          <View style={{ alignItems: "flex-start" }}>
+          <View style={wordActions}>
             <Button
-              kind="secondary"
+              kind="ghost"
               title="Try again"
               onPress={() => setAttempt((x) => x + 1)}
             />
           </View>
-        </Card>
+        </View>
       ) : null}
 
       {status.kind === "ready" && rows.length === 0 ? (
         <Text variant="muted">No sessions yet.</Text>
       ) : null}
 
-      {rows.length > 0 ? (
+      {shown.length > 0 ? (
         <View>
-          {rows.map((row, i) => (
+          {shown.map((row, i) => (
             <Row key={row.session.id} row={row} first={i === 0} />
           ))}
         </View>
+      ) : null}
+
+      {more.length > 0 ? (
+        <FoldedRows
+          label={`More themes (${more.length})`}
+          rows={more}
+          topBorder={shown.length === 0}
+        />
+      ) : null}
+
+      {done.length > 0 ? (
+        <FoldedRows
+          label={`Done (${done.length})`}
+          rows={done}
+          topBorder={shown.length === 0 && more.length === 0}
+        />
       ) : null}
     </Screen>
   );
