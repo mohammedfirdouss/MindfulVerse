@@ -4,6 +4,7 @@
   "private": true,
   "description": "Motion promos for MindfulVerse, rendered with Remotion.",
   "scripts": {
+    "audio": "node scripts/fetch-audio.mjs",
     "studio": "remotion studio src/index.ts",
     "render": "remotion render src/index.ts HeartPromo out/heart-promo.mp4",
     "still": "remotion still src/index.ts HeartPromo out/still.png",

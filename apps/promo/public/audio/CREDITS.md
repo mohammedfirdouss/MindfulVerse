@@ -1,5 +1,7 @@
 # Audio credits
 
+The recitation files and the crickets are not kept in git. Run `npm run audio -w @mindfulverse/promo` to download them from the sources below before rendering. The nasheed stays in git because its CC BY licence allows sharing it.
+
 **alhamdulillah-jawad-syed.m4a**: the first 46 seconds of "Alhamdulilah (Vocal Only Nasheed)" by Jawad Syed (SyedsLife). Fades are applied in the video (src/HeartPromo.tsx). Licence: Creative Commons Attribution 3.0 (CC BY 3.0). Attribution required: keep the credit line at the end of the video and in any caption. Source: https://commons.wikimedia.org/wiki/File:Jawad_Syed_-_Alhamdulilah_(Vocal_Only_Nasheed).flac Original: https://www.youtube.com/watch?v=Xq0NZOssd5s
 
 **night-crickets-mixkit-1783.mp3**: "Crickets at night in nature" from Mixkit (148 s). Licence: Mixkit Sound Effects Free License, free to use in videos, no attribution required. Source: https://mixkit.co/free-sound-effects/night/ (asset 1783). Used quietly under the night scenes of src/InGroups.tsx, src/WeakestHouse.tsx and src/AntWhoSpoke.tsx; the crickets go quiet under the recitation and come back after it.
