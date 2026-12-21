@@ -166,18 +166,6 @@ export function quoteFrom(
   return quote;
 }
 
-const SENTENCE_END = /(?<=[.?!”])\s+/u;
-
-/** A verse's English cut into its own sentences, so each can rise on its
- *  own; joined back with single spaces it must equal the original. */
-export function sentencesOf(text: string): string[] {
-  const parts = text.split(SENTENCE_END);
-  if (parts.join(" ") !== text) {
-    throw new Error("Splitting the translation changed its text");
-  }
-  return parts;
-}
-
 /** Hold the render until the Uthmanic face is ready, so no still or frame
  *  ever shows Arabic in a fallback font. */
 export function useArabicFont(sample: string) {
