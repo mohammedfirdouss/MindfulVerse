@@ -59,9 +59,12 @@ function manzilRange(n: number, names: Map<number, string>): string {
   return range ? `${name(range.first)} to ${name(range.last)}` : "";
 }
 
-function TopRow() {
+const PAGE_NAME = "Khatm plan";
+
+/** `spoken` when the page heading doesn't already say "Khatm plan". */
+function TopRow({ spoken }: { spoken: boolean }) {
   return (
-    <BackBar to="/read" title="Khatm plan" titleAlways>
+    <BackBar to="/read" title={PAGE_NAME} titleAlways titleSpoken={spoken}>
       The Qur’an
     </BackBar>
   );
@@ -240,7 +243,7 @@ export default function Khatm() {
   if (!plan) {
     return (
       <div className="stack">
-        <TopRow />
+        <TopRow spoken />
         <h1 className="khatm-title">Read the whole Qur’an</h1>
         <KhatmStart
           names={names}
@@ -257,7 +260,7 @@ export default function Khatm() {
   const word = partWord(plan);
   const manzil = isManzilPlan(plan);
   const heading = notStarted
-    ? { line: formatStartNote(plan.startDay), title: "Khatm plan" }
+    ? { line: formatStartNote(plan.startDay), title: PAGE_NAME }
     : planHeading(plan, day);
   const hijri = notStarted ? hijriDate(plan.startDay) : null;
   const range = picked === null ? null : manzilSurahs(picked);
@@ -269,7 +272,7 @@ export default function Khatm() {
 
   return (
     <div className="stack">
-      <TopRow />
+      <TopRow spoken={heading.title !== PAGE_NAME} />
       <header>
         <h1 className="khatm-title">{heading.title}</h1>
         <p className="soft khatm-intro" role="status">

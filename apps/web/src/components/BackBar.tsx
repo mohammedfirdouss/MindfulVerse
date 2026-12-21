@@ -19,11 +19,14 @@ export default function BackBar({
   children,
   title,
   titleAlways = false,
+  titleSpoken = false,
 }: {
   to: string;
   children: ReactNode;
   title?: string;
   titleAlways?: boolean;
+  /** Let screen readers hear the name, for when no heading on the page says it. */
+  titleSpoken?: boolean;
 }) {
   const [scrolled, setScrolled] = useState(false);
   const [moved, setMoved] = useState(false);
@@ -62,7 +65,7 @@ export default function BackBar({
         <CartoucheEnd />
       </Link>
       {title ? (
-        <span className="back-bar-title" aria-hidden="true">
+        <span className="back-bar-title" aria-hidden={!titleSpoken}>
           {title}
         </span>
       ) : null}
