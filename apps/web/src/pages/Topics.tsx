@@ -3,7 +3,7 @@ import type { Theme } from "@mindfulverse/core/types";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
-import BackLink from "../components/BackLink";
+import BackBar from "../components/BackBar";
 import FindField from "../components/FindField";
 
 import "./topics.css";
@@ -87,7 +87,9 @@ export default function Topics() {
   if (status.kind === "loading") {
     return (
       <div>
-        <BackLink to="/read">The Qur’an</BackLink>
+        <BackBar to="/read" title="Verses by topic">
+          The Qur’an
+        </BackBar>
         <p className="muted">Gathering the topics…</p>
       </div>
     );
@@ -96,7 +98,9 @@ export default function Topics() {
   if (status.kind === "error") {
     return (
       <div className="stack">
-        <BackLink to="/read">The Qur’an</BackLink>
+        <BackBar to="/read" title="Verses by topic">
+          The Qur’an
+        </BackBar>
         <div className="stack">
           <h2>We couldn’t reach the topics</h2>
           <p className="muted">Check your connection and try again.</p>
@@ -111,7 +115,9 @@ export default function Topics() {
 
   return (
     <div className="stack">
-      <BackLink to="/read">The Qur’an</BackLink>
+      <BackBar to="/read" title="Verses by topic">
+        The Qur’an
+      </BackBar>
       <header>
         <h1>Verses by topic</h1>
         <p className="soft">Find the passages on a topic.</p>
