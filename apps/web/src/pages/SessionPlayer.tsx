@@ -29,6 +29,7 @@ import type {
 import { useEffect, useId, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
+import BackBar from "../components/BackBar";
 import BackLink from "../components/BackLink";
 import Cartouche from "../components/Cartouche";
 import { FadeRise, useMounted } from "../components/FadeRise";
@@ -159,7 +160,9 @@ function SessionFlow({ session }: { session: TadabburSession }) {
   if (phase < 0) {
     return (
       <div className="stack">
-        <BackLink to="/sessions">Tadabbur</BackLink>
+        <BackBar to="/sessions" title={session.title}>
+          Tadabbur
+        </BackBar>
         <FadeRise show={mounted} reduce={reduce}>
           <div className="stack">
             <h1>{session.title}</h1>
@@ -202,7 +205,9 @@ function SessionFlow({ session }: { session: TadabburSession }) {
   const step = session.steps[phase];
   return (
     <div className="stack">
-      <BackLink to="/sessions">Tadabbur</BackLink>
+      <BackBar to="/sessions" title={session.title}>
+        Tadabbur
+      </BackBar>
 
       <p className="eyebrow" aria-live="polite">
         Step {phase + 1} of {stepCount}

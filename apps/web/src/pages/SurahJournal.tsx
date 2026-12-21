@@ -14,7 +14,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import { TadabburIcon } from "../components/Adire";
-import BackLink from "../components/BackLink";
+import BackBar from "../components/BackBar";
 import Cartouche from "../components/Cartouche";
 import EntryBody from "../components/EntryBody";
 import MainAction from "../components/MainAction";
@@ -176,7 +176,9 @@ function SurahJournalPage() {
 
   return (
     <div className="stack journal-page">
-      <BackLink to="/journal">Your reflections</BackLink>
+      <BackBar to="/journal" title={`Your page on ${name}`}>
+        Your reflections
+      </BackBar>
       <header>
         <h1>{`Your page on ${name}`}</h1>
       </header>

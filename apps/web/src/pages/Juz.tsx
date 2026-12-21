@@ -18,7 +18,7 @@ import type { Ayah, Division } from "@mindfulverse/core/types";
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 
-import BackLink from "../components/BackLink";
+import BackBar from "../components/BackBar";
 import { CommentarySheet, useTafsir } from "../components/Commentary";
 import type { TafsirIndex } from "../components/Commentary";
 import ReaderTools from "../components/ReaderTools";
@@ -197,8 +197,10 @@ function JuzReader() {
 
   return (
     <div style={{ ["--read-scale" as string]: String(scaleFor(sizeKey)) }}>
+      <BackBar to="/read?tab=juz" title={`Juz ${juz}`}>
+        All juz
+      </BackBar>
       <header className="read-juz-title">
-        <BackLink to="/read?tab=juz">All juz</BackLink>
         <p className="eyebrow">Juz</p>
         <h1>Juz {juz}</h1>
         {range && <p className="soft">{rangeLabel}</p>}

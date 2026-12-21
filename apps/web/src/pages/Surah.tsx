@@ -29,7 +29,7 @@ import {
   useSearchParams,
 } from "react-router-dom";
 
-import BackLink from "../components/BackLink";
+import BackBar from "../components/BackBar";
 import { CommentarySheet, useTafsir } from "../components/Commentary";
 import type { TafsirIndex } from "../components/Commentary";
 import ContentsSheet from "../components/ContentsSheet";
@@ -365,7 +365,9 @@ function SurahReader() {
 
   return (
     <div style={{ ["--read-scale" as string]: String(scaleFor(sizeKey)) }}>
-      <BackLink to="/read">All surahs</BackLink>
+      <BackBar to="/read" title={meta?.name ?? `Surah ${surahNumber}`}>
+        All surahs
+      </BackBar>
       <SurahTitle surah={surahNumber} meta={meta} />
 
       {status === "ready" && ayahs.length > 0 && (

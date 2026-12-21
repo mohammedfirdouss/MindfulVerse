@@ -6,16 +6,6 @@
 .khatm-open {
   font-weight: 500;
 }
-.khatm-top {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-}
-.khatm-name {
-  font-weight: 600;
-  color: var(--indigo-deep);
-}
 .khatm-intro {
   margin: 4px 0 0;
 }

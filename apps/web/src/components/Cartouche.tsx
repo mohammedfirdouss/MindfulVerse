@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import "./cartouche.css";
 
 /** One pointed end. The right one is the same, flipped. */
-function End() {
+export function CartoucheEnd() {
   return (
     <svg
       className="cartouche-end"
@@ -52,9 +52,9 @@ export default function Cartouche({
   const className = second ? "cartouche is-second" : "cartouche";
   const body = (
     <>
-      <End />
+      <CartoucheEnd />
       <span className="cartouche-text">{children}</span>
-      <End />
+      <CartoucheEnd />
     </>
   );
   if (to && download) {

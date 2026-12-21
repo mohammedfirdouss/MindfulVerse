@@ -65,7 +65,7 @@ import type {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 
-import BackLink from "../components/BackLink";
+import BackBar from "../components/BackBar";
 import Cartouche from "../components/Cartouche";
 import { ReflectionText } from "../components/EntryBody";
 import { FadeRise, useMounted } from "../components/FadeRise";
@@ -881,7 +881,9 @@ function SurahTadabburPage() {
     const hasPage = !surahJournal(getEntries(), surahNumber).isEmpty;
     return (
       <div className="stack">
-        <BackLink to="/sessions">Tadabbur</BackLink>
+        <BackBar to="/sessions" title={name}>
+          Tadabbur
+        </BackBar>
         <FadeRise show={mounted} reduce={reduce}>
           <div className="stack">
             <SurahTitle surah={surahNumber} name={name} />
@@ -1006,7 +1008,9 @@ function SurahTadabburPage() {
 
   return (
     <div className="stack">
-      <BackLink to="/sessions">Tadabbur</BackLink>
+      <BackBar to="/sessions" title={name}>
+        Tadabbur
+      </BackBar>
 
       <p className="sr-only" aria-live="polite">
         Verse {phase + 1} of {count}

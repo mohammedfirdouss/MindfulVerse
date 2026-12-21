@@ -25,7 +25,7 @@ import type { KhatmLength, KhatmPlan } from "@mindfulverse/core/khatm";
 import { onSyncStatus } from "@mindfulverse/core/sync/engine";
 import { useEffect, useState } from "react";
 
-import BackLink from "../components/BackLink";
+import BackBar from "../components/BackBar";
 import Cartouche from "../components/Cartouche";
 import KhatmStars from "../components/KhatmStars";
 import { planHeading, starState, startLine } from "../components/khatmText";
@@ -61,10 +61,9 @@ function manzilRange(n: number, names: Map<number, string>): string {
 
 function TopRow() {
   return (
-    <div className="khatm-top">
-      <BackLink to="/read">The Qur’an</BackLink>
-      <span className="khatm-name">Khatm plan</span>
-    </div>
+    <BackBar to="/read" title="Khatm plan" titleAlways>
+      The Qur’an
+    </BackBar>
   );
 }
 
