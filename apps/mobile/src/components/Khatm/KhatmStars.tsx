@@ -22,11 +22,14 @@ interface StarsProps {
 const MAX_CELL = 88;
 const WIDE = 640;
 const GRID_PAD = 2;
+/** Room each side, the same as the text margin, so the outer stars line up with the words
+ *  while the diamonds behind them still run edge to edge. */
+const GRID_EDGE = space.lg;
 
 function JuzStars({ length, stateOf, pick }: StarsProps & { length: number }) {
   const { width, onLayout } = useBleedWidth();
   const perRow = width >= WIDE ? 10 : 6;
-  const cell = Math.min(width / perRow, MAX_CELL);
+  const cell = Math.min((width - GRID_EDGE * 2) / perRow, MAX_CELL);
   const left = (width - cell * perRow) / 2;
   const rows = partRows(length, perRow);
   const gems = rows.slice(1).flatMap((_, r) =>
