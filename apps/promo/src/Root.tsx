@@ -7,6 +7,11 @@ import { EXPLAINER_DURATION, EXPLAINER_FPS, Explainer } from "./Explainer";
 import { DURATION, FPS, HeartPromo } from "./HeartPromo";
 import { GROUPS_DURATION, GROUPS_FPS, InGroups } from "./InGroups";
 import {
+  ManWhoSaidIEarnedIt,
+  QARUN_DURATION,
+  QARUN_FPS,
+} from "./ManWhoSaidIEarnedIt";
+import {
   ONE_SURAH_DURATION,
   ONE_SURAH_FPS,
   OneSurahOneWeek,
@@ -227,6 +232,14 @@ export function Root() {
         component={TwoGardens}
         durationInFrames={GARDENS_DURATION}
         fps={GARDENS_FPS}
+        width={1080}
+        height={1920}
+      />
+      <Composition
+        id="ManWhoSaidIEarnedIt"
+        component={ManWhoSaidIEarnedIt}
+        durationInFrames={QARUN_DURATION}
+        fps={QARUN_FPS}
         width={1080}
         height={1920}
       />

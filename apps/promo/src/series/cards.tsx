@@ -37,9 +37,9 @@ export const RECITE_TAIL = 24;
 const FPS = 30;
 
 /** One verse's recording, played whole and unaltered. */
-export const recitation = (surah: number, ayah: number) =>
+export const recitation = (surah: number, ayah: number, reciter = "alafasy") =>
   staticFile(
-    `audio/recitation/alafasy-${String(surah).padStart(3, "0")}${String(ayah).padStart(3, "0")}.mp3`
+    `audio/recitation/${reciter}-${String(surah).padStart(3, "0")}${String(ayah).padStart(3, "0")}.mp3`
   );
 
 /** A frame count from milliseconds into a recording. */
@@ -60,22 +60,28 @@ export interface Recited {
   /** Frames the verse's card holds: until his last word ends, plus a
    *  pause; the next verse's recording starts right after. */
   hold: number;
+  /** Where he goes back and recites words again: the frame and the word. */
+  again?: readonly { at: number; word: number }[];
 }
 
 /** A letter of the Arabic script (not a mark such as «۞» or «ۚ»). */
 const ARABIC_LETTER = /(?=\p{Script=Arabic})\p{L}/u;
 
-const SEGMENTS: Readonly<Record<string, readonly (readonly number[])[]>> =
-  alafasySegments;
+type Segments = Readonly<Record<string, readonly (readonly number[])[]>>;
 
 /** A verse's word timings, failing loudly unless they cover its Arabic word
  *  for word. */
-export function recited(surah: number, ayah: number, arabic: string): Recited {
+export function recited(
+  surah: number,
+  ayah: number,
+  arabic: string,
+  timings: Segments = alafasySegments
+): Recited {
   const key = `${surah}:${ayah}`;
   const words = arabic.split(/\s+/u);
   const spoken = words.map((w) => ARABIC_LETTER.test(w));
   const count = spoken.filter(Boolean).length;
-  const segments = SEGMENTS[key];
+  const segments = timings[key];
   if (segments === undefined) {
     throw new Error(`No word timings for ${key}`);
   }
@@ -213,6 +219,20 @@ export function recitingAt(recite: Recite, t: number): number {
   return now;
 }
 
+/** The word he is on when he has gone back to repeat a phrase, or else the
+ *  last one started. */
+function litAt(recite: Recite, t: number, reached: number): number {
+  const into = t - recite.at;
+  const since = recite.verse.starts[reached] ?? 0;
+  let lit = reached;
+  for (const again of recite.verse.again ?? []) {
+    if (again.at <= into && again.at > since) {
+      lit = again.word;
+    }
+  }
+  return lit;
+}
+
 /** A card's Arabic as whole-word spans between the original spaces (so the
  *  letters join and the lines wrap exactly as in one string), coloured by
  *  where he is in the verse. */
@@ -236,7 +256,9 @@ function RecitedWords({
   if (own.length !== words.length || own.some((w, j) => w !== words[j])) {
     throw new Error(`${recite.verse.key}: the card's Arabic is not its words`);
   }
-  const now = Math.min(recitingAt(recite, t), first + words.length - 1);
+  const last = first + words.length - 1;
+  const reached = Math.min(recitingAt(recite, t), last);
+  const now = litAt(recite, t, reached);
   return (
     <>
       {words.map((word, j) => {
@@ -244,7 +266,7 @@ function RecitedWords({
         const style = recite.verse.spoken[i]
           ? i === now
             ? { color: RECITING_GOLD }
-            : i > now
+            : i > reached
               ? { opacity: TO_COME }
               : undefined
           : undefined;
