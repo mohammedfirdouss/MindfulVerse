@@ -1,9 +1,16 @@
 import { Composition } from "remotion";
 
+import { ANTS_DURATION, ANTS_FPS, AntWhoSpoke } from "./AntWhoSpoke";
 import { DAY_DURATION, DAY_FPS, DayInTheLife } from "./DayInTheLife";
 import { DEEPER_DURATION, DEEPER_FPS, DeeperLook } from "./DeeperLook";
 import { EXPLAINER_DURATION, EXPLAINER_FPS, Explainer } from "./Explainer";
 import { DURATION, FPS, HeartPromo } from "./HeartPromo";
+import { GROUPS_DURATION, GROUPS_FPS, InGroups } from "./InGroups";
+import {
+  ManWhoSaidIEarnedIt,
+  QARUN_DURATION,
+  QARUN_FPS,
+} from "./ManWhoSaidIEarnedIt";
 import {
   ONE_SURAH_DURATION,
   ONE_SURAH_FPS,
@@ -18,6 +25,8 @@ import {
   START_CIRCLE_FPS,
   StartACircle,
 } from "./StartACircle";
+import { GARDENS_DURATION, GARDENS_FPS, TwoGardens } from "./TwoGardens";
+import { HOUSE_DURATION, HOUSE_FPS, WeakestHouse } from "./WeakestHouse";
 import { WHATS_NEW_DURATION, WHATS_NEW_FPS, WhatsNew } from "./WhatsNew";
 
 export function Root() {
@@ -189,6 +198,50 @@ export function Root() {
         width={1080}
         height={1920}
         defaultProps={{ withNasheed: false }}
+      />
+      {/* In groups: Az-Zumar 39:71-73, captures from scripts/capture-groups.mjs. */}
+      <Composition
+        id="InGroups"
+        component={InGroups}
+        durationInFrames={GROUPS_DURATION}
+        fps={GROUPS_FPS}
+        width={1080}
+        height={1920}
+      />
+      {/* The weakest house: Al-Ankabut 29:41, episode 2 of the verse series. */}
+      <Composition
+        id="WeakestHouse"
+        component={WeakestHouse}
+        durationInFrames={HOUSE_DURATION}
+        fps={HOUSE_FPS}
+        width={1080}
+        height={1920}
+      />
+      {/* The ant who spoke: An-Naml 27:17-19, episode 3 of the verse series. */}
+      <Composition
+        id="AntWhoSpoke"
+        component={AntWhoSpoke}
+        durationInFrames={ANTS_DURATION}
+        fps={ANTS_FPS}
+        width={1080}
+        height={1920}
+      />
+      {/* Two gardens: Al-Kahf 18:32-42, episode 5 of the verse series. */}
+      <Composition
+        id="TwoGardens"
+        component={TwoGardens}
+        durationInFrames={GARDENS_DURATION}
+        fps={GARDENS_FPS}
+        width={1080}
+        height={1920}
+      />
+      <Composition
+        id="ManWhoSaidIEarnedIt"
+        component={ManWhoSaidIEarnedIt}
+        durationInFrames={QARUN_DURATION}
+        fps={QARUN_FPS}
+        width={1080}
+        height={1920}
       />
       {/* Passage by passage: the titled passage map in the reader. */}
       <Composition

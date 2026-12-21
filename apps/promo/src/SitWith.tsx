@@ -48,8 +48,9 @@ const SITE = "mindfulverse.app";
 
 const TRANSLATION_NOTE = "English translation by Talal Itani (ClearQuran)";
 
-/** Narration in the reference's spirit: large, centred, one phrase at a time. */
-function Narration({
+/** Narration in the reference's spirit: large, centred, one phrase at a time.
+ *  Shared with InGroups. */
+export function Narration({
   t,
   at = 8,
   top = 300,
@@ -86,7 +87,13 @@ function Narration({
   );
 }
 
-function Note({ children, top = 1858 }: { children: ReactNode; top?: number }) {
+export function Note({
+  children,
+  top = 1858,
+}: {
+  children: ReactNode;
+  top?: number;
+}) {
   return (
     <div
       style={{
@@ -107,7 +114,7 @@ function Note({ children, top = 1858 }: { children: ReactNode; top?: number }) {
 }
 
 /** A dark stage for the app screens, with a soft indigo glow behind. */
-function Stage({ children }: { children: ReactNode }) {
+export function Stage({ children }: { children: ReactNode }) {
   return (
     <AbsoluteFill
       style={{

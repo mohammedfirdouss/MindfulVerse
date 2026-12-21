@@ -5,16 +5,25 @@ import { AbsoluteFill } from "remotion";
 
 import { C, clothTile } from "../brand";
 
-/** Outside, at dusk: the dome and minaret against the sky, windows glowing. */
-export function MasjidOutside({ t, dim = 0 }: { t: number; dim?: number }) {
+const DUSK =
+  "linear-gradient(180deg, #141a46 0%, #2a3a8c 45%, #6b5a8e 72%, #c98f6b 100%)";
+const NIGHT =
+  "linear-gradient(180deg, #070918 0%, #0e1332 50%, #1b2559 82%, #2a2f5e 100%)";
+
+/** Outside, at dusk (or `night`): the dome and minaret against the sky,
+ *  windows glowing. */
+export function MasjidOutside({
+  t,
+  dim = 0,
+  night = false,
+}: {
+  t: number;
+  dim?: number;
+  night?: boolean;
+}) {
   const glow = 0.85 + Math.sin(t / 9) * 0.05;
   return (
-    <AbsoluteFill
-      style={{
-        background:
-          "linear-gradient(180deg, #141a46 0%, #2a3a8c 45%, #6b5a8e 72%, #c98f6b 100%)",
-      }}
-    >
+    <AbsoluteFill style={{ background: night ? NIGHT : DUSK }}>
       {[
         [140, 220],
         [860, 160],
