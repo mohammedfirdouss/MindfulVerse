@@ -12,8 +12,10 @@
 CREATE TABLE public.circle_reads (
   install_id UUID NOT NULL,
   circle_code TEXT NOT NULL REFERENCES public.circles(code) ON DELETE CASCADE,
+  -- 0 is the weekly portion; 1 to 30 are kept for juz in a khatm circle.
+  part SMALLINT NOT NULL DEFAULT 0 CHECK (part BETWEEN 0 AND 30),
   read_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  PRIMARY KEY (install_id, circle_code)
+  PRIMARY KEY (install_id, circle_code, part)
 );
 CREATE INDEX circle_reads_code ON public.circle_reads (circle_code);
 ALTER TABLE public.circle_reads ENABLE ROW LEVEL SECURITY;
@@ -31,7 +33,7 @@ BEGIN
   IF NEW.surah IS DISTINCT FROM OLD.surah
     OR NEW.verse IS DISTINCT FROM OLD.verse
     OR NEW.verse_end IS DISTINCT FROM OLD.verse_end THEN
-    DELETE FROM public.circle_reads WHERE circle_code = NEW.code;
+    DELETE FROM public.circle_reads WHERE circle_code = NEW.code AND part = 0;
   END IF;
   RETURN NEW;
 END;
@@ -59,7 +61,7 @@ AS $$
     coalesce(bool_or(m.install_id = p_install_id), false),
     c.surah, c.verse, c.verse_end
   FROM public.circles c
-  LEFT JOIN public.circle_reads r ON r.circle_code = c.code
+  LEFT JOIN public.circle_reads r ON r.circle_code = c.code AND r.part = 0
   LEFT JOIN public.circle_members m
     ON m.circle_code = r.circle_code
     AND m.install_id = r.install_id
@@ -109,10 +111,10 @@ BEGIN
       DO UPDATE SET last_seen = EXCLUDED.last_seen;
       INSERT INTO public.circle_reads (install_id, circle_code)
       VALUES (p_install_id, p_code)
-      ON CONFLICT (install_id, circle_code) DO NOTHING;
+      ON CONFLICT (install_id, circle_code, part) DO NOTHING;
     ELSE
       DELETE FROM public.circle_reads r
-      WHERE r.circle_code = p_code AND r.install_id = p_install_id;
+      WHERE r.circle_code = p_code AND r.install_id = p_install_id AND r.part = 0;
     END IF;
   END IF;
 
