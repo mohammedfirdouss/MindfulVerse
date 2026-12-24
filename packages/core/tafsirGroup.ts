@@ -43,11 +43,13 @@ function groupRange(group: readonly Ayah[]): string {
   return first === last ? first : `${first} to ${last}`;
 }
 
-/** "Ibn Kathir on 50:12 to 50:15", or "Ibn Kathir on 2:255". */
-export function tafsirHeading(group: readonly Ayah[]): string {
-  return group.length === 0
-    ? "Ibn Kathir"
-    : `Ibn Kathir on ${groupRange(group)}`;
+/** "Ibn Kathir on 50:12 to 50:15", or "Ibn Kathir on 2:255". `name` is the
+ *  scholar, for another tafsir. */
+export function tafsirHeading(
+  group: readonly Ayah[],
+  name = "Ibn Kathir"
+): string {
+  return group.length === 0 ? name : `${name} on ${groupRange(group)}`;
 }
 
 /** The line above a shared text, or null when it covers one verse. */

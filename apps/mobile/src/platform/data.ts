@@ -11,6 +11,9 @@ import type { ReadJson } from "@mindfulverse/core/data";
 import { Asset } from "expo-asset";
 import { File } from "expo-file-system";
 
+import { readRemoteJson } from "./remoteData";
+import { isRemotePath } from "./remotePaths";
+
 let manifest: Record<string, number> | undefined;
 
 function assetIdFor(path: string): number {
@@ -27,6 +30,10 @@ function assetIdFor(path: string): number {
 }
 
 export const readBundledJson: ReadJson = async (path) => {
+  // As-Sa'di's surahs aren't bundled: read from the website, then the phone.
+  if (isRemotePath(path)) {
+    return await readRemoteJson(path);
+  }
   const asset = Asset.fromModule(assetIdFor(path));
   if (!asset.localUri) {
     await asset.downloadAsync();

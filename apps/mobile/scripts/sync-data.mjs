@@ -25,10 +25,17 @@ const here = import.meta.dirname;
 const src = path.resolve(here, "../../web/public/data");
 const dest = path.resolve(here, "../assets/data");
 
+// Read from the website on first use instead (src/platform/remotePaths.ts):
+// as-Sa'di's Arabic tafsir is 5.7 MB that only some readers open.
+const REMOTE_DIRS = new Set(["tafsir-saadi"]);
+
 async function walk(dir, rel = "") {
   const out = [];
   for (const entry of await readdir(dir, { withFileTypes: true })) {
     const r = rel ? `${rel}/${entry.name}` : entry.name;
+    if (entry.isDirectory() && REMOTE_DIRS.has(r)) {
+      continue;
+    }
     if (entry.isDirectory()) {
       out.push(...(await walk(path.join(dir, entry.name), r)));
     } else if (entry.name.endsWith(".json")) {

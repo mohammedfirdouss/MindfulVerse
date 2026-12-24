@@ -29,6 +29,7 @@
     "./reminderTime": "./reminderTime.ts",
     "./sampleVerse": "./sampleVerse.ts",
     "./streakLine": "./streakLine.ts",
+    "./tafsirChoice": "./tafsirChoice.ts",
     "./tafsirCredit": "./tafsirCredit.ts",
     "./tafsirGroup": "./tafsirGroup.ts",
     "./sessionStatus": "./sessionStatus.ts",

@@ -46,6 +46,24 @@ export interface SurahMeta {
  *  as a map keyed by ayah number (string). Text is cleaned, verbatim (no rewriting). */
 export type SurahTafsir = Record<string, string>;
 
+/** One run of as-Sa'di's words: a string is his own text, a one-item array
+ *  is a quote: the Qur'an, a word from it, or the verse numbers a part
+ *  explains ("{285 ـ 286}"). */
+export type SaadiRun = string | [string];
+
+/** As-Sa'di on a group of verses explained together: its paragraphs, each a
+ *  list of runs, and at a surah's start the lines that introduce the surah
+ *  ("وهي مكية"). */
+export interface SaadiEntry {
+  intro?: SaadiRun[][];
+  text: SaadiRun[][];
+}
+
+/** As-Sa'di (Arabic) for one surah, served from /data/tafsir-saadi/{surah}.json
+ *  and keyed by the verse that starts each group. Verbatim; built by
+ *  scripts/saadi.mjs. */
+export type SurahSaadi = Record<string, SaadiEntry>;
+
 /** A surah's introduction (Maududi's Tafhim al-Qur'an). Served from /data/info/{n}.json. */
 export interface SurahInfo {
   surah: number;

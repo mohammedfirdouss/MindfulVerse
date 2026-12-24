@@ -10,6 +10,7 @@ import { DatabaseSync } from "node:sqlite";
 
 import { surahName, tidyIntroduction } from "./data-corrections.mjs";
 import { replaceData } from "./replace-data.mjs";
+import { writeSaadi } from "./saadi.mjs";
 
 const __dirname = import.meta.dirname;
 const ROOT = path.resolve(__dirname, "..");
@@ -232,6 +233,17 @@ function build(dir) {
       JSON.stringify(map)
     );
   }
+
+  // ---- tafsir-saadi/{surah}.json + tafsir-saadi-index.json ----
+  // QUL resource 308, version 1697223173: tafsir-as-saadi.json from
+  // https://qul.tarteel.ai/resources/tafsir/tafsir-as-saadi-arabic
+  const saadi = writeSaadi(
+    readJSON(path.join(QUL, "Tafsirs", "tafsir-as-saadi-308.json")),
+    dir
+  );
+  console.log(
+    `as-Sa'di: ${(saadi.bytes / 1024 / 1024).toFixed(1)} MB, ${saadi.groups} groups`
+  );
 
   // ---- info/{surah}.json ----
   const surahInfo = readJSON(

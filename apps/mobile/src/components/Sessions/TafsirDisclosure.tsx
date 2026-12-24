@@ -4,26 +4,71 @@ import { commentaryParagraphs } from "@mindfulverse/core/commentaryText";
 // rest one tap away, so a session stays guided rather than like homework.
 import {
   loadSurahAyahs,
+  loadSurahSaadi,
   loadSurahTafsir,
   parseVerseKey,
 } from "@mindfulverse/core/data";
-import { TAFSIR_CREDIT } from "@mindfulverse/core/tafsirCredit";
+import type { TafsirChoice } from "@mindfulverse/core/tafsirChoice";
+import { SAADI_CREDIT, TAFSIR_CREDIT } from "@mindfulverse/core/tafsirCredit";
 import { tafsirGroup, tafsirHeading } from "@mindfulverse/core/tafsirGroup";
-import type { Ayah } from "@mindfulverse/core/types";
-import { useState } from "react";
+import type { Ayah, SaadiEntry } from "@mindfulverse/core/types";
+import { useRef, useState } from "react";
 import { View } from "react-native";
 
 import { space, useTheme } from "../../theme";
-import { Star, Text } from "../../ui";
+import { Star, Text, UnderlineTabs } from "../../ui";
 import { ActionLink } from "../Reader/ActionLink";
+import { SaadiText } from "../Reader/SaadiText";
+import {
+  TAFSIR_CHOICES,
+  tafsirName,
+  useTafsirChoice,
+} from "../Reader/tafsirChoice";
 import { TafsirGroup } from "../Reader/TafsirGroup";
 import { excerptCount } from "./logic";
 
-interface TafsirEntry {
+type TafsirEntry = {
   verseKey: string;
   /** The verses the commentary explains together, this one included. */
   group: Ayah[];
-  text: string;
+} & ({ text: string } | { saadi: SaadiEntry });
+
+/** The step's commentary in the chosen tafsir, each passage once: two
+ *  verses of one passage share an entry. */
+async function loadEntries(
+  verseKeys: string[],
+  choice: TafsirChoice
+): Promise<TafsirEntry[]> {
+  const surahs = [...new Set(verseKeys.map((vk) => parseVerseKey(vk).surah))];
+  const loader = choice === "saadi" ? loadSurahSaadi : loadSurahTafsir;
+  const maps: Record<string, string | SaadiEntry>[] = await Promise.all(
+    surahs.map((s) => loader(s))
+  );
+  const bySurah = new Map(surahs.map((s, i) => [s, maps[i]]));
+  const whole = await Promise.all(surahs.map((s) => loadSurahAyahs(s)));
+  const ayahsOf = new Map(surahs.map((s, i) => [s, whole[i]]));
+  const entries: TafsirEntry[] = [];
+  const shown = new Set<string>();
+  for (const vk of verseKeys) {
+    const { surah, ayah } = parseVerseKey(vk);
+    const map = bySurah.get(surah) ?? {};
+    const indexed = Object.keys(map)
+      .map(Number)
+      .sort((a, b) => a - b);
+    const group = tafsirGroup(indexed, ayahsOf.get(surah) ?? [], ayah);
+    const id = group[0]?.verseKey;
+    const value = id ? map[String(group[0].ayah)] : undefined;
+    if (!id || !value || shown.has(id)) {
+      continue;
+    }
+    shown.add(id);
+    entries.push(
+      typeof value === "string"
+        ? { group, text: value, verseKey: vk }
+        : { group, saadi: value, verseKey: vk }
+    );
+  }
+  return entries;
 }
 
 type TafsirStatus =
@@ -66,37 +111,23 @@ export function TafsirDisclosure({
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<TafsirStatus>({ kind: "idle" });
+  const [choice, setChoice] = useTafsirChoice();
+  // Only the latest request may show: switching tafsir mid-load drops the
+  // earlier one.
+  const latest = useRef(0);
 
-  async function load() {
+  async function load(which: TafsirChoice) {
+    latest.current += 1;
+    const mine = latest.current;
     setStatus({ kind: "loading" });
+    let next: TafsirStatus;
     try {
-      const surahs = [
-        ...new Set(verseKeys.map((vk) => parseVerseKey(vk).surah)),
-      ];
-      const maps = await Promise.all(surahs.map((s) => loadSurahTafsir(s)));
-      const bySurah = new Map(surahs.map((s, i) => [s, maps[i]]));
-      const whole = await Promise.all(surahs.map((s) => loadSurahAyahs(s)));
-      const ayahsOf = new Map(surahs.map((s, i) => [s, whole[i]]));
-      const entries: TafsirEntry[] = [];
-      // Two verses of one passage share an entry; show it once.
-      const shown = new Set<string>();
-      for (const vk of verseKeys) {
-        const { surah, ayah } = parseVerseKey(vk);
-        const map = bySurah.get(surah) ?? {};
-        const indexed = Object.keys(map)
-          .map(Number)
-          .sort((a, b) => a - b);
-        const group = tafsirGroup(indexed, ayahsOf.get(surah) ?? [], ayah);
-        const id = group[0]?.verseKey;
-        const text = id && map[String(group[0].ayah)];
-        if (text && !shown.has(id)) {
-          shown.add(id);
-          entries.push({ group, text, verseKey: vk });
-        }
-      }
-      setStatus({ entries, kind: "ready" });
+      next = { entries: await loadEntries(verseKeys, which), kind: "ready" };
     } catch {
-      setStatus({ kind: "error" });
+      next = { kind: "error" };
+    }
+    if (mine === latest.current) {
+      setStatus(next);
     }
   }
 
@@ -104,8 +135,13 @@ export function TafsirDisclosure({
     const next = !open;
     setOpen(next);
     if (next && (status.kind === "idle" || status.kind === "error")) {
-      void load();
+      void load(choice);
     }
+  }
+
+  function choose(next: TafsirChoice) {
+    setChoice(next);
+    void load(next);
   }
 
   return (
@@ -127,15 +163,29 @@ export function TafsirDisclosure({
             paddingVertical: space.md,
           }}
         >
+          <UnderlineTabs
+            label="Tafsir"
+            options={TAFSIR_CHOICES}
+            value={choice}
+            onChange={choose}
+          />
           {status.kind === "loading" || status.kind === "idle" ? (
             <Text variant="muted" accessibilityLiveRegion="polite">
               Fetching the commentary…
             </Text>
           ) : null}
           {status.kind === "error" ? (
-            <Text variant="muted">
-              The commentary isn’t available right now.
-            </Text>
+            <View style={{ alignItems: "flex-start", gap: space.xs }}>
+              <Text variant="muted">
+                The commentary isn’t available offline yet. Try again when
+                you’re connected.
+              </Text>
+              <ActionLink
+                title="Try again"
+                onPress={() => void load(choice)}
+                style={{ justifyContent: "center", minHeight: 44 }}
+              />
+            </View>
           ) : null}
           {status.kind === "ready" && status.entries.length === 0 ? (
             <Text variant="muted">
@@ -166,7 +216,7 @@ export function TafsirDisclosure({
                       </View>
                       <Text variant="eyebrow" style={{ flex: 1 }}>
                         {name ? `${name}, ` : ""}
-                        {tafsirHeading(e.group)}
+                        {tafsirHeading(e.group, tafsirName(choice))}
                       </Text>
                     </View>
                     {e.group.every((a) =>
@@ -174,14 +224,18 @@ export function TafsirDisclosure({
                     ) ? null : (
                       <TafsirGroup group={e.group} />
                     )}
-                    <TafsirExcerpt text={e.text} />
+                    {"saadi" in e ? (
+                      <SaadiText entry={e.saadi} excerpt />
+                    ) : (
+                      <TafsirExcerpt text={e.text} />
+                    )}
                   </View>
                 );
               })
             : null}
           {status.kind === "ready" && status.entries.length > 0 ? (
             <Text variant="muted" style={{ fontSize: 14, lineHeight: 21 }}>
-              {TAFSIR_CREDIT}
+              {choice === "saadi" ? SAADI_CREDIT : TAFSIR_CREDIT}
             </Text>
           ) : null}
         </View>

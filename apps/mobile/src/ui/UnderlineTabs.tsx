@@ -26,6 +26,9 @@ export function UnderlineTabs<T extends string | number>({
         borderBottomColor: colors.lineStrong,
         borderBottomWidth: 1,
         flexDirection: "row",
+        // At the largest text sizes a long name gets its own line instead of
+        // breaking mid-word.
+        flexWrap: "wrap",
       }}
     >
       {options.map((o) => {

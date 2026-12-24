@@ -11,6 +11,7 @@ import type {
   SurahInfo,
   SurahMeta,
   SurahBrief,
+  SurahSaadi,
   SurahTafsir,
   SurahWords,
   Theme,
@@ -36,10 +37,11 @@ const cache = new Map<string, Promise<unknown>>();
 
 // Tafsir files are the big ones (up to ~1 MB of text per surah) and are read
 // one surah at a time, so keep only the most recently used few in memory.
+// Ibn Kathir and as-Sa'di share the one budget.
 // Insertion order of this Map is the LRU order (oldest first).
 export const TAFSIR_CACHE_SURAHS = 3;
 const tafsirLru = new Map<string, true>();
-const isTafsir = (path: string) => path.startsWith("tafsir/");
+const isTafsir = (path: string) => /^tafsir(?:-saadi)?\//u.test(path);
 
 function touchTafsir(path: string): void {
   tafsirLru.delete(path);
@@ -85,6 +87,14 @@ export const loadSurahAyahs = (surah: number) =>
 
 export const loadSurahTafsir = (surah: number) =>
   getJson<SurahTafsir>(`tafsir/${surah}.json`);
+
+/** As-Sa'di's Arabic tafsir for one surah (up to ~490KB). */
+export const loadSurahSaadi = (surah: number) =>
+  getJson<SurahSaadi>(`tafsir-saadi/${surah}.json`);
+
+/** Per surah, the ayahs that start an as-Sa'di group (~6KB). */
+export const loadSaadiIndex = () =>
+  getJson<Record<string, number[]>>("tafsir-saadi-index.json");
 
 /** Maududi's introduction to a surah (a few KB each). */
 export const loadSurahInfo = (surah: number) =>

@@ -92,6 +92,11 @@ describe("the words are exactly the approved ones", () => {
       "2c20f9591dba23e5da076ac36b80058eb6ef50c5b1f7bfea17c17e5839c8bdca",
     ],
     [
+      "as-Sa'di",
+      () => rows("tafsir-saadi"),
+      "96d2293acfd750200868ee4f6e2e6c1fb8889ae85f3cb04d19aa2a338a994498",
+    ],
+    [
       "Al-Mukhtasar",
       () => rows("brief"),
       "038233dc93565133a88dcef365039447d124c4bf656f573105eef5ee6dfd1067",
@@ -237,6 +242,21 @@ describe("every verse reference exists", () => {
           .map(Number)
           .sort((a, b) => a - b)
       );
+      expect(unknownKeys(listed.map((a) => `${i + 1}:${a}`))).toStrictEqual([]);
+    }
+  });
+
+  it("in the as-Sa'di index, which matches its files", () => {
+    const index = read("tafsir-saadi-index.json");
+    for (const [i, map] of perSurah("tafsir-saadi").entries()) {
+      const listed = index[i + 1];
+      expect(listed).toStrictEqual(
+        Object.keys(map)
+          .map(Number)
+          .sort((a, b) => a - b)
+      );
+      // Every verse has an entry at or before it.
+      expect(listed[0]).toBe(1);
       expect(unknownKeys(listed.map((a) => `${i + 1}:${a}`))).toStrictEqual([]);
     }
   });
