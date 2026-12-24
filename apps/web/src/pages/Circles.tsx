@@ -3,12 +3,14 @@ import {
   currentPassage,
   DISCUSSION_QUESTIONS,
   nextPassage,
+  portionVerseKeys,
   surahFinished,
   surahPassages,
 } from "@mindfulverse/core/circlePortion";
 import type { Passage } from "@mindfulverse/core/circlePortion";
 import {
   CIRCLE_NAME_MAX,
+  circleMembersLine,
   circlesFull,
   clearClosedCircleNames,
   closedCircleNote,
@@ -31,17 +33,19 @@ import { loadSurahs, loadThemes } from "@mindfulverse/core/data";
 import { passageLine } from "@mindfulverse/core/surahReflection";
 import { useAccount } from "@mindfulverse/core/sync/auth";
 import type { SurahMeta } from "@mindfulverse/core/types";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Link } from "react-router-dom";
 
 import { ChevronIcon } from "../components/Adire";
 import Cartouche from "../components/Cartouche";
-import CircleCount from "../components/CircleCount";
 import CirclePassages from "../components/CirclePassages";
 import CircleQr from "../components/CircleQr";
+import CircleRead from "../components/CircleRead";
 import MainAction from "../components/MainAction";
 import { StarMark } from "../components/Star";
+import TafsirDisclosure from "../components/TafsirDisclosure";
+import { useCircleCounts } from "../lib/useCircleCounts";
 import {
   checkCircleForm,
   CIRCLES_INTRO,
@@ -341,6 +345,17 @@ function CircleCard({
   const place = passagePlace(stops, circle);
   const passage = currentPassage(surahPassageList, circle);
   const next = owned ? nextPassage(surahPassageList, circle, ayahCount) : null;
+  const counts = useCircleCounts(circle.code, { withReads: true });
+  const countLine = circleMembersLine(
+    circle.name,
+    counts.members,
+    counts.reflected
+  );
+  const verseKeys = portionVerseKeys(circle);
+  const surahNames = useMemo(
+    () => new Map([...surahs].map(([n, s]) => [n, s.name])),
+    [surahs]
+  );
 
   useEffect(() => {
     let active = true;
@@ -422,7 +437,23 @@ function CircleCard({
       {place !== null && (
         <CirclePassages current={place} total={stops.length} />
       )}
-      <CircleCount code={circle.code} name={circle.name} />
+      {countLine && <p className="circle-count">{countLine}</p>}
+      <CircleRead
+        circle={circle}
+        joined={joined}
+        members={counts.members}
+        reads={counts.reads}
+        onReads={(reads) => counts.setReads(reads)}
+      />
+      {verseKeys.length > 0 && (
+        <div className="circle-commentary">
+          <TafsirDisclosure
+            key={verseKeys.join(",")}
+            verseKeys={verseKeys}
+            surahNames={surahNames}
+          />
+        </div>
+      )}
       {finished.length > 0 && (
         <p className="circle-count">
           Read together: {finished.map((n) => nameOf(surahs, n)).join(", ")}

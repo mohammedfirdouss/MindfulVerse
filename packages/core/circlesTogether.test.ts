@@ -13,6 +13,7 @@ import {
   nextPassage,
   surahFinished,
   portionLabel,
+  portionVerseKeys,
   coveredPassages,
   surahPassages,
 } from "./circlePortion";
@@ -456,5 +457,22 @@ describe(surahFinished, () => {
       surahFinished({ surah: 18, verse: null, verseEnd: null }, 110)
     ).toBeFalsy();
     expect(surahFinished({ surah: 103, verse: 1, verseEnd: 3 })).toBeFalsy();
+  });
+});
+
+describe(portionVerseKeys, () => {
+  it("lists every verse of the week, for its commentary", () => {
+    expect(
+      portionVerseKeys({ surah: 67, verse: 1, verseEnd: 4 })
+    ).toStrictEqual(["67:1", "67:2", "67:3", "67:4"]);
+    expect(
+      portionVerseKeys({ surah: 18, verse: 10, verseEnd: null })
+    ).toStrictEqual(["18:10"]);
+  });
+
+  it("is empty for a whole-surah circle", () => {
+    expect(
+      portionVerseKeys({ surah: 36, verse: null, verseEnd: null })
+    ).toStrictEqual([]);
   });
 });

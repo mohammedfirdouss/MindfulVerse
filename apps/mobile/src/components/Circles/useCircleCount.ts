@@ -1,7 +1,10 @@
 // The anonymous "5 in <circle>, 3 reflected this week." line (no name where
-// the circle is already named above it), fetched when the screen gains focus,
-// at most once every two minutes per circle; in between the last answer is
-// shown. Null while loading, on error, or when neither count reaches two.
+// the circle is already named above it), and on the Circles screen how many
+// have read this week's verses, fetched when the screen gains focus, at most
+// once every two minutes per circle; in between the last answer is shown.
+// Null while loading, on error, or when neither count reaches two.
+import { fetchCircleReads } from "@mindfulverse/core/circleReads";
+import type { CircleReads } from "@mindfulverse/core/circleReads";
 import {
   fetchCircleMemberCount,
   fetchCircleWeekCount,
@@ -13,16 +16,19 @@ import { useCallback, useState } from "react";
 import { circleCountText } from "../Home/weekModel";
 import { createThrottle } from "./throttle";
 
-interface Counts {
+export interface CircleCounts {
   members: number | null;
   reflected: number | null;
 }
 
 // Shared by every screen showing a count, so Home and Circles don't each ask.
 const throttle = createThrottle();
-const lastCounts = new Map<string, Promise<Counts>>();
+const lastCounts = new Map<string, Promise<CircleCounts>>();
+// The read count is asked for only where the tick is, with its own throttle.
+const readsThrottle = createThrottle();
+const lastReads = new Map<string, Promise<CircleReads | null>>();
 
-async function fetchCounts(code: string): Promise<Counts> {
+async function fetchCounts(code: string): Promise<CircleCounts> {
   const [members, reflected] = await Promise.all([
     fetchCircleMemberCount(code),
     fetchCircleWeekCount(code),
@@ -30,39 +36,69 @@ async function fetchCounts(code: string): Promise<Counts> {
   return { members, reflected };
 }
 
-export function useCircleCountLine(
-  circle: Pick<Circle, "code" | "name"> | null,
-  { named = true }: { named?: boolean } = {}
-): string | null {
-  const code = circle?.code ?? null;
-  const [counts, setCounts] = useState<{ code: string } & Counts>();
+/** Asks for `code` through `cache` when `due`, then shows the last answer. */
+function useThrottled<T>(
+  code: string | null,
+  due: (key: string, now: number) => boolean,
+  cache: Map<string, Promise<T>>,
+  fetch: (code: string) => Promise<T>
+): [{ code: string; value: T } | undefined, (value: T) => void] {
+  const [got, setGot] = useState<{ code: string; value: T }>();
 
   useFocusEffect(
     useCallback(() => {
       if (!code) {
         return;
       }
-      if (throttle.due(code, Date.now())) {
-        lastCounts.set(code, fetchCounts(code));
+      if (due(code, Date.now())) {
+        cache.set(code, fetch(code));
       }
       let alive = true;
-      void lastCounts.get(code)?.then((c) => {
+      void cache.get(code)?.then((value) => {
         if (alive) {
-          setCounts({ code, ...c });
+          setGot({ code, value });
         }
       });
       return () => {
         alive = false;
       };
-    }, [code])
+    }, [code, due, cache, fetch])
   );
 
-  // A count fetched for a previous circle is never shown for this one.
-  const fresh = counts?.code === code ? counts : undefined;
-  return circleCountText(
-    circle,
-    fresh?.members ?? null,
-    fresh?.reflected ?? null,
-    named
+  const set = useCallback(
+    (value: T) => {
+      if (code) {
+        cache.set(code, Promise.resolve(value));
+        setGot({ code, value });
+      }
+    },
+    [code, cache]
   );
+  // An answer fetched for a previous circle is never shown for this one.
+  return [got?.code === code ? got : undefined, set];
+}
+
+const countsDue = throttle.due;
+const readsDue = readsThrottle.due;
+
+export function useCircleCounts(code: string | null): CircleCounts {
+  const [got] = useThrottled(code, countsDue, lastCounts, fetchCounts);
+  return got?.value ?? { members: null, reflected: null };
+}
+
+/** How many have read this week's verses, and a way to show the count a tick
+ *  answered with. Null where the server doesn't have it yet. */
+export function useCircleReads(
+  code: string | null
+): [CircleReads | null, (reads: CircleReads) => void] {
+  const [got, set] = useThrottled(code, readsDue, lastReads, fetchCircleReads);
+  return [got?.value ?? null, set];
+}
+
+export function useCircleCountLine(
+  circle: Pick<Circle, "code" | "name"> | null,
+  { named = true }: { named?: boolean } = {}
+): string | null {
+  const { members, reflected } = useCircleCounts(circle?.code ?? null);
+  return circleCountText(circle, members, reflected, named);
 }
