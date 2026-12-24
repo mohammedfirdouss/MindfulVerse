@@ -59,3 +59,14 @@ It reuses `src/threeKit.tsx` and the same screens, plus the journal page (`surah
 npm run render:explainer -w @mindfulverse/promo          # out/explainer.mp4
 npm run render:explainer:silent -w @mindfulverse/promo   # out/explainer-silent.mp4
 ```
+
+## TafsirSaadi (29 s, 9:16, night crickets)
+
+As-Sa’di's Arabic tafsir beside Ibn Kathir: Ayat al-Kursi (2:255) in the reader, its Deeper look in Ibn Kathir, a tap on the As-Sa’di tab and his Arabic coming in from the right, a slow scroll through his words, the passage he explains together at 44:43 to 44:50, the same tabs in surah Tadabbur on the phone and a theme session on the website, then his credit and "Read it in MindfulVerse". Scene lengths live in `LENGTHS` in `src/TafsirSaadi.tsx`.
+
+Its screens are in `public/screens/tafsir`, with measured positions in `layout.json`, captured by `scripts/capture-tafsir.mjs` from the running app with no account and no user data. Every word of Qur'an, translation and tafsir is the app's own capture; the video only adds the tap, the reveal and the scroll. The credits are read from `packages/core/tafsirCredit.ts`, so they always match the app: Ibn Kathir's while his text shows, as-Sa’di's (QuranEnc through QUL) while his does, and the translation credit with English verses.
+
+```bash
+npm run capture:tafsir -w @mindfulverse/promo   # needs the web preview on port 4197
+npm run render:tafsir -w @mindfulverse/promo    # out/tafsir-saadi.mp4
+```
