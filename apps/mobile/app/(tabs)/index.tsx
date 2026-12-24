@@ -1,4 +1,8 @@
-import { homeCircle, khatmToday } from "@mindfulverse/core/circleKhatm";
+import {
+  homeCircle,
+  homeJoined,
+  khatmToday,
+} from "@mindfulverse/core/circleKhatm";
 import {
   getJoinedCircle,
   getJoinedCircles,
@@ -227,10 +231,15 @@ export default function Home() {
       />
 
       <SurahLead
-        lead={chooseLead(deeper, circleSurah, joined, {
-          joinedAll: getJoinedCircles(),
-          today: khatmToday(),
-        })}
+        lead={chooseLead(
+          deeper,
+          circleSurah,
+          homeJoined(joined, getJoinedCircles(), khatmToday()),
+          {
+            joinedAll: getJoinedCircles(),
+            today: khatmToday(),
+          }
+        )}
         surahs={surahs}
         marks={marks}
         surahNames={surahNames}

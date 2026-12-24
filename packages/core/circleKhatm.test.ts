@@ -272,6 +272,10 @@ describe("Home's circle", () => {
     expect(homeCircle(surah, [surah, khatm], "2027-02-01")).toBe(surah);
     expect(homeCircle(surah, [surah, khatm], "2027-03-10")).toBe(surah);
     expect(homeCircle(null, [], "2027-02-11")).toBeNull();
+    // A finished khatm circle joined first steps aside for the surah circle.
+    expect(homeCircle(khatm, [khatm, surah], "2027-03-10")).toBe(surah);
+    expect(homeCircle(khatm, [khatm], "2027-03-10")).toBeNull();
+    expect(homeCircle(khatm, [khatm, surah], "2027-02-01")).toBe(khatm);
   });
 });
 

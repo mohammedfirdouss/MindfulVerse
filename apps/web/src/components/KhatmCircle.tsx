@@ -36,10 +36,21 @@ import { useJuzCounts } from "../lib/useJuzCounts";
 import KhatmStars from "./KhatmStars";
 import { StarMark } from "./Star";
 
-/** Today's date, moving on when a page left open overnight is seen again. */
+/** Today's date. Moves on at local midnight, and when a page left open
+ *  overnight is seen again. */
 export function useKhatmToday(): string {
   const [day, setDay] = useState(khatmToday);
   useEffect(() => onConnectionOrTabBack(() => setDay(khatmToday())), []);
+  useEffect(() => {
+    const now = new Date();
+    const midnight = new Date(now);
+    midnight.setHours(24, 0, 1, 0);
+    const timer = setTimeout(
+      () => setDay(khatmToday()),
+      midnight.getTime() - now.getTime()
+    );
+    return () => clearTimeout(timer);
+  }, [day]);
   return day;
 }
 

@@ -4,6 +4,7 @@ import {
   KHATM_PLAN_LINE,
   KHATM_WAITS_LINE,
   homeCircle,
+  homeJoined,
   khatmDayLine,
   khatmLeadCircle,
   khatmRunning,
@@ -133,13 +134,14 @@ function SurahLead({
   const today = useKhatmToday();
   const khatm = khatmLeadCircle(getJoinedCircles(), today);
   const running = khatm !== null && khatmRunning(khatm, today);
-  const joinedSurah = joined && !isKhatmCircle(joined) ? joined : null;
+  const yours = homeJoined(joined, getJoinedCircles(), today);
+  const joinedSurah = yours && !isKhatmCircle(yours) ? yours : null;
   const lead = chooseLead({
     circleSurah: circle !== null,
     inProgress: current !== null,
     joinedCircle: joinedSurah !== null,
     khatmRunning: running,
-    khatmSoon: khatm !== null && joined?.code === khatm.code,
+    khatmSoon: khatm !== null && yours?.code === khatm.code,
   });
   if (lead === "khatm" && khatm) {
     return <KhatmLead circle={khatm} today={today} />;

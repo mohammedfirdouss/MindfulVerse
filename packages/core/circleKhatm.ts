@@ -154,7 +154,26 @@ export function homeCircle(
   today: string
 ): Circle | null {
   const khatm = khatmLeadCircle(joined, today);
-  return khatm && khatmRunning(khatm, today) ? khatm : primary;
+  return khatm && khatmRunning(khatm, today)
+    ? khatm
+    : homeJoined(primary, joined, today);
+}
+
+/** The joined circle Home treats as "your circle". A khatm circle whose 30
+ *  days are over steps aside for the first surah circle joined, if any. */
+export function homeJoined(
+  primary: Circle | null,
+  joined: Circle[],
+  today: string
+): Circle | null {
+  if (
+    primary &&
+    isKhatmCircle(primary) &&
+    khatmDay(primary.startDay, today) > KHATM_CIRCLE_DAYS
+  ) {
+    return joined.find((c) => !isKhatmCircle(c)) ?? null;
+  }
+  return primary;
 }
 
 // ---- Lines ----
