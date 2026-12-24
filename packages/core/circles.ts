@@ -6,10 +6,13 @@
 // circle code and local date, for an anonymous weekly count, and membership is
 // counted by install id alone. A device can be in up to three circles; the
 // first is the one Home leads with. All of it is cached so Home works offline.
+// A khatm circle (20270105100000_khatm-circles.sql) reads the whole Qur'an, a
+// juz a day from its start day, and has no surah; see circleKhatm.ts.
 import { clearCircleSurah, parseSurahNumber } from "./circleSurah";
 import { isDuplicateKeyError } from "./dbErrors";
 import { getInstallId, localDay } from "./installId";
 import { onEntryAdded } from "./journal";
+import { validDay } from "./khatm";
 import { backend } from "./sync/backend";
 import type { JournalEntry } from "./types";
 
@@ -19,26 +22,65 @@ export const CIRCLE_CODE_LENGTH = 6;
 export const CIRCLE_NAME_MAX = 40;
 export const CIRCLE_VERSE_MAX = 286;
 
-export interface Circle {
+/** The one plan a circle can have: the whole Qur'an, a juz a day for 30
+ *  days. Must match the SQL CHECK. */
+export const KHATM_PLAN = "khatm30";
+export type CirclePlan = typeof KHATM_PLAN;
+
+interface CircleBase {
   code: string;
   name: string;
+  /** Epoch ms of the owner's last change. */
+  updatedAt: number;
+}
+
+/** A circle reading one surah, a portion a week. */
+export interface SurahCircle extends CircleBase {
+  plan: null;
   surah: number;
   verse: number | null;
   /** Last verse of this week's portion; null for a single focus verse or the
    *  whole surah. Only set alongside verse, and never before it. */
   verseEnd: number | null;
-  /** Epoch ms of the owner's last change. */
-  updatedAt: number;
+  startDay: null;
 }
 
-export interface CircleDraft {
+/** A circle reading the whole Qur'an, a juz a day from `startDay`. */
+export interface KhatmCircle extends CircleBase {
+  plan: CirclePlan;
+  surah: null;
+  verse: null;
+  verseEnd: null;
+  /** Day 1, as "YYYY-MM-DD", the same date wherever a member is. */
+  startDay: string;
+}
+
+export type Circle = SurahCircle | KhatmCircle;
+
+export const isKhatmCircle = (circle: Circle): circle is KhatmCircle =>
+  circle.plan === KHATM_PLAN;
+
+export interface SurahCircleDraft {
   name: string;
   surah: number;
   verse?: number | null;
   verseEnd?: number | null;
+  plan?: null;
 }
 
-export type CirclePatch = Partial<CircleDraft>;
+export interface KhatmCircleDraft {
+  name: string;
+  plan: CirclePlan;
+  startDay: string;
+}
+
+export type CircleDraft = SurahCircleDraft | KhatmCircleDraft;
+
+/** A change to a circle. A surah circle's surah and portion, or a khatm
+ *  circle's start day; the kind of circle never changes. */
+export type CirclePatch = Partial<Omit<SurahCircleDraft, "plan">> & {
+  startDay?: string;
+};
 
 export type CircleErrorKind =
   | "invalid"
@@ -83,7 +125,10 @@ const SURAH_DIGITS = /^\d{1,3}$/u;
 const BYTE_RANGE = 256;
 const MAX_CREATE_ATTEMPTS = 3;
 const LIST_LIMIT = 50;
-const COLUMNS = "code, name, surah, verse, verse_end, updated_at";
+// Every column, so a server without plan and start_day yet still answers and
+// its circles read as surah circles.
+const COLUMNS = "*";
+const DAY_PREFIX = /^\d{4}-\d{2}-\d{2}/u;
 
 export function isCircleCode(raw: unknown): raw is string {
   return typeof raw === "string" && CODE_PATTERN.test(raw);
@@ -179,21 +224,30 @@ export function newCircleCode(
 export interface CircleRow {
   code: string;
   name: string;
-  surah: number;
+  surah: number | null;
   verse: number | null;
   verse_end?: number | null;
+  /** Missing on a server from before khatm circles. */
+  plan?: string | null;
+  start_day?: string | null;
   updated_at: string;
 }
 
+/** A surah circle leaves plan and start_day out, so it can still be made on
+ *  a server from before khatm circles. */
 export interface CircleInsert {
   code: string;
   name: string;
-  surah: number;
+  surah: number | null;
   verse: number | null;
   verse_end: number | null;
+  plan?: CirclePlan;
+  start_day?: string;
 }
 
-export type CircleUpdate = Partial<Omit<CircleInsert, "code">>;
+export type CircleUpdate = Partial<
+  Omit<CircleInsert, "code" | "plan" | "start_day">
+> & { start_day?: string };
 
 interface ApiResponse<T> {
   data: T | null;
@@ -240,22 +294,52 @@ export const serverCircleApi: CircleApi = {
   },
 };
 
+/** "2027-02-08" from a date column, or null when it isn't a real day. */
+export function parseStartDay(raw: unknown): string | null {
+  const day = typeof raw === "string" ? DAY_PREFIX.exec(raw)?.[0] : undefined;
+  return day !== undefined && validDay(day) ? day : null;
+}
+
 export function circleFromRow(row: unknown): Circle | null {
   const r = row as Partial<CircleRow> | null;
   const code = r?.code;
   const name = normalizeName(r?.name);
-  const surah = parseSurahNumber(r?.surah);
-  if (!isCircleCode(code) || name === null || surah === null) {
+  if (!isCircleCode(code) || name === null) {
     return null;
   }
-  const updatedAt = Date.parse(String(r?.updated_at ?? ""));
+  const parsedAt = Date.parse(String(r?.updated_at ?? ""));
+  const updatedAt = Number.isFinite(parsedAt) ? parsedAt : 0;
+  const plan = r?.plan ?? null;
+  if (plan !== null) {
+    // A plan this app doesn't know yet is left out, not shown as something
+    // else.
+    const startDay = parseStartDay(r?.start_day);
+    return plan === KHATM_PLAN && startDay !== null
+      ? {
+          code,
+          name,
+          plan: KHATM_PLAN,
+          startDay,
+          surah: null,
+          updatedAt,
+          verse: null,
+          verseEnd: null,
+        }
+      : null;
+  }
+  const surah = parseSurahNumber(r?.surah);
+  if (surah === null) {
+    return null;
+  }
   const verse = parseVerseNumber(r?.verse);
   const end = parseVerseNumber(r?.verse_end);
   return {
     code,
     name,
+    plan: null,
+    startDay: null,
     surah,
-    updatedAt: Number.isFinite(updatedAt) ? updatedAt : 0,
+    updatedAt,
     verse,
     verseEnd: verse !== null && end !== null && end >= verse ? end : null,
   };
@@ -329,6 +413,23 @@ function validateDraft(
   draft: CircleDraft
 ): CircleResult<Omit<CircleInsert, "code">> {
   const name = normalizeName(draft.name);
+  if (draft.plan === KHATM_PLAN) {
+    const startDay = parseStartDay(draft.startDay);
+    if (name === null || startDay === null) {
+      return fail(circleError("invalid"));
+    }
+    return {
+      ok: true,
+      value: {
+        name,
+        plan: KHATM_PLAN,
+        start_day: startDay,
+        surah: null,
+        verse: null,
+        verse_end: null,
+      },
+    };
+  }
   const surah = parseSurahNumber(draft.surah);
   const portion = checkPortion(draft.verse, draft.verseEnd);
   if (name === null || surah === null || portion === null) {
@@ -403,6 +504,13 @@ export async function updateCircle(
     }
     update.verse = portion.verse;
     update.verse_end = portion.verse_end;
+  }
+  if (patch.startDay !== undefined) {
+    const startDay = parseStartDay(patch.startDay);
+    if (startDay === null) {
+      return fail(circleError("invalid"));
+    }
+    update.start_day = startDay;
   }
   try {
     const { data, error } = await api.update(code, update);
@@ -516,6 +624,7 @@ function fromStored(raw: unknown): Circle | null {
   }
   const circle = circleFromRow({
     ...parsed,
+    start_day: parsed.startDay,
     updated_at: null,
     verse_end: parsed.verseEnd,
   });
@@ -639,6 +748,8 @@ export function leaveCircle(code?: string): void {
 function sameCircle(a: Circle, b: Circle): boolean {
   return (
     a.name === b.name &&
+    a.plan === b.plan &&
+    a.startDay === b.startDay &&
     a.surah === b.surah &&
     a.verse === b.verse &&
     a.verseEnd === b.verseEnd &&

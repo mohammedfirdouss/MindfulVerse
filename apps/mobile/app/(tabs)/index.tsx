@@ -1,3 +1,4 @@
+import { homeCircle, khatmToday } from "@mindfulverse/core/circleKhatm";
 import {
   getJoinedCircle,
   getJoinedCircles,
@@ -109,7 +110,10 @@ export default function Home() {
   const [hero, setHero] = useState<Ayah | null>(null);
   const [heroError, setHeroError] = useState(false);
   const [surahs, setSurahs] = useState<Map<number, SurahMeta>>(new Map());
-  const circleCount = useCircleCountLine(joined);
+  // The count line is about the circle the lead shows.
+  const circleCount = useCircleCountLine(
+    homeCircle(joined, getJoinedCircles(), khatmToday())
+  );
   const surahNames = useMemo(
     () => new Map([...surahs].map(([n, s]) => [n, s.name])),
     [surahs]
@@ -223,7 +227,10 @@ export default function Home() {
       />
 
       <SurahLead
-        lead={chooseLead(deeper, circleSurah, joined)}
+        lead={chooseLead(deeper, circleSurah, joined, {
+          joinedAll: getJoinedCircles(),
+          today: khatmToday(),
+        })}
         surahs={surahs}
         marks={marks}
         surahNames={surahNames}

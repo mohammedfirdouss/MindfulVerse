@@ -41,18 +41,25 @@ import type {
   CircleApi,
   CircleMemberCall,
   CircleResult,
+  SurahCircle,
 } from "./circles";
 import { qrPath } from "./qr";
 
-const base: Circle = {
+const base: SurahCircle = {
   code: "abc234",
   name: "Friday friends",
+  plan: null,
+  startDay: null,
   surah: 18,
   updatedAt: Date.parse("2026-11-08T10:00:00.000Z"),
   verse: null,
   verseEnd: null,
 };
-const circle = (code: string, name = code): Circle => ({ ...base, code, name });
+const circle = (code: string, name = code): SurahCircle => ({
+  ...base,
+  code,
+  name,
+});
 
 const memberCall = vi.fn<CircleMemberCall>(async () => null);
 setCircleMemberCall(memberCall);

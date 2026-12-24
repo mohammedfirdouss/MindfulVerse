@@ -829,6 +829,8 @@ describe("what the previous person left behind", () => {
   const circle = (code: string) => ({
     code,
     name: "Made-up friends",
+    plan: null,
+    startDay: null,
     surah: 2,
     updatedAt: 1,
     verse: null,

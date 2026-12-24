@@ -59,7 +59,9 @@ const SERVER_ONLY = [
 
 const CALLABLE = [
   "circle_history",
+  "circle_juz_counts",
   "circle_leave",
+  "circle_mark_juz",
   "circle_mark_read",
   "circle_member_count",
   "circle_read_count",
@@ -147,6 +149,8 @@ describe("database access", () => {
       VALUES ('https://push.test/amina', '{}', '08:00', 'UTC', '${AMINA}');
     INSERT INTO circles (code, name, surah, owner_id)
       VALUES ('aaaaaa', 'Friends', 67, '${AMINA}'), ('cccccc', 'Others', 2, '${CARIM}');
+    INSERT INTO circles (code, name, plan, start_day, owner_id)
+      VALUES ('kkkkkk', 'Ramadan', 'khatm30', '2027-02-08', '${CARIM}');
     -- History is keyed by time, and this clock can repeat within a millisecond.
     UPDATE circle_surah_history SET started_at = started_at - interval '1 day';
     UPDATE circles SET surah = 36 WHERE code = 'aaaaaa';
@@ -389,6 +393,8 @@ describe("database access", () => {
         {
           code: "aaaaaa",
           name: "Friends",
+          plan: null,
+          start_day: null,
           surah: 36,
           updated_at: expect.any(Date),
           verse: null,
@@ -460,12 +466,28 @@ describe("database access", () => {
       expect(left).toStrictEqual({ circle_members: { added: 0, removed: 1 } });
     });
 
+    it("change only that phone's tick on a juz", async () => {
+      const ticked = await changesBy(
+        `SELECT * FROM circle_mark_juz('kkkkkk', '${INSTALL}', 4, true)`
+      );
+      expect(ticked).toStrictEqual({
+        circle_members: { added: 1, removed: 0 },
+        circle_reads: { added: 1, removed: 0 },
+      });
+      await expect(
+        changesBy(
+          `SELECT * FROM circle_mark_juz('aaaaaa', '${INSTALL}', 4, true)`
+        )
+      ).resolves.toStrictEqual({});
+    });
+
     it.each([
       "get_circle('aaaaaa')",
       "circle_history('aaaaaa')",
       "circle_member_count('aaaaaa')",
       "circle_week_count('aaaaaa')",
       `circle_read_count('aaaaaa', '${PHONE_1}')`,
+      `circle_juz_counts('kkkkkk', '${PHONE_1}')`,
       "surah_feeling_cloud(2::smallint)",
     ])("%s changes nothing", async (sql) => {
       await expect(changesBy(`SELECT * FROM ${sql}`)).resolves.toStrictEqual(

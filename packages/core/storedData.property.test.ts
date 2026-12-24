@@ -103,6 +103,8 @@ setCircleMemberCall(sent);
 const circle: Circle = {
   code: "abcdef",
   name: "Friday friends",
+  plan: null,
+  startDay: null,
   surah: 67,
   updatedAt: 5,
   verse: 1,
@@ -379,6 +381,8 @@ describe("real data comes back exactly as saved", () => {
           const [verse, end] = portion ?? [null, null];
           return {
             ...c,
+            plan: null,
+            startDay: null,
             verse,
             verseEnd:
               verse !== null && end !== null && end >= verse ? end : null,

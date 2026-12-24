@@ -1,5 +1,5 @@
 import { circleError } from "@mindfulverse/core/circles";
-import type { Circle } from "@mindfulverse/core/circles";
+import type { KhatmCircle, SurahCircle } from "@mindfulverse/core/circles";
 import type { SurahMeta } from "@mindfulverse/core/types";
 import { describe, expect, it, vi } from "vitest";
 
@@ -32,9 +32,11 @@ const surahs = new Map<number, SurahMeta>([
   [103, { ayahCount: 3, name: "Al-'Asr", number: 103 }],
 ]);
 
-const circle: Circle = {
+const circle: SurahCircle = {
   code: "abc234",
   name: "Friday friends",
+  plan: null,
+  startDay: null,
   surah: 18,
   updatedAt: 1,
   verse: 10,
@@ -171,8 +173,8 @@ describe(checkPortion, () => {
 });
 
 describe(circleEntries, () => {
-  const other: Circle = { ...circle, code: "xyz789", name: "Sisters" };
-  const third: Circle = { ...circle, code: "def456", name: "Neighbours" };
+  const other: SurahCircle = { ...circle, code: "xyz789", name: "Sisters" };
+  const third: SurahCircle = { ...circle, code: "def456", name: "Neighbours" };
 
   it("lists joined circles first, then the ones you started, each once", () => {
     const fresh = { ...circle, name: "Friday friends (renamed)" };
@@ -246,6 +248,46 @@ describe(fittingVerse, () => {
     expect(fittingVerse(3, 3)).toBe(3);
     expect(fittingVerse(10, undefined)).toBe(10);
     expect(fittingVerse(null, 3)).toBeNull();
+  });
+});
+
+const khatm: KhatmCircle = {
+  code: "kkk234",
+  name: "Ramadan friends",
+  plan: "khatm30",
+  startDay: "2027-02-08",
+  surah: null,
+  updatedAt: 1,
+  verse: null,
+  verseEnd: null,
+};
+
+describe("a khatm circle", () => {
+  it("joins from its link and opens the circle, not a surah", async () => {
+    const d = deps({
+      fetch: vi.fn(async () => ({ ok: true as const, value: khatm })),
+    });
+    await expect(resolveCircleLink("kkk234", d)).resolves.toStrictEqual({
+      code: "kkk234",
+      kind: "khatm",
+    });
+    expect(d.join).toHaveBeenCalledWith(khatm);
+  });
+
+  it("shares a link that says it is the whole Qur'an", () => {
+    expect(inviteMessage(khatm, surahs)).toBe(
+      "Read the whole Qur’an together this Ramadan with “Ramadan friends” on MindfulVerse.\nhttps://mindfulverse.app/circle/kkk234"
+    );
+  });
+
+  it("is never the circle with next week's verses", () => {
+    expect(
+      leadCircle(
+        [{ circle: khatm, joined: true, onHome: true, owned: true }],
+        new Map(),
+        surahs
+      )
+    ).toBeNull();
   });
 });
 

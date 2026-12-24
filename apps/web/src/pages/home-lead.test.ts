@@ -1,3 +1,4 @@
+import { khatmLeadCircle, khatmRunning } from "@mindfulverse/core/circleKhatm";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -49,6 +50,46 @@ describe("home lead order", () => {
       "circle"
     );
     expect(chooseLead({ ...none, circleSurah: true })).toBe("circle-surah");
+  });
+
+  it("leads with a running khatm circle, and one about to start in the circle's place", () => {
+    expect(chooseLead({ ...none, inProgress: true, khatmRunning: true })).toBe(
+      "khatm"
+    );
+    expect(chooseLead({ ...none, inProgress: true, khatmSoon: true })).toBe(
+      "continue"
+    );
+    expect(chooseLead({ ...none, joinedCircle: true, khatmSoon: true })).toBe(
+      "circle"
+    );
+    expect(chooseLead({ ...none, circleSurah: true, khatmSoon: true })).toBe(
+      "khatm"
+    );
+  });
+
+  it("finds the khatm circle to lead with until its 30 days are over", () => {
+    const khatm = {
+      code: "kkk234",
+      name: "Ramadan",
+      plan: "khatm30" as const,
+      startDay: "2027-02-08",
+      surah: null,
+      updatedAt: 0,
+      verse: null,
+      verseEnd: null,
+    };
+    const surah = {
+      ...khatm,
+      code: "abc234",
+      plan: null,
+      startDay: null,
+      surah: 18,
+    };
+    expect(khatmLeadCircle([surah, khatm], "2027-02-11")).toBe(khatm);
+    expect(khatmRunning(khatm, "2027-02-11")).toBeTruthy();
+    expect(khatmRunning(khatm, "2027-02-07")).toBeFalsy();
+    expect(khatmLeadCircle([khatm], "2027-03-10")).toBeNull();
+    expect(khatmLeadCircle([surah], "2027-02-11")).toBeNull();
   });
 
   it("falls back to the starters", () => {

@@ -1,6 +1,7 @@
 import { loadDivisions, loadSurahs } from "@mindfulverse/core/data";
 import {
   endKhatm,
+  validDay,
   formatStartNote,
   HIJRI_NOTE,
   hijriDate,
@@ -24,6 +25,7 @@ import {
 import type { KhatmLength, KhatmPlan } from "@mindfulverse/core/khatm";
 import { onSyncStatus } from "@mindfulverse/core/sync/engine";
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 
 import BackBar from "../components/BackBar";
 import Cartouche from "../components/Cartouche";
@@ -74,14 +76,22 @@ function TopRow({ spoken }: { spoken: boolean }) {
  *  be. */
 function KhatmStart({
   names,
+  startAt,
   onStart,
 }: {
   names: Map<number, string>;
+  /** A khatm circle's start day, to follow it here. */
+  startAt: string | null;
   onStart: (day: string, length: KhatmLength) => void;
 }) {
   const [length, setLength] = useState<KhatmLength>(KHATM_DAYS);
-  const [choice, setChoice] = useState<Choice>("today");
-  const [picked, setPicked] = useState(today);
+  const [choice, setChoice] = useState<Choice>(() => {
+    if (startAt === null || startAt === today()) {
+      return "today";
+    }
+    return startAt === addDays(today(), 1) ? "tomorrow" : "other";
+  });
+  const [picked, setPicked] = useState(() => startAt ?? today());
   const [changing, setChanging] = useState(false);
   const word = length === MANZIL_DAYS ? "manzil" : "juz";
   const Word = length === MANZIL_DAYS ? "Manzil" : "Juz";
@@ -191,6 +201,9 @@ function KhatmStart({
 /** The Khatm plan: start one, see all its juz or manzil, mark any done or
  *  not, end it. */
 export default function Khatm() {
+  const [params] = useSearchParams();
+  const startParam = params.get("start");
+  const startAt = validDay(startParam) ? startParam : null;
   const [plan, setPlan] = useState<KhatmPlan | null>(getKhatm);
   // A plan started or marked on another device arrives with a sync.
   useEffect(
@@ -247,6 +260,7 @@ export default function Khatm() {
         <h1 className="khatm-title">Read the whole Qur’an</h1>
         <KhatmStart
           names={names}
+          startAt={startAt}
           onStart={(start, length) => setPlan(startKhatm(start, length))}
         />
       </div>

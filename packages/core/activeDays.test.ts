@@ -80,6 +80,8 @@ describe(recordActiveDay, () => {
     joinCircle({
       code: "abc234",
       name: "Friday friends",
+      plan: null,
+      startDay: null,
       surah: 18,
       updatedAt: 0,
       verse: 10,

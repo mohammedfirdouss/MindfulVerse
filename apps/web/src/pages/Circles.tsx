@@ -1,4 +1,15 @@
 import {
+  defaultKhatmStart,
+  KHATM_CIRCLE_INTRO,
+  KHATM_KIND_LABEL,
+  KHATM_PRIVACY_LINE,
+  khatmCirclesReady,
+  khatmInviteMessage,
+  startBaseFor,
+  startRange,
+  SURAH_KIND_LABEL,
+} from "@mindfulverse/core/circleKhatm";
+import {
   coveredPassages,
   currentPassage,
   DISCUSSION_QUESTIONS,
@@ -20,7 +31,9 @@ import {
   finishedSurahs,
   getClosedCircleNames,
   getJoinedCircles,
+  isKhatmCircle,
   joinCircle,
+  KHATM_PLAN,
   leaveCircle,
   listMyCircles,
   MAX_JOINED_CIRCLES,
@@ -28,7 +41,11 @@ import {
   refreshJoinedCircles,
   updateCircle,
 } from "@mindfulverse/core/circles";
-import type { Circle, CircleDraft } from "@mindfulverse/core/circles";
+import type {
+  Circle,
+  CircleDraft,
+  SurahCircle,
+} from "@mindfulverse/core/circles";
 import { loadSurahs, loadThemes } from "@mindfulverse/core/data";
 import { passageLine } from "@mindfulverse/core/surahReflection";
 import { useAccount } from "@mindfulverse/core/sync/auth";
@@ -42,10 +59,16 @@ import Cartouche from "../components/Cartouche";
 import CirclePassages from "../components/CirclePassages";
 import CircleQr from "../components/CircleQr";
 import CircleRead from "../components/CircleRead";
+import {
+  KhatmCircleBody,
+  KhatmStartField,
+  useKhatmToday,
+} from "../components/KhatmCircle";
 import MainAction from "../components/MainAction";
 import { StarMark } from "../components/Star";
 import TafsirDisclosure from "../components/TafsirDisclosure";
 import { useCircleCounts } from "../lib/useCircleCounts";
+import type { CircleCounts } from "../lib/useCircleCounts";
 import {
   checkCircleForm,
   CIRCLES_INTRO,
@@ -62,6 +85,7 @@ import type { CircleFormValues } from "./circles-view";
 import { circleStartPath, surahLabel } from "./home-lead";
 
 import "./circles.css";
+import "./khatm.css";
 
 type SurahMap = Map<number, SurahMeta>;
 type PassageMap = Map<number, Passage[]>;
@@ -76,12 +100,19 @@ function nameOf(surahs: SurahMap, surah: number): string {
 }
 
 function toValues(circle: Circle | null): CircleFormValues {
+  const surahCircle = circle && !isKhatmCircle(circle) ? circle : null;
   return {
     name: circle?.name ?? "",
-    portion: circle ? portionValue(circle) : "",
-    surah: String(circle?.surah ?? DEFAULT_SURAH),
+    portion: surahCircle ? portionValue(surahCircle) : "",
+    surah: String(surahCircle?.surah ?? DEFAULT_SURAH),
   };
 }
+
+type Kind = "surah" | "khatm";
+const KINDS: [Kind, string][] = [
+  ["surah", SURAH_KIND_LABEL],
+  ["khatm", KHATM_KIND_LABEL],
+];
 
 function CircleForm({
   initial,
@@ -89,6 +120,7 @@ function CircleForm({
   passages,
   submitLabel,
   main,
+  khatmReady = false,
   onSubmit,
   onCancel,
 }: {
@@ -98,15 +130,33 @@ function CircleForm({
   submitLabel: string;
   /** Whether it has the page's one pointed button. */
   main: boolean;
+  /** Whether a new circle can be a khatm circle: the server has them. */
+  khatmReady?: boolean;
   onSubmit: (draft: CircleDraft) => Promise<string | null>;
   onCancel?: () => void;
 }) {
   const id = useId();
+  const today = useKhatmToday();
   const [values, setValues] = useState<CircleFormValues>(() =>
     toValues(initial)
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const initialKhatm = initial && isKhatmCircle(initial) ? initial : null;
+  const [chosenKind, setKind] = useState<Kind>(
+    initialKhatm ? "khatm" : "surah"
+  );
+  // An existing circle stays the kind it is.
+  const kind = initial || khatmReady ? chosenKind : "surah";
+  const [base] = useState(() =>
+    initialKhatm
+      ? startBaseFor(initialKhatm.startDay)
+      : defaultKhatmStart(today)
+  );
+  const [startDay, setStartDay] = useState(
+    () => initialKhatm?.startDay ?? base
+  );
+  const range = startRange(base, initialKhatm?.startDay);
   const surahPassageList = passages.get(Number(values.surah)) ?? [];
   // Keep a portion that isn't one of the surah's passages (an older focus
   // verse, say) as its own choice, so editing never drops it silently.
@@ -122,6 +172,19 @@ function CircleForm({
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (kind === "khatm") {
+      const name = values.name.trim();
+      if (name === "") {
+        setError("Give the circle a name.");
+        return;
+      }
+      setBusy(true);
+      setError(null);
+      const failure = await onSubmit({ name, plan: KHATM_PLAN, startDay });
+      setBusy(false);
+      setError(failure);
+      return;
+    }
     const checked = checkCircleForm(values, (s) => surahs.get(s)?.ayahCount);
     if (!checked.ok) {
       setError(checked.message);
@@ -139,6 +202,26 @@ function CircleForm({
 
   return (
     <form className="circle-form" onSubmit={(e) => void submit(e)}>
+      {!initial && khatmReady && (
+        <fieldset className="khatm-tabs circle-kind">
+          <legend className="sr-only">What the circle reads</legend>
+          <div>
+            {KINDS.map(([value, text]) => (
+              <label key={value}>
+                <input
+                  type="radio"
+                  name={`${id}-kind`}
+                  checked={kind === value}
+                  onChange={() => setKind(value)}
+                />
+                <span>
+                  <b>{text}</b>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
       <label className="field" htmlFor={`${id}-name`}>
         <span className="field-label">Circle name</span>
         <input
@@ -151,57 +234,68 @@ function CircleForm({
           onChange={(e) => set("name")(e.target.value)}
         />
       </label>
-      <label className="field" htmlFor={`${id}-surah`}>
-        <span className="field-label">Surah</span>
-        <select
-          id={`${id}-surah`}
-          className="field-input"
-          value={values.surah}
-          disabled={surahs.size === 0}
-          onChange={(e) =>
-            setValues((v) => ({ ...v, portion: "", surah: e.target.value }))
-          }
-        >
-          {surahs.size === 0 ? (
-            <option value={values.surah}>Loading surahs…</option>
-          ) : (
-            [...surahs.values()].map((s) => (
-              <option key={s.number} value={String(s.number)}>
-                {s.number}. {s.name}
-              </option>
-            ))
-          )}
-        </select>
-      </label>
-      <label className="field" htmlFor={`${id}-portion`}>
-        <span className="field-label">This week</span>
-        <select
-          id={`${id}-portion`}
-          className="field-input"
-          value={values.portion}
-          onChange={(e) => set("portion")(e.target.value)}
-        >
-          <option value="">The whole surah</option>
-          {keepsOwn && (
-            <option value={values.portion}>
-              {values.portion.includes("-")
-                ? `Verses ${values.portion.replace("-", " to ")}`
-                : `Verse ${values.portion}`}
-            </option>
-          )}
-          {surahPassageList.map((p) => (
-            <option
-              key={`${p.from}-${p.to}`}
-              value={portionValue({
-                verse: p.from,
-                verseEnd: p.to === p.from ? null : p.to,
-              })}
+      {kind === "khatm" ? (
+        <KhatmStartField
+          day={startDay}
+          today={today}
+          range={range}
+          onChange={setStartDay}
+        />
+      ) : (
+        <>
+          <label className="field" htmlFor={`${id}-surah`}>
+            <span className="field-label">Surah</span>
+            <select
+              id={`${id}-surah`}
+              className="field-input"
+              value={values.surah}
+              disabled={surahs.size === 0}
+              onChange={(e) =>
+                setValues((v) => ({ ...v, portion: "", surah: e.target.value }))
+              }
             >
-              {passageLine(p)}
-            </option>
-          ))}
-        </select>
-      </label>
+              {surahs.size === 0 ? (
+                <option value={values.surah}>Loading surahs…</option>
+              ) : (
+                [...surahs.values()].map((s) => (
+                  <option key={s.number} value={String(s.number)}>
+                    {s.number}. {s.name}
+                  </option>
+                ))
+              )}
+            </select>
+          </label>
+          <label className="field" htmlFor={`${id}-portion`}>
+            <span className="field-label">This week</span>
+            <select
+              id={`${id}-portion`}
+              className="field-input"
+              value={values.portion}
+              onChange={(e) => set("portion")(e.target.value)}
+            >
+              <option value="">The whole surah</option>
+              {keepsOwn && (
+                <option value={values.portion}>
+                  {values.portion.includes("-")
+                    ? `Verses ${values.portion.replace("-", " to ")}`
+                    : `Verse ${values.portion}`}
+                </option>
+              )}
+              {surahPassageList.map((p) => (
+                <option
+                  key={`${p.from}-${p.to}`}
+                  value={portionValue({
+                    verse: p.from,
+                    verseEnd: p.to === p.from ? null : p.to,
+                  })}
+                >
+                  {passageLine(p)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </>
+      )}
       {error && (
         <p className="form-error" role="alert">
           {error}
@@ -247,7 +341,9 @@ function ShareActions({
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   const url = circleShareUrl(window.location.origin, circle.code);
-  const message = circleShareMessage(circle, surahName, url);
+  const message = isKhatmCircle(circle)
+    ? khatmInviteMessage(circle.name, url)
+    : circleShareMessage(circle, surahName, url);
 
   async function copy() {
     let note = "Copied";
@@ -301,42 +397,34 @@ function ShareActions({
   );
 }
 
-/** One circle, shown once whether you started it, joined it or both: what
- *  it's reading, who's in it, how to share it, and what you can change. */
-function CircleCard({
+/** What a surah circle's card shows between its name and its share links. */
+function SurahCircleBody({
   circle,
   surahs,
   passages,
   owned,
   joined,
-  onHome,
-  showOnHomeLabel,
-  initialQr,
   main,
-  onEditing,
+  counts,
+  countLine,
+  busy,
+  setBusy,
+  setError,
   onSaved,
-  onDeleted,
 }: {
-  circle: Circle;
+  circle: SurahCircle;
   surahs: SurahMap;
   passages: PassageMap;
   owned: boolean;
   joined: boolean;
-  onHome: boolean;
-  showOnHomeLabel: boolean;
-  initialQr: boolean;
-  /** Whether it has the page's one pointed button. */
   main: boolean;
-  onEditing: (code: string, editing: boolean) => void;
+  counts: CircleCounts;
+  countLine: string | null;
+  busy: boolean;
+  setBusy: (busy: boolean) => void;
+  setError: (error: string | null) => void;
   onSaved: (circle: Circle) => void;
-  onDeleted: (code: string) => void;
 }) {
-  const [mode, setMode] = useState<
-    "view" | "edit" | "confirm-delete" | "confirm-leave"
-  >("view");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [qrOpen, setQrOpen] = useState(initialQr);
   const [finished, setFinished] = useState<number[]>([]);
   const surahName = nameOf(surahs, circle.surah);
   const surahPassageList = passages.get(circle.surah) ?? [];
@@ -345,12 +433,6 @@ function CircleCard({
   const place = passagePlace(stops, circle);
   const passage = currentPassage(surahPassageList, circle);
   const next = owned ? nextPassage(surahPassageList, circle, ayahCount) : null;
-  const counts = useCircleCounts(circle.code, { withReads: true });
-  const countLine = circleMembersLine(
-    circle.name,
-    counts.members,
-    counts.reflected
-  );
   const verseKeys = portionVerseKeys(circle);
   const surahNames = useMemo(
     () => new Map([...surahs].map(([n, s]) => [n, s.name])),
@@ -369,21 +451,6 @@ function CircleCard({
     };
   }, [circle.code, circle.surah]);
 
-  function edit(editing: boolean) {
-    setMode(editing ? "edit" : "view");
-    onEditing(circle.code, editing);
-  }
-
-  async function save(draft: CircleDraft): Promise<string | null> {
-    const result = await updateCircle(circle.code, draft);
-    if (!result.ok) {
-      return result.error.message;
-    }
-    onSaved(result.value);
-    edit(false);
-    return null;
-  }
-
   async function moveOn(p: Passage) {
     setBusy(true);
     setError(null);
@@ -399,39 +466,8 @@ function CircleCard({
     }
   }
 
-  async function remove() {
-    setBusy(true);
-    setError(null);
-    const result = await deleteCircle(circle.code);
-    setBusy(false);
-    if (!result.ok) {
-      setError(result.error.message);
-      return;
-    }
-    onDeleted(circle.code);
-  }
-
-  if (mode === "edit") {
-    return (
-      <li className="circle-item">
-        <h3 className="circle-item-name">Edit {circle.name}</h3>
-        <CircleForm
-          initial={circle}
-          surahs={surahs}
-          passages={passages}
-          submitLabel="Save changes"
-          main={main}
-          onSubmit={save}
-          onCancel={() => edit(false)}
-        />
-      </li>
-    );
-  }
-
   return (
-    <li className="circle-item">
-      {onHome && showOnHomeLabel && <p className="eyebrow">On Home</p>}
-      <h3 className="circle-item-name">{circle.name}</h3>
+    <>
       <p className="circle-item-line">{circleSummary(circle, surahName)}</p>
       {passage && <p className="soft circle-theme">{passage.theme}</p>}
       {place !== null && (
@@ -502,7 +538,126 @@ function CircleCard({
           Read and reflect on your own first
         </Link>
       </details>
+    </>
+  );
+}
 
+/** One circle, shown once whether you started it, joined it or both: what
+ *  it's reading, who's in it, how to share it, and what you can change. */
+function CircleCard({
+  circle,
+  surahs,
+  passages,
+  owned,
+  joined,
+  onHome,
+  showOnHomeLabel,
+  initialQr,
+  main,
+  onEditing,
+  onSaved,
+  onDeleted,
+}: {
+  circle: Circle;
+  surahs: SurahMap;
+  passages: PassageMap;
+  owned: boolean;
+  joined: boolean;
+  onHome: boolean;
+  showOnHomeLabel: boolean;
+  initialQr: boolean;
+  /** Whether it has the page's one pointed button. */
+  main: boolean;
+  onEditing: (code: string, editing: boolean) => void;
+  onSaved: (circle: Circle) => void;
+  onDeleted: (code: string) => void;
+}) {
+  const [mode, setMode] = useState<
+    "view" | "edit" | "confirm-delete" | "confirm-leave"
+  >("view");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [qrOpen, setQrOpen] = useState(initialQr);
+  const counts = useCircleCounts(circle.code, {
+    withReads: !isKhatmCircle(circle),
+  });
+  const countLine = circleMembersLine(
+    circle.name,
+    counts.members,
+    counts.reflected
+  );
+  const surahName = isKhatmCircle(circle) ? "" : nameOf(surahs, circle.surah);
+
+  function edit(editing: boolean) {
+    setMode(editing ? "edit" : "view");
+    onEditing(circle.code, editing);
+  }
+
+  async function save(draft: CircleDraft): Promise<string | null> {
+    const result = await updateCircle(circle.code, draft);
+    if (!result.ok) {
+      return result.error.message;
+    }
+    onSaved(result.value);
+    edit(false);
+    return null;
+  }
+
+  async function remove() {
+    setBusy(true);
+    setError(null);
+    const result = await deleteCircle(circle.code);
+    setBusy(false);
+    if (!result.ok) {
+      setError(result.error.message);
+      return;
+    }
+    onDeleted(circle.code);
+  }
+
+  if (mode === "edit") {
+    return (
+      <li className="circle-item">
+        <h3 className="circle-item-name">Edit {circle.name}</h3>
+        <CircleForm
+          initial={circle}
+          surahs={surahs}
+          passages={passages}
+          submitLabel="Save changes"
+          main={main}
+          onSubmit={save}
+          onCancel={() => edit(false)}
+        />
+      </li>
+    );
+  }
+
+  return (
+    <li className="circle-item">
+      {onHome && showOnHomeLabel && <p className="eyebrow">On Home</p>}
+      <h3 className="circle-item-name">{circle.name}</h3>
+      {isKhatmCircle(circle) ? (
+        <KhatmCircleBody
+          circle={circle}
+          joined={joined}
+          countLine={countLine}
+        />
+      ) : (
+        <SurahCircleBody
+          circle={circle}
+          surahs={surahs}
+          passages={passages}
+          owned={owned}
+          joined={joined}
+          main={main}
+          counts={counts}
+          countLine={countLine}
+          busy={busy}
+          setBusy={setBusy}
+          setError={setError}
+          onSaved={onSaved}
+        />
+      )}
       <ShareActions
         circle={circle}
         surahName={surahName}
@@ -618,6 +773,7 @@ export default function Circles() {
   const [formKey, setFormKey] = useState(0);
   const [created, setCreated] = useState<string | null>(null);
   const [editing, setEditing] = useState<string[]>([]);
+  const [khatmReady, setKhatmReady] = useState(false);
 
   useEffect(() => {
     document.title = "Circles | MindfulVerse";
@@ -661,6 +817,22 @@ export default function Circles() {
       clearClosedCircleNames();
     }
   }, [closed]);
+
+  // Offer a khatm circle only once the server has them.
+  useEffect(() => {
+    if (!user) {
+      return;
+    }
+    let active = true;
+    void khatmCirclesReady().then((ready) => {
+      if (active) {
+        setKhatmReady(ready);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [user]);
 
   useEffect(() => {
     if (!user) {
@@ -706,6 +878,7 @@ export default function Circles() {
       circles.find(
         (c) =>
           ownedCodes.has(c.code) &&
+          !isKhatmCircle(c) &&
           nextPassage(
             passages.get(c.surah) ?? [],
             c,
@@ -763,6 +936,7 @@ export default function Circles() {
           passages={passages}
           submitLabel="Start circle"
           main
+          khatmReady={khatmReady}
           onSubmit={create}
           onCancel={circles.length > 0 ? () => setFormOpen(false) : undefined}
         />
@@ -789,7 +963,14 @@ export default function Circles() {
       <header>
         <h1>Circles</h1>
         <p className="soft circles-intro">{CIRCLES_INTRO}</p>
-        <p className="soft circles-privacy">{PRIVACY_LINE}</p>
+        {khatmReady && (
+          <p className="soft circles-intro">{KHATM_CIRCLE_INTRO}</p>
+        )}
+        <p className="soft circles-privacy">
+          {khatmReady || circles.some(isKhatmCircle)
+            ? KHATM_PRIVACY_LINE
+            : PRIVACY_LINE}
+        </p>
       </header>
       {created && (
         <p className="circles-note" role="status">

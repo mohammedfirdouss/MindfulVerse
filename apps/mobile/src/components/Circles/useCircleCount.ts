@@ -3,6 +3,8 @@
 // have read this week's verses, fetched when the screen gains focus, at most
 // once every two minutes per circle; in between the last answer is shown.
 // Null while loading, on error, or when neither count reaches two.
+import { fetchJuzCounts } from "@mindfulverse/core/circleKhatm";
+import type { JuzCounts } from "@mindfulverse/core/circleKhatm";
 import { fetchCircleReads } from "@mindfulverse/core/circleReads";
 import type { CircleReads } from "@mindfulverse/core/circleReads";
 import {
@@ -27,6 +29,9 @@ const lastCounts = new Map<string, Promise<CircleCounts>>();
 // The read count is asked for only where the tick is, with its own throttle.
 const readsThrottle = createThrottle();
 const lastReads = new Map<string, Promise<CircleReads | null>>();
+// A khatm circle's juz counts, shared by Home and Circles.
+const juzThrottle = createThrottle();
+const lastJuz = new Map<string, Promise<JuzCounts | null>>();
 
 async function fetchCounts(code: string): Promise<CircleCounts> {
   const [members, reflected] = await Promise.all([
@@ -80,6 +85,16 @@ function useThrottled<T>(
 
 const countsDue = throttle.due;
 const readsDue = readsThrottle.due;
+const juzDue = juzThrottle.due;
+
+/** How many have read each juz of a khatm circle, and a way to show the
+ *  counts a tick answered with. Null where the server has no khatm circles. */
+export function useJuzCounts(
+  code: string | null
+): [JuzCounts | null, (counts: JuzCounts) => void] {
+  const [got, set] = useThrottled(code, juzDue, lastJuz, fetchJuzCounts);
+  return [got?.value ?? null, set];
+}
 
 export function useCircleCounts(code: string | null): CircleCounts {
   const [got] = useThrottled(code, countsDue, lastCounts, fetchCounts);

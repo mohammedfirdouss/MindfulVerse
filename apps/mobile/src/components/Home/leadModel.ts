@@ -1,7 +1,9 @@
+import { khatmLeadCircle, khatmRunning } from "@mindfulverse/core/circleKhatm";
 // Pure logic for Home's lead card and "Or ponder a theme" (web:
 // apps/web/src/pages/Home.tsx). No React Native imports, so vitest runs it.
 import { portionLabel } from "@mindfulverse/core/circlePortion";
-import type { Circle } from "@mindfulverse/core/circles";
+import { isKhatmCircle } from "@mindfulverse/core/circles";
+import type { Circle, KhatmCircle } from "@mindfulverse/core/circles";
 import {
   parseSurahNumber,
   STARTER_SURAHS,
@@ -62,20 +64,32 @@ export type Lead =
       verseEnd: number | null;
     }
   | { kind: "circle"; surah: number }
+  | { kind: "khatm"; circle: KhatmCircle }
   | { kind: "starters"; surahs: readonly number[] };
 
-/** A surah tadabbur in progress beats the joined circle, which beats an old
- *  numeric circle link's surah, which beats the short starter surahs. A
- *  circle value that isn't a surah number is ignored. */
+/** A joined khatm circle's day, while its 30 days run, beats everything.
+ *  Then a surah tadabbur in progress beats the joined circle (a khatm circle
+ *  not started yet among them), which beats an old numeric circle link's
+ *  surah, which beats the short starter surahs. A circle value that isn't a
+ *  surah number is ignored. */
 export function chooseLead(
   deeper: VersePos | null,
   circleSurah: unknown,
-  joined: Pick<Circle, "name" | "surah" | "verse" | "verseEnd"> | null = null
+  joined: Circle | null = null,
+  { joinedAll = [], today = "" }: { joinedAll?: Circle[]; today?: string } = {}
 ): Lead {
+  const khatm = today ? khatmLeadCircle(joinedAll, today) : null;
+  if (khatm && khatmRunning(khatm, today)) {
+    return { circle: khatm, kind: "khatm" };
+  }
   if (deeper) {
     return { ayah: deeper.ayah, kind: "continue", surah: deeper.surah };
   }
-  if (joined) {
+  if (joined && isKhatmCircle(joined)) {
+    if (khatm?.code === joined.code) {
+      return { circle: khatm, kind: "khatm" };
+    }
+  } else if (joined) {
     return {
       kind: "named",
       name: joined.name,

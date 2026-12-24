@@ -276,3 +276,49 @@
     align-items: start;
   }
 }
+
+/* Khatm circles: the whole Qur'an, a juz a day. */
+.circle-kind b {
+  font-size: 1.0625rem;
+}
+.circle-khatm-when {
+  margin: 4px 0 0;
+}
+.circle-khatm-steps {
+  display: flex;
+  gap: 16px;
+}
+.circle-khatm-steps .khatm-text-btn:disabled {
+  color: var(--ink-faint);
+  cursor: default;
+  text-decoration: none;
+}
+.circle-item .circle-khatm-start,
+.circle-item .khatm-small {
+  margin: 0;
+}
+.circle-khatm-day {
+  margin: 4px 0 0;
+  color: var(--indigo-deep);
+  font-weight: 600;
+}
+.circle-khatm-note {
+  margin: 0;
+}
+.circle-khatm-picked {
+  gap: 4px;
+  justify-items: start;
+}
+.circle-khatm-juz {
+  margin: 0;
+  font-size: 1.125rem;
+}
+.circle-khatm-picked .circle-count:empty {
+  display: none;
+}
+.circle-invite h1 {
+  margin-bottom: 4px;
+}
+.circle-invite p {
+  margin: 0;
+}
