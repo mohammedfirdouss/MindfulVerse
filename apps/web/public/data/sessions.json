@@ -536,5 +536,144 @@
       }
     ],
     "journalPrompt": "Describe something in nature that recently stopped you in your tracks. What stayed with you?"
+  },
+  {
+    "id": "when-you-feel-alone",
+    "title": "When You Feel Alone",
+    "theme": "Loneliness",
+    "intro": "Loneliness can come even in a full room. These verses sit with the nearness of the One who always hears.",
+    "steps": [
+      {
+        "verseKeys": [
+          "2:186"
+        ],
+        "reflection": "When you feel unheard, what would you say if you knew He was listening right now?"
+      },
+      {
+        "verseKeys": [
+          "50:16"
+        ],
+        "reflection": "What is your heart whispering today that no one else knows?"
+      },
+      {
+        "verseKeys": [
+          "9:40"
+        ],
+        "reflection": "Who has been “the second of two” with you in a hard place, and who could you be that for?"
+      }
+    ],
+    "journalPrompt": "Write about a time you felt alone and later saw you had not been."
+  },
+  {
+    "id": "worry-about-provision",
+    "title": "Worry About Provision",
+    "theme": "Provision (Rizq)",
+    "intro": "Money worries can fill the mind at night. These verses bring the heart back to the One who provides.",
+    "steps": [
+      {
+        "verseKeys": [
+          "65:3"
+        ],
+        "reflection": "Where in your life has help come from somewhere you never expected?"
+      },
+      {
+        "verseKeys": [
+          "11:6"
+        ],
+        "reflection": "What would change in how you carry this worry if you trusted that your provision is known?"
+      },
+      {
+        "verseKeys": [
+          "51:22"
+        ],
+        "reflection": "What is one small step you can take today, leaving the rest to Him?"
+      }
+    ],
+    "journalPrompt": "List the times you were provided for when you could not see how. What do they tell you?"
+  },
+  {
+    "id": "when-you-have-been-wronged",
+    "title": "When You Have Been Wronged",
+    "theme": "Being Wronged",
+    "intro": "Being hurt by others leaves a heavy mark. These verses honour the pain and open a door to patience and forgiveness, without asking you to pretend.",
+    "steps": [
+      {
+        "verseKeys": [
+          "42:40",
+          "42:41",
+          "42:42",
+          "42:43"
+        ],
+        "reflection": "What would justice look like for you here, and what would peace look like?"
+      },
+      {
+        "verseKeys": [
+          "16:126"
+        ],
+        "reflection": "What does patience ask of you in this situation, and what does it not ask?"
+      },
+      {
+        "verseKeys": [
+          "16:127"
+        ],
+        "reflection": "What scheme or worry about them could you set down, even for today?"
+      }
+    ],
+    "journalPrompt": "Write to the hurt itself, not to the person. What does it need from you now?"
+  },
+  {
+    "id": "feeling-not-good-enough",
+    "title": "Feeling Not Good Enough",
+    "theme": "Self-Worth",
+    "intro": "The voice that says we are not enough can be loud. These verses speak of how we were made and honoured.",
+    "steps": [
+      {
+        "verseKeys": [
+          "95:4"
+        ],
+        "reflection": "What would it mean to see yourself as made with care?"
+      },
+      {
+        "verseKeys": [
+          "17:70"
+        ],
+        "reflection": "Which good things in your life have you overlooked while measuring yourself?"
+      },
+      {
+        "verseKeys": [
+          "2:286"
+        ],
+        "reflection": "What are you asking of yourself that God has not asked of you?"
+      }
+    ],
+    "journalPrompt": "Write to yourself the way you would write to a friend who felt this way."
+  },
+  {
+    "id": "when-prayer-feels-empty",
+    "title": "When Prayer Feels Empty",
+    "theme": "Prayer (Salah)",
+    "intro": "Some days prayer feels like motions only. These verses remind us why we stand, and that coming back is itself a step.",
+    "steps": [
+      {
+        "verseKeys": [
+          "2:45"
+        ],
+        "reflection": "What makes prayer hard for you right now? Name it gently."
+      },
+      {
+        "verseKeys": [
+          "20:14"
+        ],
+        "reflection": "What would change if your next prayer were simply for remembering Him?"
+      },
+      {
+        "verseKeys": [
+          "23:1",
+          "23:2"
+        ],
+        "reflection": "What is one small way to bring a little more presence into one prayer today?"
+      }
+    ],
+    "journalPrompt": "Write about a prayer you remember that felt full. What was different then?"
   }
 ]
