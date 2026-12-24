@@ -53,13 +53,16 @@ const SERVER_ONLY = [
   "api_keys",
   "api_usage",
   "circle_members",
+  "circle_reads",
   "circle_surah_history",
 ];
 
 const CALLABLE = [
   "circle_history",
   "circle_leave",
+  "circle_mark_read",
   "circle_member_count",
+  "circle_read_count",
   "circle_touch",
   "circle_week_count",
   "get_circle",
@@ -462,6 +465,7 @@ describe("database access", () => {
       "circle_history('aaaaaa')",
       "circle_member_count('aaaaaa')",
       "circle_week_count('aaaaaa')",
+      `circle_read_count('aaaaaa', '${PHONE_1}')`,
       "surah_feeling_cloud(2::smallint)",
     ])("%s changes nothing", async (sql) => {
       await expect(changesBy(`SELECT * FROM ${sql}`)).resolves.toStrictEqual(
