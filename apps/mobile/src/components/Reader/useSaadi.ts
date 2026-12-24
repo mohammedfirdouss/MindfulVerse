@@ -6,10 +6,12 @@ import type { TafsirIndex } from "./commentary";
 
 /** As-Sa'di's groups per surah (bundled, ~6 KB), read once `enabled`, so a
  *  heading can name the verses explained together before the text opens.
- *  undefined while reading, null when it can't be read. */
-export function useSaadiIndex(
-  enabled: boolean
-): TafsirIndex | null | undefined {
+ *  `index` is undefined while reading, null when it can't be read; `retry`
+ *  reads it again after that. */
+export function useSaadiIndex(enabled: boolean): {
+  index: TafsirIndex | null | undefined;
+  retry: () => void;
+} {
   const [index, setIndex] = useState<TafsirIndex | null>();
 
   useEffect(() => {
@@ -25,7 +27,7 @@ export function useSaadiIndex(
     };
   }, [enabled, index]);
 
-  return index;
+  return { index, retry: () => setIndex(undefined) };
 }
 
 type SurahStatus =

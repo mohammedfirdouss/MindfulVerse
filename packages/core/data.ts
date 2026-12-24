@@ -107,6 +107,29 @@ export const loadThemes = () => getJson<Theme[]>("themes.json");
 export const loadTafsirIndex = () =>
   getJson<Record<string, number[]>>("tafsir-index.json");
 
+/** For one surah, the verses that start an entry in each tafsir; null for
+ *  an index that can't be read, so the other still works. */
+export interface SurahTafsirIndexes {
+  ibnKathir: number[] | null;
+  saadi: number[] | null;
+}
+
+/** Both indexes for a surah (~6 KB each), read together so a screen knows
+ *  the verses explained together before it first draws. Never rejects. */
+export async function loadSurahTafsirIndexes(
+  surah: number
+): Promise<SurahTafsirIndexes> {
+  const key = String(surah);
+  const [ibnKathir, saadi] = await Promise.all([
+    loadTafsirIndex().catch(() => null),
+    loadSaadiIndex().catch(() => null),
+  ]);
+  return {
+    ibnKathir: ibnKathir ? (ibnKathir[key] ?? []) : null,
+    saadi: saadi ? (saadi[key] ?? []) : null,
+  };
+}
+
 /** [verseKey, translation] pairs (~1MB) — fetch only when the user searches. */
 export const loadSearchIndex = () => getJson<[string, string][]>("search.json");
 

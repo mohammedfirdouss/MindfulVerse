@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { commentaryParagraphs } from "./commentaryText";
+import { commentaryParagraphs, isArabicParagraph } from "./commentaryText";
 
 describe(commentaryParagraphs, () => {
   it("puts each verse of the opening list on its own line", () => {
@@ -81,5 +81,21 @@ describe(commentaryParagraphs, () => {
   it("returns nothing for empty or missing text", () => {
     expect(commentaryParagraphs(null)).toStrictEqual([]);
     expect(commentaryParagraphs("")).toStrictEqual([]);
+  });
+});
+
+describe(isArabicParagraph, () => {
+  it("finds a hadith quoted in Arabic", () => {
+    expect(
+      isArabicParagraph("عَجَبًا لِلْمُؤْمِنِ لَا يَقْضِي اللهُ لَهُ قَضَاءً إلَّا كَانَ خَيْرًا لَهُ")
+    ).toBeTruthy();
+  });
+
+  it("leaves English with an Arabic word or a tatweel as English", () => {
+    expect(
+      isArabicParagraph("There are several types of Sabr ـ patience.")
+    ).toBeFalsy();
+    expect(isArabicParagraph("He said, بسم الله, then he ate.")).toBeFalsy();
+    expect(isArabicParagraph("(153)")).toBeFalsy();
   });
 });

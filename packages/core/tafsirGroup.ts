@@ -66,3 +66,7 @@ export function tafsirOpenLabel(
 ): string {
   return group.length > 1 ? `Read the tafsir of ${group.length} ayat` : single;
 }
+
+/** Shown wherever a tafsir file can't be read, with a way to try again. */
+export const COMMENTARY_OFFLINE =
+  "The commentary isn’t available offline yet. Try again when you’re connected.";

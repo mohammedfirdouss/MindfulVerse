@@ -5,8 +5,9 @@ import {
   loadSurahSaadi,
   loadSurahTafsir,
   loadSurahs,
-  loadTafsirIndex,
+  loadSurahTafsirIndexes,
 } from "@mindfulverse/core/data";
+import type { SurahTafsirIndexes } from "@mindfulverse/core/data";
 import {
   readIntentionDraft,
   writeIntentionDraft,
@@ -80,10 +81,11 @@ import { StarMark, StarPattern } from "../components/Star";
 import SurahInBrief from "../components/SurahInBrief";
 import SurahReflection from "../components/SurahReflection";
 import {
+  CommentaryOffline,
+  CommentaryParagraph,
   SaadiText,
   TafsirChoiceTabs,
   tafsirName,
-  useSaadiIndex,
   useTafsirChoice,
 } from "../components/TafsirChoice";
 import TafsirGroup from "../components/TafsirGroup";
@@ -102,26 +104,29 @@ import "./surah-journal.css";
 function VerseCommentary({
   ayah,
   ayahs,
-  indexed,
+  indexes,
+  retryIndexes,
   ensureTafsir,
   tafsir,
-  indexUnavailable,
+  tafsirFailed,
 }: {
   ayah: Ayah;
   /** The whole surah, to name the verses explained together. */
   ayahs: Ayah[];
-  /** The verses that start an Ibn Kathir entry. */
-  indexed: number[];
+  /** The verses that start an entry in each tafsir, read with the page so
+   *  the button's label is right from the first paint. */
+  indexes: SurahTafsirIndexes;
+  retryIndexes: () => void;
   ensureTafsir: () => void;
   tafsir: SurahTafsir | null;
-  indexUnavailable: boolean;
+  tafsirFailed: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [choice, choose] = useTafsirChoice();
   const isSaadi = choice === "saadi";
-  const saadiIndex = useSaadiIndex(isSaadi);
   const [saadi, setSaadi] = useState<SurahSaadi | null>(null);
   const [saadiFailed, setSaadiFailed] = useState(false);
+  const [saadiAttempt, setSaadiAttempt] = useState(0);
 
   // As-Sa'di's surah file, once it is open on as-Sa'di (cached by core).
   useEffect(() => {
@@ -136,18 +141,14 @@ function VerseCommentary({
     return () => {
       live = false;
     };
-  }, [open, isSaadi, ayah.surah]);
+  }, [open, isSaadi, ayah.surah, saadiAttempt]);
 
-  if (!isSaadi && indexUnavailable) {
-    return (
-      <p className="muted" style={{ fontSize: ".9rem", margin: 0 }}>
-        The commentary isn’t available right now.
-      </p>
-    );
+  const indexed = isSaadi ? indexes.saadi : indexes.ibnKathir;
+  if (indexed === null) {
+    return <CommentaryOffline onRetry={retryIndexes} />;
   }
 
-  const saadiIndexed = saadiIndex?.[String(ayah.surah)] ?? [];
-  const group = tafsirGroup(isSaadi ? saadiIndexed : indexed, ayahs, ayah.ayah);
+  const group = tafsirGroup(indexed, ayahs, ayah.ayah);
   if (!isSaadi && group.length === 0) {
     return (
       <p className="muted" style={{ fontSize: ".9rem", margin: 0 }}>
@@ -171,9 +172,9 @@ function VerseCommentary({
     }
   }
 
-  const unavailable = (
+  const missing = (
     <p className="muted" style={{ margin: 0 }}>
-      The commentary isn’t available right now.
+      No commentary for this verse.
     </p>
   );
   const opening = (
@@ -185,9 +186,11 @@ function VerseCommentary({
   let body: ReactNode;
   if (isSaadi) {
     const entry = group[0] ? saadi?.[String(group[0].ayah)] : undefined;
-    if (saadiFailed || saadiIndex === null) {
-      body = unavailable;
-    } else if (!saadi || saadiIndex === undefined) {
+    if (saadiFailed) {
+      body = (
+        <CommentaryOffline onRetry={() => setSaadiAttempt((n) => n + 1)} />
+      );
+    } else if (!saadi) {
       body = opening;
     } else if (entry) {
       body = (
@@ -197,22 +200,26 @@ function VerseCommentary({
         </div>
       );
     } else {
-      body = unavailable;
+      body = missing;
     }
   } else {
     const text = tafsir ? (tafsir[String(group[0].ayah)] ?? "") : null;
     const paragraphs = commentaryParagraphs(text);
-    if (text === null) {
+    if (tafsirFailed) {
+      body = <CommentaryOffline onRetry={ensureTafsir} />;
+    } else if (text === null) {
       body = opening;
     } else if (paragraphs.length === 0) {
-      body = unavailable;
+      body = missing;
     } else {
       body = (
         <div>
           {paragraphs.map((p, i) => (
-            <p key={i} style={{ margin: i === 0 ? 0 : "0.8em 0 0" }}>
-              {p}
-            </p>
+            <CommentaryParagraph
+              key={i}
+              text={p}
+              style={{ margin: i === 0 ? 0 : "0.8em 0 0" }}
+            />
           ))}
           <p
             className="muted"
@@ -747,11 +754,14 @@ function SurahTadabburPage() {
 
   const [status, setStatus] = useState<LoadStatus>("loading");
   const [ayahs, setAyahs] = useState<Ayah[]>([]);
-  const [indexed, setIndexed] = useState<number[]>([]);
-  const [indexFailed, setIndexFailed] = useState(false);
+  const [indexes, setIndexes] = useState<SurahTafsirIndexes>({
+    ibnKathir: [],
+    saadi: [],
+  });
   const [meta, setMeta] = useState<SurahMeta | undefined>(undefined);
   const [info, setInfo] = useState<SurahInfo | null>(null);
   const [tafsir, setTafsir] = useState<SurahTafsir | null>(null);
+  const [tafsirFailed, setTafsirFailed] = useState(false);
   const tafsirPromise = useRef<Promise<SurahTafsir> | null>(null);
 
   /** -1 = about screen, 0..count-1 = a verse, count = completion. */
@@ -793,12 +803,13 @@ function SurahTadabburPage() {
     setStatus("loading");
     setPhase(-1);
     setTafsir(null);
+    setTafsirFailed(false);
     tafsirPromise.current = null;
     setInfo(null);
 
     Promise.all([
       loadSurahAyahs(surahNumber),
-      loadTafsirIndex().catch<Record<string, number[]> | null>(() => null),
+      loadSurahTafsirIndexes(surahNumber),
       loadSurahs().catch<SurahMeta[]>(() => []),
     ])
       .then(([ayahData, indexData, surahList]) => {
@@ -806,8 +817,7 @@ function SurahTadabburPage() {
           return;
         }
         setAyahs(ayahData);
-        setIndexed(indexData?.[String(surahNumber)] ?? []);
-        setIndexFailed(indexData === null);
+        setIndexes(indexData);
         setMeta(surahList.find((s) => s.number === surahNumber));
         setStatus("ready");
       })
@@ -894,6 +904,7 @@ function SurahTadabburPage() {
   /** Fetch the surah's tafsir once, on first request. */
   function ensureTafsir(): void {
     if (!tafsirPromise.current) {
+      setTafsirFailed(false);
       tafsirPromise.current = loadSurahTafsir(surahNumber)
         .then((t) => {
           setTafsir(t);
@@ -901,11 +912,16 @@ function SurahTadabburPage() {
         })
         .catch(() => {
           tafsirPromise.current = null;
+          setTafsirFailed(true);
           const empty: SurahTafsir = {};
-          setTafsir(empty);
           return empty;
         });
     }
+  }
+
+  /** Read both tafsir indexes again, after one couldn't be read. */
+  function retryIndexes(): void {
+    void loadSurahTafsirIndexes(surahNumber).then(setIndexes);
   }
 
   if (!validSurah) {
@@ -1115,10 +1131,11 @@ function SurahTadabburPage() {
             key={a.verseKey}
             ayah={a}
             ayahs={ayahs}
-            indexed={indexed}
+            indexes={indexes}
+            retryIndexes={retryIndexes}
             ensureTafsir={ensureTafsir}
             tafsir={tafsir}
-            indexUnavailable={indexFailed}
+            tafsirFailed={tafsirFailed}
           />
 
           <ReflectionArea

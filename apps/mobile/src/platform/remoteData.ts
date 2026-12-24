@@ -6,7 +6,7 @@ import type { ReadJson } from "@mindfulverse/core/data";
 import { Directory, File, Paths } from "expo-file-system";
 
 import { DATA_BASE_URL } from "../env";
-import { fetchWithTimeout } from "../fetchWithTimeout";
+import { downloadText } from "../fetchWithTimeout";
 import { REMOTE_DATA_VERSION, remoteUrl } from "./remotePaths";
 
 const ROOT = "remote-data";
@@ -70,11 +70,13 @@ export const readRemoteJson: ReadJson = async (path) => {
   if (saved !== undefined) {
     return saved;
   }
-  const res = await fetchWithTimeout(remoteUrl(DATA_BASE_URL, path));
-  if (!res.ok) {
-    throw new Error(`Failed to load /data/${path}: ${res.status}`);
+  // Up to ~490 KB: the longer download limit, so a slow link can finish.
+  const { ok, status, text } = await downloadText(
+    remoteUrl(DATA_BASE_URL, path)
+  );
+  if (!ok) {
+    throw new Error(`Failed to load /data/${path}: ${status}`);
   }
-  const text = await res.text();
   // Parsed before saving, so a broken reply is never kept.
   const data: unknown = JSON.parse(text);
   await save(file, text);

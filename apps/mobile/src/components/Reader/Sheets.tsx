@@ -19,6 +19,7 @@ import { ArabicText, Sheet, Text, UnderlineTabs } from "../../ui";
 import { ActionLink, tallLink } from "./ActionLink";
 import { commentaryLabel, coveringFor, deeperLookTitle } from "./commentary";
 import type { TafsirIndex } from "./commentary";
+import { CommentaryOffline, CommentaryParagraph } from "./CommentaryText";
 import { OthersReflections } from "./OthersReflections";
 import { RelatedVerses, SectionHeading } from "./RelatedVerses";
 import { SaadiCredit, SaadiText } from "./SaadiText";
@@ -30,21 +31,20 @@ import type { Tafsir } from "./useTafsir";
 import { VerseBrief } from "./VerseBrief";
 import { VerseWords } from "./VerseWords";
 
-const OFFLINE =
-  "The commentary isn’t available offline yet. Try again when you’re connected.";
-
 /** As-Sa'di's text for the verse, fetched once it is unfolded. */
 function SaadiBody({
   ayah,
   group,
   index,
   open,
+  retryIndex,
 }: {
   ayah: Ayah;
   group: Ayah[];
   /** undefined while reading, null when it can't be read. */
   index: TafsirIndex | null | undefined;
   open: boolean;
+  retryIndex: () => void;
 }) {
   const { status, retry } = useSaadiSurah(ayah.surah, open);
   const covering = index
@@ -52,12 +52,16 @@ function SaadiBody({
     : null;
   if (index === null || status.kind === "failed") {
     return (
-      <View style={{ gap: space.xs }}>
-        <Text variant="muted">{OFFLINE}</Text>
-        {index === null ? null : (
-          <ActionLink style={tallLink} title="Try again" onPress={retry} />
-        )}
-      </View>
+      <CommentaryOffline
+        onRetry={() => {
+          if (index === null) {
+            retryIndex();
+          }
+          if (status.kind === "failed") {
+            retry();
+          }
+        }}
+      />
     );
   }
   if (status.kind !== "ready" || index === undefined) {
@@ -106,7 +110,7 @@ export function CommentaryBody({
   const [choice, setChoice] = useTafsirChoice();
   const isSaadi = choice === "saadi";
   const paragraphs = commentaryParagraphs(text);
-  const saadiIndex = useSaadiIndex(isSaadi);
+  const { index: saadiIndex, retry: retrySaadiIndex } = useSaadiIndex(isSaadi);
   const surahKey = String(ayah.surah);
   const ibnKathirGroup = useTafsirGroup(ayah, index?.[surahKey] ?? []);
   const saadiGroup = useTafsirGroup(ayah, saadiIndex?.[surahKey] ?? []);
@@ -137,10 +141,16 @@ export function CommentaryBody({
   let body: ReactNode = null;
   if (open && isSaadi) {
     body = (
-      <SaadiBody ayah={ayah} group={group} index={saadiIndex} open={open} />
+      <SaadiBody
+        ayah={ayah}
+        group={group}
+        index={saadiIndex}
+        open={open}
+        retryIndex={retrySaadiIndex}
+      />
     );
   } else if (open && failed) {
-    body = <Text variant="muted">{OFFLINE}</Text>;
+    body = <CommentaryOffline onRetry={onExpand} />;
   } else if (open && text === null) {
     body = <Text variant="muted">Opening the commentary…</Text>;
   } else if (open) {
@@ -148,9 +158,7 @@ export function CommentaryBody({
       <>
         <TafsirGroup group={group} />
         {paragraphs.map((p, i) => (
-          <Text key={i} variant="soft">
-            {p}
-          </Text>
+          <CommentaryParagraph key={i} text={p} variant="soft" />
         ))}
         <Text variant="muted" style={{ fontSize: 13.5, lineHeight: 20 }}>
           {TAFSIR_CREDIT}

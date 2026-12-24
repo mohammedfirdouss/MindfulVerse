@@ -18,6 +18,10 @@ import { View } from "react-native";
 import { space, useTheme } from "../../theme";
 import { Star, Text, UnderlineTabs } from "../../ui";
 import { ActionLink } from "../Reader/ActionLink";
+import {
+  CommentaryOffline,
+  CommentaryParagraph,
+} from "../Reader/CommentaryText";
 import { SaadiText } from "../Reader/SaadiText";
 import {
   TAFSIR_CHOICES,
@@ -86,9 +90,7 @@ function TafsirExcerpt({ text }: { text: string }) {
   return (
     <View style={{ alignItems: "flex-start", gap: space.sm + 4 }}>
       {shown.map((p, i) => (
-        <Text key={i} selectable>
-          {p}
-        </Text>
+        <CommentaryParagraph key={i} text={p} />
       ))}
       {truncated && !expanded ? (
         <ActionLink
@@ -175,17 +177,7 @@ export function TafsirDisclosure({
             </Text>
           ) : null}
           {status.kind === "error" ? (
-            <View style={{ alignItems: "flex-start", gap: space.xs }}>
-              <Text variant="muted">
-                The commentary isn’t available offline yet. Try again when
-                you’re connected.
-              </Text>
-              <ActionLink
-                title="Try again"
-                onPress={() => void load(choice)}
-                style={{ justifyContent: "center", minHeight: 44 }}
-              />
-            </View>
+            <CommentaryOffline onRetry={() => void load(choice)} />
           ) : null}
           {status.kind === "ready" && status.entries.length === 0 ? (
             <Text variant="muted">

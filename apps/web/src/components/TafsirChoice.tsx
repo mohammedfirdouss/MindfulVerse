@@ -1,14 +1,18 @@
 // The choice between Ibn Kathir (English) and as-Sa'di (Arabic), and how
 // as-Sa'di reads. Shared by Deeper look, surah Tadabbur and theme sessions,
 // so every screen shows the same tabs, text and credit.
+import { isArabicParagraph } from "@mindfulverse/core/commentaryText";
 import { loadSaadiIndex } from "@mindfulverse/core/data";
+import { quoteParts } from "@mindfulverse/core/saadiRuns";
 import {
   getTafsirChoice,
   saveTafsirChoice,
 } from "@mindfulverse/core/tafsirChoice";
 import type { TafsirChoice } from "@mindfulverse/core/tafsirChoice";
+import { COMMENTARY_OFFLINE } from "@mindfulverse/core/tafsirGroup";
 import type { SaadiEntry, SaadiRun } from "@mindfulverse/core/types";
 import { useEffect, useState } from "react";
+import type { CSSProperties } from "react";
 
 const CHOICES: { key: TafsirChoice; label: string }[] = [
   { key: "ibn-kathir", label: "Ibn Kathir (English)" },
@@ -58,10 +62,12 @@ export function TafsirChoiceTabs({
 }
 
 /** Per surah, the verses that start an as-Sa'di group (~6KB), read only once
- *  `wanted`. undefined while it loads, null if it can't be read. */
-export function useSaadiIndex(
-  wanted: boolean
-): Record<string, number[]> | null | undefined {
+ *  `wanted`. `index` is undefined while it loads, null if it can't be read;
+ *  `retry` reads it again after that. */
+export function useSaadiIndex(wanted: boolean): {
+  index: Record<string, number[]> | null | undefined;
+  retry: () => void;
+} {
   const [index, setIndex] = useState<Record<string, number[]> | null>();
   useEffect(() => {
     if (!wanted || index !== undefined) {
@@ -75,11 +81,8 @@ export function useSaadiIndex(
       live = false;
     };
   }, [wanted, index]);
-  return index;
+  return { index, retry: () => setIndex(undefined) };
 }
-
-// "{43 ـ 50}": the verses the next part explains, not a quote.
-const VERSE_NUMBERS = /^\{[^\u0621-\u063F\u0641-\u064A]*\}$/u;
 
 // A theme session shows the opening of a long text, like Ibn Kathir's there.
 const EXCERPT_CHARS = 700;
@@ -93,17 +96,14 @@ function SaadiParagraph({ runs }: { runs: SaadiRun[] }) {
         if (typeof run === "string") {
           return run;
         }
-        const [text] = run;
-        return (
+        return quoteParts(run[0]).map((part, k) => (
           <span
-            key={j}
-            className={
-              VERSE_NUMBERS.test(text) ? "tafsir-verses" : "tafsir-quote"
-            }
+            key={`${j}-${k}`}
+            className={part.verses ? "tafsir-verses" : "tafsir-quote"}
           >
-            {text}
+            {part.text}
           </span>
-        );
+        ));
       })}
     </p>
   );
@@ -158,4 +158,38 @@ export function SaadiText({
       )}
     </>
   );
+}
+
+/** A tafsir file that can't be read: the same words and a way to try again
+ *  in Deeper look, Tadabbur and sessions. */
+export function CommentaryOffline({ onRetry }: { onRetry: () => void }) {
+  return (
+    <div>
+      <p className="muted" style={{ margin: 0 }}>
+        {COMMENTARY_OFFLINE}
+      </p>
+      <button type="button" className="commentary-open" onClick={onRetry}>
+        Try again
+      </button>
+    </div>
+  );
+}
+
+/** One paragraph of Ibn Kathir. A hadith or du'a he quotes in Arabic reads
+ *  right to left, on the right; the English stays as it is. */
+export function CommentaryParagraph({
+  text,
+  style,
+}: {
+  text: string;
+  style?: CSSProperties;
+}) {
+  if (isArabicParagraph(text)) {
+    return (
+      <p className="tafsir-ar-line" dir="rtl" lang="ar" style={style}>
+        {text}
+      </p>
+    );
+  }
+  return <p style={style}>{text}</p>;
 }

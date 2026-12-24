@@ -37,3 +37,17 @@ export function commentaryParagraphs(
     )
     .filter(Boolean);
 }
+
+// Arabic letters (the tatweel and marks left out), and Latin ones. Plain
+// ranges rather than \p{Script}, which older Hermes builds lack.
+const ARABIC_LETTER =
+  /[\u0621-\u063F\u0641-\u064A\u066E-\u06D3\u06FA-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFC]/gu;
+const LATIN_LETTER = /[A-Za-z\u00C0-\u024F]/gu;
+
+/** True when a paragraph is mostly Arabic, like a hadith or du'a quoted in
+ *  Ibn Kathir's English, so it can be set right to left. */
+export function isArabicParagraph(paragraph: string): boolean {
+  const arabic = paragraph.match(ARABIC_LETTER)?.length ?? 0;
+  const latin = paragraph.match(LATIN_LETTER)?.length ?? 0;
+  return arabic > latin;
+}
