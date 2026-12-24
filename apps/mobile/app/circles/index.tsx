@@ -2,6 +2,11 @@
 // joined first (the first is the one Home leads with), then the ones the
 // person started; and below them a way to start one. Starting needs an
 // account so it stays yours to change; joining never does.
+import {
+  KHATM_CIRCLE_INTRO,
+  KHATM_PRIVACY_LINE,
+  khatmCirclesReady,
+} from "@mindfulverse/core/circleKhatm";
 import { surahPassages } from "@mindfulverse/core/circlePortion";
 import type { Passage } from "@mindfulverse/core/circlePortion";
 import {
@@ -12,6 +17,7 @@ import {
   createCircle,
   getClosedCircleNames,
   getJoinedCircles,
+  isKhatmCircle,
   listMyCircles,
   onJoinedCircleChange,
   refreshJoinedCircles,
@@ -72,6 +78,19 @@ export default function Circles() {
   const [formOpen, setFormOpen] = useState(false);
   const [formKey, setFormKey] = useState(0);
   const userId = user?.id ?? null;
+  const [khatmReady, setKhatmReady] = useState(false);
+
+  // Offer a khatm circle only once the server has them.
+  useEffect(() => {
+    if (!userId) {
+      return;
+    }
+    let alive = true;
+    void khatmCirclesReady().then((ready) => alive && setKhatmReady(ready));
+    return () => {
+      alive = false;
+    };
+  }, [userId]);
 
   useEffect(() => {
     const off = onJoinedCircleChange(() => setJoined(getJoinedCircles()));
@@ -152,7 +171,12 @@ export default function Circles() {
     <Screen edges="bottom" avoidKeyboard>
       <View>
         <Text variant="soft">{CIRCLES_INTRO}</Text>
-        <Text variant="soft">{PRIVACY_LINE}</Text>
+        {khatmReady ? <Text variant="soft">{KHATM_CIRCLE_INTRO}</Text> : null}
+        <Text variant="soft">
+          {khatmReady || entries.some((e) => isKhatmCircle(e.circle))
+            ? KHATM_PRIVACY_LINE
+            : PRIVACY_LINE}
+        </Text>
       </View>
 
       {created ? (
@@ -236,6 +260,7 @@ export default function Circles() {
             surahs={surahList}
             passages={passages}
             main={openForm === undefined}
+            khatmReady={khatmReady}
             submitTitle="Start circle"
             onCancel={entries.length > 0 ? () => setFormOpen(false) : undefined}
             onSubmit={async (draft) => {

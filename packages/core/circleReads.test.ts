@@ -23,6 +23,8 @@ import type { Circle } from "./circles";
 const circle: Circle = {
   code: "abc234",
   name: "Friday friends",
+  plan: null,
+  startDay: null,
   surah: 67,
   updatedAt: 0,
   verse: 1,

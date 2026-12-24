@@ -1,6 +1,17 @@
 // The top of Home (web: apps/web/src/pages/Home.tsx): the surah journal comes
 // first. Continue the surah in progress, begin the surah your circle is
 // reading (at this week's verses when it has them), or begin with a short one.
+import {
+  juzCountLine,
+  KHATM_PLAN_LINE,
+  KHATM_WAITS_LINE,
+  khatmDayLine,
+  khatmToday,
+  lastNightLine,
+  readJuzLabel,
+  todayJuz,
+} from "@mindfulverse/core/circleKhatm";
+import type { KhatmCircle } from "@mindfulverse/core/circles";
 import type { SurahMark } from "@mindfulverse/core/progress";
 import type { SurahMeta } from "@mindfulverse/core/types";
 import { router } from "expo-router";
@@ -19,6 +30,8 @@ import {
 } from "../../ui";
 import { FadeRise } from "../../ui/FadeRise";
 import { fittingVerse } from "../Circles/circleModel";
+import { useJuzCounts } from "../Circles/useCircleCount";
+import { usePartHref } from "../Khatm/useKhatm";
 import { surahPageLabel } from "../Tadabbur/intention";
 import { actionRow } from "../Tadabbur/layout";
 import { HomeSection, WORD_INSET } from "./HomeSection";
@@ -147,6 +160,9 @@ function LeadBody({
       </>
     );
   }
+  if (lead.kind === "khatm") {
+    return <KhatmLead circle={lead.circle} joinedCount={joinedCount} />;
+  }
   if (lead.kind === "circle") {
     const name = surahName(lead.surah, surahs);
     return (
@@ -190,6 +206,73 @@ function LeadBody({
       <Words>
         <WordLink title="Choose another surah" href="/tadabbur" />
       </Words>
+    </>
+  );
+}
+
+/** A khatm circle's day: today's juz, opened in the reader, or when it
+ *  starts. */
+function KhatmLead({
+  circle,
+  joinedCount,
+}: {
+  circle: KhatmCircle;
+  joinedCount: number;
+}) {
+  const today = khatmToday();
+  const juz = todayJuz(circle.startDay, today);
+  const [counts] = useJuzCounts(circle.code);
+  const juzHref = usePartHref(null);
+  const mine = juz !== null && counts?.mine[juz - 1] === true;
+  const dayLine = khatmDayLine(circle.startDay, today) ?? "";
+  const line =
+    lastNightLine(circle.startDay, today) ??
+    (juz === null
+      ? KHATM_PLAN_LINE
+      : (juzCountLine(counts, juz) ?? KHATM_WAITS_LINE));
+  return (
+    <>
+      <View style={{ gap: space.sm, marginBottom: 14 }}>
+        <Text variant="muted" style={small}>
+          {`${circle.name} is reading the Qur’an`}
+        </Text>
+        <View style={{ alignItems: "center", flexDirection: "row", gap: 14 }}>
+          <View
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          >
+            <Star
+              label={juz ?? ""}
+              size={STAR}
+              tone={mine ? "done" : "today"}
+            />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text variant="h2" style={title}>
+              {dayLine}
+            </Text>
+            <Text variant="soft" style={small}>
+              {line}
+            </Text>
+          </View>
+        </View>
+      </View>
+      {juz === null ? (
+        <CartoucheButton
+          title={yourCircleLink(joinedCount)}
+          onPress={() => router.push("/circles")}
+        />
+      ) : (
+        <>
+          <CartoucheButton
+            title={readJuzLabel(juz)}
+            onPress={() => router.push(juzHref(juz))}
+          />
+          <Words>
+            <WordLink title={yourCircleLink(joinedCount)} href="/circles" />
+          </Words>
+        </>
+      )}
     </>
   );
 }

@@ -316,10 +316,15 @@ function umalquraFormat(): Intl.DateTimeFormat | null {
   return umalqura;
 }
 
-/** "20 Sha'ban 1447" for a "YYYY-MM-DD" by Umm al-Qura, or "Start of
- *  Ramadan, 1 Ramadan 1448" on its first day. Null where the device can't
- *  tell, so the line is left out. */
-export function hijriDate(day: string): string | null {
+export interface HijriDay {
+  day: number;
+  /** 1 for Muharram, 9 for Ramadan. */
+  month: number;
+  year: number;
+}
+
+/** A "YYYY-MM-DD" by Umm al-Qura, or null where the device can't tell. */
+export function hijriParts(day: string): HijriDay | null {
   const format = umalquraFormat();
   const [y = Number.NaN, m = Number.NaN, d] = day.split("-").map(Number);
   if (!format) {
@@ -330,15 +335,40 @@ export function hijriDate(day: string): string | null {
     const part = (type: string) =>
       Number(parts.find((p) => p.type === type)?.value);
     const [hd, hm, hy] = [part("day"), part("month"), part("year")];
-    const month = HIJRI_MONTHS[hm - 1];
-    if (!(month && Number.isInteger(hd) && Number.isInteger(hy))) {
-      return null;
-    }
-    const date = `${hd} ${month} ${hy}`;
-    return hm === RAMADAN && hd === 1 ? `Start of Ramadan, ${date}` : date;
+    const known =
+      Number.isInteger(hd) &&
+      Number.isInteger(hy) &&
+      HIJRI_MONTHS[hm - 1] !== undefined;
+    return known ? { day: hd, month: hm, year: hy } : null;
   } catch {
     return null;
   }
+}
+
+/** Whether `day` is 1 Ramadan by Umm al-Qura; false where the device can't
+ *  tell. */
+export function isRamadanStart(day: string): boolean {
+  const h = hijriParts(day);
+  return h !== null && h.month === RAMADAN && h.day === 1;
+}
+
+/** "20 Sha'ban 1447" for a "YYYY-MM-DD" by Umm al-Qura, or "Start of
+ *  Ramadan, 1 Ramadan 1448" on its first day. Null where the device can't
+ *  tell, so the line is left out. */
+export function hijriDate(day: string): string | null {
+  const h = hijriParts(day);
+  if (!h) {
+    return null;
+  }
+  const date = `${h.day} ${HIJRI_MONTHS[h.month - 1]} ${h.year}`;
+  return h.month === RAMADAN && h.day === 1
+    ? `Start of Ramadan, ${date}`
+    : date;
+}
+
+/** Whether `day` falls in Ramadan by Umm al-Qura. */
+export function inRamadan(day: string): boolean {
+  return hijriParts(day)?.month === RAMADAN;
 }
 
 // Saved on the device

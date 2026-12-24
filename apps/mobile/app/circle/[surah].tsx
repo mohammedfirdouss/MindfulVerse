@@ -9,16 +9,30 @@
 // device already in three other circles is asked to leave one first.
 // Anything else says it isn't a circle link.
 import {
+  KHATM_CIRCLE_INTRO,
+  KHATM_PLAN_LINE,
+  KHATM_WAITS_LINE,
+  khatmToday,
+  readJuzLabel,
+  startDateLine,
+  todayJuz,
+} from "@mindfulverse/core/circleKhatm";
+import {
   circlesFull,
   fetchCircle,
+  getJoinedCircles,
+  isKhatmCircle,
   joinCircle,
 } from "@mindfulverse/core/circles";
+import type { KhatmCircle } from "@mindfulverse/core/circles";
 import { setCircleSurah } from "@mindfulverse/core/circleSurah";
+import { HIJRI_NOTE, hijriDate } from "@mindfulverse/core/khatm";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 
 import { resolveCircleLink } from "../../src/components/Circles/circleModel";
+import { usePartHref } from "../../src/components/Khatm/useKhatm";
 import { space, useTheme } from "../../src/theme";
 import { CartoucheButton, Text } from "../../src/ui";
 
@@ -38,6 +52,7 @@ export default function CircleLink() {
     full: boolean;
   } | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [khatm, setKhatm] = useState<KhatmCircle | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -62,6 +77,16 @@ export default function CircleLink() {
         router.replace("/");
         return;
       }
+      if (target.kind === "khatm") {
+        // A khatm circle has no surah to open: say what it is first.
+        const joined = getJoinedCircles().find((c) => c.code === target.code);
+        if (joined && isKhatmCircle(joined)) {
+          setKhatm(joined);
+        } else {
+          router.replace("/circles");
+        }
+        return;
+      }
       router.replace({
         params:
           target.verse === null
@@ -74,6 +99,10 @@ export default function CircleLink() {
       alive = false;
     };
   }, [surah, attempt]);
+
+  if (khatm && !failure) {
+    return <KhatmInvite circle={khatm} />;
+  }
 
   return (
     <View
@@ -112,6 +141,64 @@ export default function CircleLink() {
       ) : (
         <View accessible accessibilityLabel="Opening your circle">
           <ActivityIndicator color={colors.indigo} />
+        </View>
+      )}
+    </View>
+  );
+}
+
+/** A khatm circle's link, once joined: its name, when it starts, by the
+ *  Islamic date too, and the plan. */
+function KhatmInvite({ circle }: { circle: KhatmCircle }) {
+  const { colors } = useTheme();
+  const juzHref = usePartHref(null);
+  const today = khatmToday();
+  const hijri = hijriDate(circle.startDay);
+  const juz = todayJuz(circle.startDay, today);
+  return (
+    <View
+      style={{
+        backgroundColor: colors.cotton,
+        flex: 1,
+        gap: space.md,
+        justifyContent: "center",
+        padding: space.lg,
+      }}
+    >
+      <View style={{ gap: space.xs }}>
+        <Text variant="muted">You’re in the circle</Text>
+        <Text variant="h1" maxFontSizeMultiplier={1.6}>
+          {circle.name}
+        </Text>
+        <Text variant="soft">{KHATM_CIRCLE_INTRO}</Text>
+      </View>
+      <View style={{ gap: 2 }}>
+        <Text style={{ color: colors.indigoDeep }}>
+          {startDateLine(circle.startDay, today)}
+        </Text>
+        {hijri ? <Text variant="soft">{hijri}</Text> : null}
+        {hijri ? <Text variant="muted">{HIJRI_NOTE}</Text> : null}
+      </View>
+      <View style={{ gap: 2 }}>
+        <Text>{KHATM_PLAN_LINE}</Text>
+        <Text variant="soft">{KHATM_WAITS_LINE}</Text>
+      </View>
+      {juz === null ? (
+        <CartoucheButton
+          title="Go to your circle"
+          onPress={() => router.replace("/circles")}
+        />
+      ) : (
+        <View style={{ alignItems: "flex-start", gap: space.sm }}>
+          <CartoucheButton
+            title={readJuzLabel(juz)}
+            onPress={() => router.replace(juzHref(juz))}
+          />
+          <CartoucheButton
+            second
+            title="Your circle"
+            onPress={() => router.replace("/circles")}
+          />
         </View>
       )}
     </View>

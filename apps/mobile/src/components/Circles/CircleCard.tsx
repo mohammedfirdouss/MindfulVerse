@@ -9,6 +9,7 @@ import type { Passage } from "@mindfulverse/core/circlePortion";
 import {
   deleteCircle,
   fetchCircleHistory,
+  isKhatmCircle,
   joinCircle,
   leaveCircle,
   updateCircle,
@@ -47,6 +48,7 @@ import {
 import type { CircleEntry } from "./circleModel";
 import { CircleQr } from "./CircleQr";
 import { CircleRead } from "./CircleRead";
+import { KhatmCircleBody } from "./KhatmCircleBody";
 import { PassageStars } from "./PassageStars";
 import { useCircleCounts, useCircleReads } from "./useCircleCount";
 
@@ -226,22 +228,24 @@ export function CircleCard({
     code: string;
     entries: CircleHistoryEntry[];
   }>();
-  const surahPassages = passages.get(circle.surah) ?? [];
-  const ayahCount = surahs.get(circle.surah)?.ayahCount;
-  const passage = currentPassage(surahPassages, circle);
-  const place = passagePlace(surahPassages, circle, ayahCount);
-  const next = owned ? nextPassage(surahPassages, circle, ayahCount) : null;
+  // A khatm circle reads no surah: only a surah circle has the rest.
+  const sc = isKhatmCircle(circle) ? null : circle;
+  const surahPassages = sc ? (passages.get(sc.surah) ?? []) : [];
+  const ayahCount = sc ? surahs.get(sc.surah)?.ayahCount : undefined;
+  const passage = sc ? currentPassage(surahPassages, sc) : null;
+  const place = sc ? passagePlace(surahPassages, sc, ayahCount) : null;
+  const next = sc && owned ? nextPassage(surahPassages, sc, ayahCount) : null;
   const counts = useCircleCounts(circle.code);
   const countLine = circleCountText(circle, counts.members, counts.reflected);
-  const [reads, setReads] = useCircleReads(circle.code);
-  const verseKeys = portionVerseKeys(circle);
+  const [reads, setReads] = useCircleReads(sc ? circle.code : null);
+  const verseKeys = sc ? portionVerseKeys(sc) : [];
   const surahNames = useMemo(
     () => new Map([...surahs].map(([n, s]) => [n, s.name])),
     [surahs]
   );
   const together =
-    history?.code === circle.code
-      ? readTogetherLine(history.entries, circle.surah, surahs)
+    sc && history?.code === circle.code
+      ? readTogetherLine(history.entries, sc.surah, surahs)
       : null;
 
   useEffect(() => {
@@ -331,11 +335,13 @@ export function CircleCard({
         >
           {circle.name}
         </Text>
-        <Text
-          style={{ ...SMALL, fontFamily: fonts.readMedium, fontSize: 16.5 }}
-        >
-          {circleSummary(circle, surahs)}
-        </Text>
+        {sc ? (
+          <Text
+            style={{ ...SMALL, fontFamily: fonts.readMedium, fontSize: 16.5 }}
+          >
+            {circleSummary(sc, surahs)}
+          </Text>
+        ) : null}
         {passage ? (
           <Text
             variant="soft"
@@ -350,126 +356,144 @@ export function CircleCard({
         ) : null}
       </View>
 
-      {place ? <PassageStars place={place} /> : null}
-      {place || countLine || together ? (
-        <View style={{ gap: 2 }}>
-          {place ? (
-            <Text
-              style={{
-                color: colors.indigoDeep,
-                fontFamily: fonts.readSemiBold,
-                fontSize: 16.5,
-                lineHeight: 24,
-              }}
-            >
-              {`Passage ${place.number} of ${place.total}`}
-            </Text>
+      {sc ? (
+        <>
+          {place ? <PassageStars place={place} /> : null}
+          {place || countLine || together ? (
+            <View style={{ gap: 2 }}>
+              {place ? (
+                <Text
+                  style={{
+                    color: colors.indigoDeep,
+                    fontFamily: fonts.readSemiBold,
+                    fontSize: 16.5,
+                    lineHeight: 24,
+                  }}
+                >
+                  {`Passage ${place.number} of ${place.total}`}
+                </Text>
+              ) : null}
+              {countLine ? (
+                <Text variant="soft" style={SMALL}>
+                  {countLine}
+                </Text>
+              ) : null}
+              {together ? (
+                <Text variant="soft" style={SMALL}>
+                  {together}
+                </Text>
+              ) : null}
+            </View>
           ) : null}
-          {countLine ? (
-            <Text variant="soft" style={SMALL}>
-              {countLine}
-            </Text>
-          ) : null}
-          {together ? (
-            <Text variant="soft" style={SMALL}>
-              {together}
-            </Text>
-          ) : null}
-        </View>
-      ) : null}
 
-      <CircleRead
-        circle={circle}
-        joined={joined}
-        members={counts.members}
-        reads={reads}
-        onReads={setReads}
-      />
-      {verseKeys.length > 0 ? (
-        <TafsirDisclosure
-          key={verseKeys.join(",")}
-          verseKeys={verseKeys}
-          surahNames={surahNames}
-        />
-      ) : null}
-
-      {owned && surahFinished(circle, ayahCount) ? (
-        <Text variant="soft" style={SMALL}>
-          {FINISHED_SURAH}
-        </Text>
-      ) : null}
-      {next ? (
-        <View style={{ alignItems: "flex-start", gap: space.xs }}>
-          <NextButton
-            kind={main ? undefined : "ghost"}
-            title="Next week’s verses"
-            busy={moving}
-            onPress={() => void moveOn(next)}
+          <CircleRead
+            circle={circle}
+            joined={joined}
+            members={counts.members}
+            reads={reads}
+            onReads={setReads}
           />
-          <Text variant="soft" style={SMALL}>
-            {passageLine({ ...next, theme: "" })}
-          </Text>
-        </View>
+          {verseKeys.length > 0 ? (
+            <TafsirDisclosure
+              key={verseKeys.join(",")}
+              verseKeys={verseKeys}
+              surahNames={surahNames}
+            />
+          ) : null}
+
+          {owned && surahFinished(sc, ayahCount) ? (
+            <Text variant="soft" style={SMALL}>
+              {FINISHED_SURAH}
+            </Text>
+          ) : null}
+          {next ? (
+            <View style={{ alignItems: "flex-start", gap: space.xs }}>
+              <NextButton
+                kind={main ? undefined : "ghost"}
+                title="Next week’s verses"
+                busy={moving}
+                onPress={() => void moveOn(next)}
+              />
+              <Text variant="soft" style={SMALL}>
+                {passageLine({ ...next, theme: "" })}
+              </Text>
+            </View>
+          ) : null}
+        </>
+      ) : isKhatmCircle(circle) ? (
+        <KhatmCircleBody
+          circle={circle}
+          joined={joined}
+          countLine={countLine}
+        />
       ) : null}
 
       <View style={{ borderBottomColor: colors.line, borderBottomWidth: 1 }}>
-        <ActionRow
-          strong
-          title="Questions for when you meet"
-          expanded={discuss}
-          onPress={() => setDiscuss((v) => !v)}
-        />
-        {discuss ? (
-          <View
-            style={{
-              alignItems: "flex-start",
-              gap: space.sm,
-              paddingBottom: space.sm,
-            }}
-          >
-            {DISCUSSION_QUESTIONS.map((q, i) => (
+        {sc ? (
+          <>
+            <ActionRow
+              strong
+              title="Questions for when you meet"
+              expanded={discuss}
+              onPress={() => setDiscuss((v) => !v)}
+            />
+            {discuss ? (
               <View
-                key={q}
-                accessible
-                accessibilityLabel={`${i + 1}. ${q}`}
-                style={{ alignItems: "center", flexDirection: "row", gap: 12 }}
-              >
-                <Star label={i + 1} size={32} tone="plain" />
-                <Text style={{ ...SMALL, flexShrink: 1 }}>{q}</Text>
-              </View>
-            ))}
-            <Pressable
-              accessibilityRole="link"
-              onPress={() =>
-                router.push({
-                  params:
-                    circle.verse === null
-                      ? { surah: String(circle.surah) }
-                      : {
-                          surah: String(circle.surah),
-                          v: String(circle.verse),
-                        },
-                  pathname: "/tadabbur/[surah]",
-                })
-              }
-              style={({ pressed }) => ({
-                justifyContent: "center",
-                minHeight: 44,
-                opacity: pressed ? 0.6 : 1,
-              })}
-            >
-              <Text
                 style={{
-                  color: colors.indigo,
-                  fontFamily: fonts.readMedium,
-                  fontSize: 16,
-                  lineHeight: 24,
+                  alignItems: "flex-start",
+                  gap: space.sm,
+                  paddingBottom: space.sm,
                 }}
               >
-                Read and reflect on your own first
-              </Text>
-            </Pressable>
-          </View>
+                {DISCUSSION_QUESTIONS.map((q, i) => (
+                  <View
+                    key={q}
+                    accessible
+                    accessibilityLabel={`${i + 1}. ${q}`}
+                    style={{
+                      alignItems: "center",
+                      flexDirection: "row",
+                      gap: 12,
+                    }}
+                  >
+                    <Star label={i + 1} size={32} tone="plain" />
+                    <Text style={{ ...SMALL, flexShrink: 1 }}>{q}</Text>
+                  </View>
+                ))}
+                <Pressable
+                  accessibilityRole="link"
+                  onPress={() =>
+                    router.push({
+                      params:
+                        circle.verse === null
+                          ? { surah: String(circle.surah) }
+                          : {
+                              surah: String(circle.surah),
+                              v: String(circle.verse),
+                            },
+                      pathname: "/tadabbur/[surah]",
+                    })
+                  }
+                  style={({ pressed }) => ({
+                    justifyContent: "center",
+                    minHeight: 44,
+                    opacity: pressed ? 0.6 : 1,
+                  })}
+                >
+                  <Text
+                    style={{
+                      color: colors.indigo,
+                      fontFamily: fonts.readMedium,
+                      fontSize: 16,
+                      lineHeight: 24,
+                    }}
+                  >
+                    Read and reflect on your own first
+                  </Text>
+                </Pressable>
+              </View>
+            ) : null}
+          </>
         ) : null}
 
         <ActionRow title="Share link" onPress={() => void share()} />

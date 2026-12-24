@@ -1,3 +1,4 @@
+import { khatmInviteMessage } from "@mindfulverse/core/circleKhatm";
 // Pure logic for the Circles screen and the circle link route (web:
 // apps/web/src/pages/circles-view.ts). No React Native imports, so vitest
 // runs it.
@@ -11,6 +12,7 @@ import type { Passage } from "@mindfulverse/core/circlePortion";
 import {
   circlePath,
   finishedSurahs,
+  isKhatmCircle,
   MAX_JOINED_CIRCLES,
   NOT_A_CIRCLE_LINK,
   parseCircleLink,
@@ -19,6 +21,7 @@ import type {
   Circle,
   CircleHistoryEntry,
   CircleResult,
+  SurahCircle,
 } from "@mindfulverse/core/circles";
 import { SITE_ORIGIN } from "@mindfulverse/core/shareText";
 import { passageLine } from "@mindfulverse/core/surahReflection";
@@ -46,7 +49,7 @@ export const WHOLE_SURAH = "The whole surah";
 const PORTION = /^(\d{1,3})(?:-(\d{1,3}))?$/u;
 const LONGEST_SURAH = 286;
 
-type PortionOf = Pick<Circle, "verse"> & { verseEnd?: number | null };
+type PortionOf = Pick<SurahCircle, "verse"> & { verseEnd?: number | null };
 
 const labelOf = (c: PortionOf) =>
   portionLabel({ surah: 0, verse: c.verse, verseEnd: c.verseEnd ?? null });
@@ -64,7 +67,7 @@ export function surahLabel(
 
 /** "Al-Kahf", "Al-Kahf, verse 10" or "Al-Kahf, verses 7 to 12". */
 export function circleSummary(
-  circle: Pick<Circle, "surah"> & PortionOf,
+  circle: Pick<SurahCircle, "surah"> & PortionOf,
   surahs: Map<number, SurahMeta>
 ): string {
   const name = surahLabel(circle.surah, surahs);
@@ -75,9 +78,12 @@ export function circleSummary(
 /** The message that goes into the share sheet, link last so chat apps
  *  preview it. */
 export function inviteMessage(
-  circle: Pick<Circle, "code" | "name" | "surah"> & PortionOf,
+  circle: Circle,
   surahs: Map<number, SurahMeta>
 ): string {
+  if (isKhatmCircle(circle)) {
+    return khatmInviteMessage(circle.name, inviteUrl(circle.code));
+  }
   const name = surahLabel(circle.surah, surahs);
   const label = labelOf(circle);
   const focus = label === null ? "" : `, ${label},`;
@@ -134,7 +140,7 @@ export interface PassagePlace {
   total: number;
 }
 
-type Portion = Pick<Circle, "surah" | "verse" | "verseEnd">;
+type Portion = Pick<SurahCircle, "surah" | "verse" | "verseEnd">;
 
 /** Where the circle is among the surah's passages. Null for a whole-surah
  *  circle, or when the surah's passages aren't known or there is only one. */
@@ -179,6 +185,7 @@ export function leadCircle(
   const lead = entries.find(
     ({ circle, owned }) =>
       owned &&
+      !isKhatmCircle(circle) &&
       nextPassage(
         passages.get(circle.surah) ?? [],
         circle,
@@ -335,6 +342,7 @@ export function fittingVerse(
 
 export type LinkTarget =
   | { kind: "tadabbur"; surah: number; verse: number | null }
+  | { kind: "khatm"; code: string }
   | { kind: "home" }
   | { kind: "full"; message: string }
   | { kind: "failed"; message: string; retry: boolean };
@@ -376,6 +384,9 @@ export async function resolveCircleLink(
   }
   if (!deps.join(result.value)) {
     return { kind: "home" };
+  }
+  if (isKhatmCircle(result.value)) {
+    return { code: result.value.code, kind: "khatm" };
   }
   return {
     kind: "tadabbur",

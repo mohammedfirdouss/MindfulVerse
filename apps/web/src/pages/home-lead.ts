@@ -31,20 +31,35 @@ export function surahNote(
   return `${count}, ${mark === "current" ? "now at" : "at"} verse ${ayah}`;
 }
 
-export type LeadKind = "continue" | "circle" | "circle-surah" | "starters";
+export type LeadKind =
+  | "khatm"
+  | "continue"
+  | "circle"
+  | "circle-surah"
+  | "starters";
 
-/** Which suggestion Home leads with: a surah in progress, then the joined
- *  circle, then an old numeric circle link, then the short starters. */
+/** Which suggestion Home leads with: a khatm circle's day while its 30 days
+ *  run, then a surah in progress, then the joined circle (a khatm circle that
+ *  hasn't started yet among them), then an old numeric circle link, then the
+ *  short starters. */
 export function chooseLead(state: {
   inProgress: boolean;
   joinedCircle: boolean;
   circleSurah: boolean;
+  khatmRunning?: boolean;
+  khatmSoon?: boolean;
 }): LeadKind {
+  if (state.khatmRunning) {
+    return "khatm";
+  }
   if (state.inProgress) {
     return "continue";
   }
   if (state.joinedCircle) {
     return "circle";
+  }
+  if (state.khatmSoon) {
+    return "khatm";
   }
   if (state.circleSurah) {
     return "circle-surah";

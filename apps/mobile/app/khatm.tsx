@@ -7,6 +7,7 @@ import {
   hijriDate,
   isDone,
   KHATM_DAYS,
+  validDay,
   MANZIL_DAYS,
   markJuz,
   partName,
@@ -18,7 +19,7 @@ import {
   todayJuz,
 } from "@mindfulverse/core/khatm";
 import type { KhatmLength, KhatmPlan } from "@mindfulverse/core/khatm";
-import { Stack, useRouter } from "expo-router";
+import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { Alert, useWindowDimensions, View } from "react-native";
 
@@ -158,16 +159,28 @@ function DayChoice({
 function StartForm({
   today,
   names,
+  startAt,
   onStart,
 }: {
   today: string;
   names: Map<number, string>;
+  /** A khatm circle's start day, to follow it here. */
+  startAt: string | null;
   onStart: () => void;
 }) {
   const { colors } = useTheme();
   const [length, setLength] = useState<KhatmLength>(KHATM_DAYS);
-  const [choice, setChoice] = useState<Choice>("today");
-  const [other, setOther] = useState(addDays(today, 2));
+  const [choice, setChoice] = useState<Choice>(() => {
+    if (startAt === null || startAt === today) {
+      return "today";
+    }
+    return startAt === addDays(today, 1) ? "tomorrow" : "other";
+  });
+  const [other, setOther] = useState(() =>
+    startAt === null
+      ? addDays(today, 2)
+      : clampStart(startAt, today, KHATM_DAYS)
+  );
   const [choosing, setChoosing] = useState(false);
   const { fontScale } = useWindowDimensions();
   const word = length === MANZIL_DAYS ? "manzil" : "juz";
@@ -382,6 +395,7 @@ const SPOKEN = {
 } as const;
 
 export default function KhatmScreen() {
+  const { start } = useLocalSearchParams<{ start?: string }>();
   const { plan, day, refresh } = useKhatm();
   const surahNames = useSurahNames();
   // Until a part is tapped, today's is open, so the next step shows.
@@ -405,7 +419,12 @@ export default function KhatmScreen() {
     return (
       <Screen key="start" edges="bottom">
         <Stack.Screen options={{ title: "Khatm plan" }} />
-        <StartForm names={surahNames} today={day} onStart={refresh} />
+        <StartForm
+          names={surahNames}
+          today={day}
+          startAt={validDay(start) ? start : null}
+          onStart={refresh}
+        />
       </Screen>
     );
   }

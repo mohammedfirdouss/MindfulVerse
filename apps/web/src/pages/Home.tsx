@@ -1,11 +1,26 @@
+import {
+  juzCountLine,
+  juzReadPath,
+  KHATM_PLAN_LINE,
+  KHATM_WAITS_LINE,
+  homeCircle,
+  homeJoined,
+  khatmDayLine,
+  khatmLeadCircle,
+  khatmRunning,
+  lastNightLine,
+  readJuzLabel,
+  todayJuz,
+} from "@mindfulverse/core/circleKhatm";
 import { portionLabel } from "@mindfulverse/core/circlePortion";
 import {
   getJoinedCircle,
   getJoinedCircles,
+  isKhatmCircle,
   onJoinedCircleChange,
   refreshJoinedCircle,
 } from "@mindfulverse/core/circles";
-import type { Circle } from "@mindfulverse/core/circles";
+import type { Circle, KhatmCircle } from "@mindfulverse/core/circles";
 import { getCircleSurah, STARTER_SURAHS } from "@mindfulverse/core/circleSurah";
 import { todayVerseScale } from "@mindfulverse/core/dailyVerse";
 import { loadAyahsByKeys, loadSurahs } from "@mindfulverse/core/data";
@@ -37,9 +52,11 @@ import Cartouche from "../components/Cartouche";
 import CircleCount from "../components/CircleCount";
 import FollowUpCard from "../components/FollowUpCard";
 import KhatmCard from "../components/KhatmCard";
+import { useKhatmToday } from "../components/KhatmCircle";
 import { StarMark, StarPattern, surahTone } from "../components/Star";
 import WeekRhythm from "../components/WeekRhythm";
 import { onConnectionOrTabBack, retryWhenBack } from "../lib/retryWhenBack";
+import { useJuzCounts } from "../lib/useJuzCounts";
 import { usePrefersReducedMotion } from "../lib/usePrefersReducedMotion";
 import { useVerseOfTheDay } from "../lib/useVerseOfTheDay";
 import {
@@ -114,11 +131,21 @@ function SurahLead({
   const current = yourSurah();
   const circle = getCircleSurah();
   const marks = surahMarks();
+  const today = useKhatmToday();
+  const khatm = khatmLeadCircle(getJoinedCircles(), today);
+  const running = khatm !== null && khatmRunning(khatm, today);
+  const yours = homeJoined(joined, getJoinedCircles(), today);
+  const joinedSurah = yours && !isKhatmCircle(yours) ? yours : null;
   const lead = chooseLead({
     circleSurah: circle !== null,
     inProgress: current !== null,
-    joinedCircle: joined !== null,
+    joinedCircle: joinedSurah !== null,
+    khatmRunning: running,
+    khatmSoon: khatm !== null && yours?.code === khatm.code,
   });
+  if (lead === "khatm" && khatm) {
+    return <KhatmLead circle={khatm} today={today} />;
+  }
   if (lead === "continue" && current) {
     const meta = surahs.get(current.surah);
     const name = surahLabel(current.surah, meta);
@@ -157,12 +184,12 @@ function SurahLead({
       </section>
     );
   }
-  if (lead === "circle" && joined) {
-    const meta = surahs.get(joined.surah);
-    const name = surahLabel(joined.surah, meta);
-    const focus = circleFocus(joined, meta?.ayahCount);
+  if (lead === "circle" && joinedSurah) {
+    const meta = surahs.get(joinedSurah.surah);
+    const name = surahLabel(joinedSurah.surah, meta);
+    const focus = circleFocus(joinedSurah, meta?.ayahCount);
     const begin = circleBeginAction(focus, name);
-    const eyebrow = `${joined.name} is reading`;
+    const eyebrow = `${joinedSurah.name} is reading`;
     return (
       <section
         aria-label={eyebrow}
@@ -170,13 +197,13 @@ function SurahLead({
       >
         <p className="home-small">{eyebrow}</p>
         <LeadSurah
-          surah={joined.surah}
-          tone={surahTone(marks.get(joined.surah))}
+          surah={joinedSurah.surah}
+          tone={surahTone(marks.get(joinedSurah.surah))}
           name={name}
           line={
             focus.verse === null
               ? LEAD_LINE
-              : `This week: ${portionLabel({ ...joined, verse: focus.verse })}`
+              : `This week: ${portionLabel({ ...joinedSurah, verse: focus.verse })}`
           }
         />
         <Cartouche to={begin.to}>{begin.label}</Cartouche>
@@ -248,6 +275,51 @@ function SurahLead({
       <Link to="/sessions" className="link-btn home-word">
         Choose another surah
       </Link>
+    </section>
+  );
+}
+
+/** A khatm circle's day on Home: today's juz, linked to the juz reader, or
+ *  when it starts. */
+function KhatmLead({
+  circle,
+  today,
+}: {
+  circle: KhatmCircle;
+  today: string;
+}): JSX.Element {
+  const juz = todayJuz(circle.startDay, today);
+  const [counts] = useJuzCounts(circle.code);
+  const eyebrow = `${circle.name} is reading the Qur’an`;
+  const dayLine = khatmDayLine(circle.startDay, today) ?? "";
+  const mine = juz !== null && counts?.mine[juz - 1] === true;
+  const line =
+    lastNightLine(circle.startDay, today) ??
+    (juz === null
+      ? KHATM_PLAN_LINE
+      : (juzCountLine(counts, juz) ?? KHATM_WAITS_LINE));
+  return (
+    <section aria-label={eyebrow} className="home-section home-lead fade-rise">
+      <p className="home-small">{eyebrow}</p>
+      <div className="home-lead-surah">
+        <StarMark n={juz ?? ""} tone={mine ? "done" : "today"} />
+        <div>
+          <h2 className="home-lead-title">{dayLine}</h2>
+          <p className="soft home-line">{line}</p>
+        </div>
+      </div>
+      {juz === null ? (
+        <Cartouche to="/circles">Your circle</Cartouche>
+      ) : (
+        <>
+          <Cartouche to={juzReadPath(juz)}>{readJuzLabel(juz)}</Cartouche>
+          <div className="home-words">
+            <Link to="/circles" className="link-btn home-word">
+              {getJoinedCircles().length > 1 ? "Your circles" : "Your circle"}
+            </Link>
+          </div>
+        </>
+      )}
     </section>
   );
 }
@@ -326,6 +398,9 @@ export default function Home() {
     leadRef.current?.focus({ preventScroll: true });
   }
   const [joined, setJoined] = useState<Circle | null>(getJoinedCircle);
+  const today = useKhatmToday();
+  // The count line is about the circle the lead shows.
+  const counted = homeCircle(joined, getJoinedCircles(), today);
   const reduced = usePrefersReducedMotion();
   const surahNames = useMemo(
     () => new Map([...surahs.values()].map((s) => [s.number, s.name])),
@@ -443,10 +518,10 @@ export default function Home() {
         <SurahLead surahs={surahs} joined={joined} onNotNow={notNow} />
       </div>
 
-      {joined && (
+      {counted && (
         <CircleCount
-          code={joined.code}
-          name={joined.name}
+          code={counted.code}
+          name={counted.name}
           className="home-circle-count"
         />
       )}

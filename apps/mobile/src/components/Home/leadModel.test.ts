@@ -86,18 +86,55 @@ describe(chooseLead, () => {
   });
 
   const joined = {
+    code: "abc234",
     name: "Friday friends",
+    plan: null,
+    startDay: null,
     surah: 18,
+    updatedAt: 0,
     verse: 7,
     verseEnd: 12,
   };
+  const khatm = {
+    code: "kkk234",
+    name: "Ramadan friends",
+    plan: "khatm30" as const,
+    startDay: "2027-02-08",
+    surah: null,
+    updatedAt: 0,
+    verse: null,
+    verseEnd: null,
+  };
+
+  it("leads with a khatm circle's day while its 30 days run", () => {
+    const joinedAll = [joined, khatm];
+    expect(
+      chooseLead(deeper, 94, joined, { joinedAll, today: "2027-02-11" })
+    ).toStrictEqual({ circle: khatm, kind: "khatm" });
+    expect(
+      chooseLead(null, 94, joined, { joinedAll, today: "2027-03-10" }).kind
+    ).toBe("named");
+  });
+
+  it("puts a khatm circle not started yet in the joined circle's place", () => {
+    const opts = { joinedAll: [khatm], today: "2027-01-10" };
+    expect(chooseLead(deeper, 94, khatm, opts).kind).toBe("continue");
+    expect(chooseLead(null, 94, khatm, opts)).toStrictEqual({
+      circle: khatm,
+      kind: "khatm",
+    });
+    expect(
+      chooseLead(null, 94, khatm, { joinedAll: [khatm], today: "2027-03-10" })
+        .kind
+    ).toBe("circle");
+  });
 
   it("continues a surah in progress before the joined circle", () => {
     expect(chooseLead(deeper, 94, joined).kind).toBe("continue");
   });
 
   it("suggests the joined circle before an old numeric circle surah", () => {
-    expect(chooseLead(null, 94, joined)).toStrictEqual({
+    expect(chooseLead(null, 94, joined)).toMatchObject({
       kind: "named",
       name: "Friday friends",
       surah: 18,

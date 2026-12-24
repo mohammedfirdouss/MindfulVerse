@@ -48,7 +48,8 @@ export default function Privacy() {
           number is used to count how many people are in it, how many reflected
           this week and how many ticked that they have read this week’s verses.
           Nobody, including the circle’s owner, can see who those people are or
-          what they wrote.
+          what they wrote. In a khatm circle it also counts which juz you tick,
+          and only how many have read each juz is shown, never below 2.
         </li>
         <li>
           <strong>The feelings cloud, only if you tick the box.</strong> If you
@@ -90,8 +91,8 @@ export default function Privacy() {
           the address your browser or phone gives us to send it
         </li>
         <li>
-          the circles you start: their name, surah, this week’s verses and the
-          surahs read before
+          the circles you start: their name, surah or start day, this week’s
+          verses and the surahs read before
         </li>
       </ul>
       <p>

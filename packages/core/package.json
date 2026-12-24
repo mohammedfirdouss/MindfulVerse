@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     "./activeDays": "./activeDays.ts",
+    "./circleKhatm": "./circleKhatm.ts",
     "./circlePortion": "./circlePortion.ts",
     "./circleReads": "./circleReads.ts",
     "./contents": "./contents.ts",

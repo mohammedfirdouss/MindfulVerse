@@ -36,6 +36,7 @@ import {
 } from "./circles";
 import type {
   Circle,
+  SurahCircle,
   CircleApi,
   CircleMemberCall,
   CircleReflectionRow,
@@ -48,9 +49,11 @@ import { addEntry } from "./journal";
 const CODE_SHAPE = /^[a-hjkmnp-z2-9]{6}$/u;
 const UUID_SHAPE = /^[0-9a-f-]{36}$/u;
 
-const circle: Circle = {
+const circle: SurahCircle = {
   code: "abc234",
   name: "Friday friends",
+  plan: null,
+  startDay: null,
   surah: 18,
   updatedAt: Date.parse("2026-11-08T10:00:00.000Z"),
   verse: 10,
