@@ -2,6 +2,7 @@ import {
   currentPassage,
   DISCUSSION_QUESTIONS,
   nextPassage,
+  portionVerseKeys,
   surahFinished,
 } from "@mindfulverse/core/circlePortion";
 import type { Passage } from "@mindfulverse/core/circlePortion";
@@ -19,7 +20,7 @@ import type { Circle, CircleHistoryEntry } from "@mindfulverse/core/circles";
 import { passageLine } from "@mindfulverse/core/surahReflection";
 import type { SurahMeta } from "@mindfulverse/core/types";
 import { router } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { ActivityIndicator, Alert, Pressable, Share, View } from "react-native";
 import type { ViewStyle } from "react-native";
@@ -28,6 +29,8 @@ import { fonts, space, useTheme } from "../../theme";
 import { Button, CartoucheButton, Star, Text } from "../../ui";
 import { ChevronIcon } from "../../ui/icons";
 import { FormError } from "../Account/parts";
+import { circleCountText } from "../Home/weekModel";
+import { TafsirDisclosure } from "../Sessions/TafsirDisclosure";
 import { CircleForm } from "./CircleForm";
 import {
   circleSummary,
@@ -43,8 +46,9 @@ import {
 } from "./circleModel";
 import type { CircleEntry } from "./circleModel";
 import { CircleQr } from "./CircleQr";
+import { CircleRead } from "./CircleRead";
 import { PassageStars } from "./PassageStars";
-import { useCircleCountLine } from "./useCircleCount";
+import { useCircleCounts, useCircleReads } from "./useCircleCount";
 
 type Mode = "view" | "edit" | "confirm-delete";
 
@@ -227,7 +231,14 @@ export function CircleCard({
   const passage = currentPassage(surahPassages, circle);
   const place = passagePlace(surahPassages, circle, ayahCount);
   const next = owned ? nextPassage(surahPassages, circle, ayahCount) : null;
-  const countLine = useCircleCountLine(circle);
+  const counts = useCircleCounts(circle.code);
+  const countLine = circleCountText(circle, counts.members, counts.reflected);
+  const [reads, setReads] = useCircleReads(circle.code);
+  const verseKeys = portionVerseKeys(circle);
+  const surahNames = useMemo(
+    () => new Map([...surahs].map(([n, s]) => [n, s.name])),
+    [surahs]
+  );
   const together =
     history?.code === circle.code
       ? readTogetherLine(history.entries, circle.surah, surahs)
@@ -365,6 +376,21 @@ export function CircleCard({
             </Text>
           ) : null}
         </View>
+      ) : null}
+
+      <CircleRead
+        circle={circle}
+        joined={joined}
+        members={counts.members}
+        reads={reads}
+        onReads={setReads}
+      />
+      {verseKeys.length > 0 ? (
+        <TafsirDisclosure
+          key={verseKeys.join(",")}
+          verseKeys={verseKeys}
+          surahNames={surahNames}
+        />
       ) : null}
 
       {owned && surahFinished(circle, ayahCount) ? (

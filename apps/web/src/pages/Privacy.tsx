@@ -45,9 +45,10 @@ export default function Privacy() {
         </li>
         <li>
           <strong>Circle counts.</strong> If you join a circle, the same random
-          number is used to count how many people are in it and how many
-          reflected this week. Nobody, including the circle’s owner, can see who
-          those people are or what they wrote.
+          number is used to count how many people are in it, how many reflected
+          this week and how many ticked that they have read this week’s verses.
+          Nobody, including the circle’s owner, can see who those people are or
+          what they wrote.
         </li>
         <li>
           <strong>The feelings cloud, only if you tick the box.</strong> If you

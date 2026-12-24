@@ -66,6 +66,20 @@ export function portionLabel(p: PortionLike): string | null {
     : `verses ${p.verse} to ${p.verseEnd}`;
 }
 
+/** "67:1" to "67:10": the verse keys of this week's portion, for its
+ *  commentary. Empty for a whole-surah circle. */
+export function portionVerseKeys(p: PortionLike): string[] {
+  const { surah, verse, verseEnd } = p;
+  if (verse === null) {
+    return [];
+  }
+  const end = Math.max(verse, verseEnd ?? verse);
+  return Array.from(
+    { length: end - verse + 1 },
+    (_, i) => `${surah}:${verse + i}`
+  );
+}
+
 /** The passage that matches the portion exactly, if any. */
 export function currentPassage(
   passages: Passage[],

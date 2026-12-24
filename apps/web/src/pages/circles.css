@@ -225,6 +225,40 @@
   font-size: 0.92rem;
   line-height: 1.5;
 }
+/* "I've read this week's verses": a star that fills, then the count. */
+.circle-read {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  margin-top: 4px;
+}
+.circle-read-tick {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--indigo);
+  font: inherit;
+  font-weight: 500;
+  line-height: 1.4;
+  text-align: start;
+  cursor: pointer;
+}
+.circle-read-tick[aria-pressed="true"] {
+  color: var(--indigo-deep);
+}
+@media (hover: hover) {
+  .circle-read-tick:hover span {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+.circle-commentary .tafsir {
+  max-width: none;
+}
 @media (prefers-reduced-motion: reduce) {
   .circle-row.is-fold svg {
     transition: none;
