@@ -21,6 +21,8 @@ import RelatedVerses from "./RelatedVerses";
 import Sheet from "./Sheet";
 import SimilarWording from "./SimilarWording";
 import {
+  CommentaryOffline,
+  CommentaryParagraph,
   SaadiText,
   TafsirChoiceTabs,
   tafsirName,
@@ -110,14 +112,11 @@ export function useTafsir() {
 
 export type Tafsir = ReturnType<typeof useTafsir>;
 
-const OFFLINE =
-  "The commentary isn’t available offline yet. Try again when you’re connected.";
-
 function IbnKathirText({ text }: { text: string }) {
   return (
     <>
       {commentaryParagraphs(text).map((p, i) => (
-        <p key={i}>{p}</p>
+        <CommentaryParagraph key={i} text={p} />
       ))}
       <p className="muted tafsir-credit">{TAFSIR_CREDIT}</p>
     </>
@@ -142,7 +141,7 @@ export function CommentaryBody({
   const bodyId = useId();
   const isSaadi = choice === "saadi";
   const surahKey = String(ayah.surah);
-  const saadiIndex = useSaadiIndex(isSaadi);
+  const { index: saadiIndex, retry: retrySaadiIndex } = useSaadiIndex(isSaadi);
   const ibnKathirGroup = useTafsirGroup(ayah, index?.[surahKey] ?? []);
   const saadiGroup = useTafsirGroup(ayah, saadiIndex?.[surahKey] ?? []);
   const group = isSaadi ? saadiGroup : ibnKathirGroup;
@@ -156,6 +155,13 @@ export function CommentaryBody({
     } else {
       tafsir.request(ayah.surah);
     }
+  }
+
+  function retry() {
+    if (isSaadi && saadiIndex === null) {
+      retrySaadiIndex();
+    }
+    load(choice);
   }
 
   function toggle() {
@@ -177,7 +183,7 @@ export function CommentaryBody({
     const entry =
       saadiCovering === null ? null : tafsir.saadiFor(ayah, saadiCovering);
     if (tafsir.saadiFailedFor(ayah.surah) || saadiIndex === null) {
-      body = <p className="muted">{OFFLINE}</p>;
+      body = <CommentaryOffline onRetry={retry} />;
     } else if (entry === null) {
       body = <p className="muted">Opening the commentary…</p>;
     } else {
@@ -192,7 +198,7 @@ export function CommentaryBody({
   } else {
     const text = tafsir.textFor(ayah, coveringFor(index, ayah) ?? ayah.ayah);
     if (tafsir.failedFor(ayah.surah)) {
-      body = <p className="muted">{OFFLINE}</p>;
+      body = <CommentaryOffline onRetry={retry} />;
     } else if (text === null) {
       body = <p className="muted">Opening the commentary…</p>;
     } else {

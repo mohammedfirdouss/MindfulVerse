@@ -40,6 +40,8 @@ import FeedbackLink from "../components/FeedbackLink";
 import SaveFailed from "../components/SaveFailed";
 import { StarMark } from "../components/Star";
 import {
+  CommentaryOffline,
+  CommentaryParagraph,
   SaadiText,
   TafsirChoiceTabs,
   tafsirName,
@@ -387,9 +389,11 @@ function TafsirExcerpt({ text }: { text: string }) {
   return (
     <div>
       {shown.map((p, i) => (
-        <p key={i} style={{ margin: i === 0 ? 0 : "0.8em 0 0" }}>
-          {p}
-        </p>
+        <CommentaryParagraph
+          key={i}
+          text={p}
+          style={{ margin: i === 0 ? 0 : "0.8em 0 0" }}
+        />
       ))}
       {isTruncated && !expanded && (
         <button
@@ -498,7 +502,7 @@ function TafsirDisclosure({ verseKeys }: { verseKeys: string[] }) {
             <p className="muted">Fetching the commentary…</p>
           )}
           {status.kind === "error" && (
-            <p className="muted">The commentary isn’t available right now.</p>
+            <CommentaryOffline onRetry={() => void load(choice)} />
           )}
           {status.kind === "ready" && status.entries.length === 0 && (
             <p className="muted">There’s no commentary for these verses yet.</p>

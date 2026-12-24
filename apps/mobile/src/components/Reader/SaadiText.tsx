@@ -2,28 +2,27 @@
 // right to left, with the Qur'an he quotes in the verse indigo. At a surah's
 // start the lines that introduce it ("وهي مكية") come first, quieter. The
 // text is shown exactly as the data has it.
+import { quoteParts } from "@mindfulverse/core/saadiRuns";
 import { SAADI_CREDIT } from "@mindfulverse/core/tafsirCredit";
 import type { SaadiEntry, SaadiRun } from "@mindfulverse/core/types";
 import { useState } from "react";
-import { Platform, Text as RNText, View } from "react-native";
+import { Text as RNText, View } from "react-native";
 
 import { fonts, space, type as scale, useTheme } from "../../theme";
 import { Text } from "../../ui";
 import { excerptCount } from "../Sessions/logic";
 import { ActionLink } from "./ActionLink";
 
-// "{43 ـ 50}": the verses the next part explains, not a quote. Set smaller
-// than web's 0.8em: Latin figures stand taller than Naskh letters.
+// "{43 ـ 50}": the verses the next part explains. Set smaller than web's
+// 0.8em: Latin figures stand taller than Naskh letters.
 const VERSE_NUMBERS_SIZE = 0.75;
-// Quotes have Arabic letters. The tatweel (U+0640) in "{43 ـ 50}" sits inside
-// the letter range, so it is let through.
-const VERSE_NUMBERS = /^\{[^\u0621-\u063F\u0641-\u064A]*\}$/u;
 
-// Android takes a paragraph's direction from its first strong letter, and a
-// paragraph can open with "{1}". A right-to-left mark settles it; iOS reads
-// writingDirection instead.
-const RTL_MARK = Platform.OS === "android" ? "\u200F" : "";
-
+// Right to left on both systems with no mark added to the text, so a copy
+// holds only the tafsir's own letters. iOS reads writingDirection. Android
+// lays a paragraph out by its first strong letter (RN 0.88 builds every
+// StaticLayout with FIRSTSTRONG_LTR), and every paragraph of the data has an
+// Arabic letter or a tatweel before any Latin one; "{1}" and "* * *" hold
+// none, so they never decide it. textAlign keeps "* * *" on the right too.
 function SaadiParagraph({
   runs,
   intro = false,
@@ -48,18 +47,15 @@ function SaadiParagraph({
         writingDirection: "rtl",
       }}
     >
-      {RTL_MARK}
       {runs.map((run, j) => {
         if (typeof run === "string") {
           return <RNText key={j}>{run}</RNText>;
         }
-        const [quote] = run;
-        const isVerses = VERSE_NUMBERS.test(quote);
-        return (
+        return quoteParts(run[0]).map((part, p) => (
           <RNText
-            key={j}
+            key={`${j}-${p}`}
             style={
-              isVerses
+              part.verses
                 ? {
                     color: colors.indigo,
                     fontFamily: fonts.readSemiBold,
@@ -68,9 +64,9 @@ function SaadiParagraph({
                 : { color: colors.indigo }
             }
           >
-            {quote}
+            {part.text}
           </RNText>
-        );
+        ));
       })}
     </RNText>
   );

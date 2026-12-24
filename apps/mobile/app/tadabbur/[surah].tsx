@@ -13,8 +13,9 @@ import {
   loadSurahInfo,
   loadSurahs,
   loadSurahTafsir,
-  loadTafsirIndex,
+  loadSurahTafsirIndexes,
 } from "@mindfulverse/core/data";
+import type { SurahTafsirIndexes } from "@mindfulverse/core/data";
 import {
   readIntentionDraft,
   writeIntentionDraft,
@@ -137,11 +138,14 @@ function TadabburPage() {
   const [status, setStatus] = useState<LoadStatus>("loading");
   const [attempt, setAttempt] = useState(0);
   const [ayahs, setAyahs] = useState<Ayah[]>([]);
-  const [indexed, setIndexed] = useState<number[]>([]);
-  const [indexFailed, setIndexFailed] = useState(false);
+  const [indexes, setIndexes] = useState<SurahTafsirIndexes>({
+    ibnKathir: [],
+    saadi: [],
+  });
   const [meta, setMeta] = useState<SurahMeta | undefined>(undefined);
   const [info, setInfo] = useState<SurahInfo | null>(null);
   const [tafsir, setTafsir] = useState<SurahTafsir | null>(null);
+  const [tafsirFailed, setTafsirFailed] = useState(false);
   const tafsirPromise = useRef<Promise<SurahTafsir> | null>(null);
 
   const [phase, setPhase] = useState(-1);
@@ -203,7 +207,9 @@ function TadabburPage() {
     setStatus("loading");
     Promise.all([
       loadSurahAyahs(n),
-      loadTafsirIndex().catch<Record<string, number[]> | null>(() => null),
+      // Both tafsirs' indexes come with the surah, so the commentary
+      // button's label is right from the first paint.
+      loadSurahTafsirIndexes(n),
       loadSurahs().catch<SurahMeta[]>(() => []),
     ])
       .then(([ayahData, indexData, surahList]) => {
@@ -211,8 +217,7 @@ function TadabburPage() {
           return;
         }
         setAyahs(ayahData);
-        setIndexed(indexData?.[String(n)] ?? []);
-        setIndexFailed(indexData === null);
+        setIndexes(indexData);
         setMeta(surahList.find((s) => s.number === n));
         setStatus("ready");
       })
@@ -331,6 +336,7 @@ function TadabburPage() {
     if (tafsirPromise.current) {
       return;
     }
+    setTafsirFailed(false);
     tafsirPromise.current = loadSurahTafsir(n)
       .then((t) => {
         setTafsir(t);
@@ -338,10 +344,15 @@ function TadabburPage() {
       })
       .catch(() => {
         tafsirPromise.current = null;
+        setTafsirFailed(true);
         const empty: SurahTafsir = {};
-        setTafsir(empty);
         return empty;
       });
+  }, [n]);
+
+  /** Read both tafsir indexes again, after one couldn't be read. */
+  const retryIndexes = useCallback(() => {
+    void loadSurahTafsirIndexes(n).then(setIndexes);
   }, [n]);
 
   const pickVerse = useCallback((ayah: number) => {
@@ -566,7 +577,11 @@ function TadabburPage() {
 
   // One verse per step.
   const a = ayahs[phase];
-  const group = tafsirGroup(indexed, ayahs, a.ayah);
+  const groups = {
+    ibnKathir:
+      indexes.ibnKathir && tafsirGroup(indexes.ibnKathir, ayahs, a.ayah),
+    saadi: indexes.saadi && tafsirGroup(indexes.saadi, ayahs, a.ayah),
+  };
 
   return page(
     <>
@@ -645,10 +660,11 @@ function TadabburPage() {
         <VerseCommentary
           key={a.verseKey}
           ayah={a}
-          group={group}
+          groups={groups}
+          retryIndexes={retryIndexes}
           ensureTafsir={ensureTafsir}
           tafsir={tafsir}
-          indexUnavailable={indexFailed}
+          tafsirFailed={tafsirFailed}
           actions={
             <ActionLink
               title={share.label ?? "Share"}

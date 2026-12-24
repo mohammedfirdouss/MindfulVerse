@@ -4,17 +4,23 @@ import type { ReadJson } from "@mindfulverse/core/data";
 import { Asset } from "expo-asset";
 
 import { DATA_BASE_URL } from "../env";
+import { downloadText } from "../fetchWithTimeout";
 import { isRemotePath, remoteUrl } from "./remotePaths";
 
 let manifest: Record<string, number> | undefined;
 
+/** One data file, under the same limits as the phone's (remoteData.ts). */
+async function readJsonAt(url: string, path: string): Promise<unknown> {
+  const { ok, status, text } = await downloadText(url);
+  if (!ok) {
+    throw new Error(`Failed to load /data/${path}: ${status}`);
+  }
+  return JSON.parse(text);
+}
+
 export const readBundledJson: ReadJson = async (path) => {
   if (isRemotePath(path)) {
-    const remote = await fetch(remoteUrl(DATA_BASE_URL, path));
-    if (!remote.ok) {
-      throw new Error(`Failed to load /data/${path}: ${remote.status}`);
-    }
-    return remote.json();
+    return await readJsonAt(remoteUrl(DATA_BASE_URL, path), path);
   }
   manifest ??= require("../../assets/data/manifest.js") as Record<
     string,
@@ -24,9 +30,5 @@ export const readBundledJson: ReadJson = async (path) => {
   if (id === undefined) {
     throw new Error(`Failed to load /data/${path}: not bundled`);
   }
-  const res = await fetch(Asset.fromModule(id).uri);
-  if (!res.ok) {
-    throw new Error(`Failed to load /data/${path}: ${res.status}`);
-  }
-  return res.json();
+  return await readJsonAt(Asset.fromModule(id).uri, path);
 };

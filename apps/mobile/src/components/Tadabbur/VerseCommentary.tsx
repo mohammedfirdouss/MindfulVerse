@@ -15,17 +15,21 @@ import { View } from "react-native";
 import { space, useTheme } from "../../theme";
 import { Text, UnderlineTabs } from "../../ui";
 import { ActionLink } from "../Reader/ActionLink";
+import {
+  CommentaryOffline,
+  CommentaryParagraph,
+} from "../Reader/CommentaryText";
 import { SaadiCredit, SaadiText } from "../Reader/SaadiText";
 import {
   TAFSIR_CHOICES,
   tafsirName,
   useTafsirChoice,
 } from "../Reader/tafsirChoice";
-import { TafsirGroup, useTafsirGroup } from "../Reader/TafsirGroup";
-import { useSaadiIndex, useSaadiSurah } from "../Reader/useSaadi";
+import { TafsirGroup } from "../Reader/TafsirGroup";
+import { useSaadiSurah } from "../Reader/useSaadi";
 import { commentaryToggleLabel } from "./logic";
 
-const UNAVAILABLE = "The commentary isn’t available right now.";
+const MISSING = "No commentary for this verse.";
 
 function Opening() {
   return (
@@ -35,20 +39,29 @@ function Opening() {
   );
 }
 
-function IbnKathirBody({ text }: { text: string | null }) {
+function IbnKathirBody({
+  text,
+  failed,
+  retry,
+}: {
+  text: string | null;
+  failed: boolean;
+  retry: () => void;
+}) {
   const paragraphs = commentaryParagraphs(text);
+  if (failed) {
+    return <CommentaryOffline onRetry={retry} />;
+  }
   if (text === null) {
     return <Opening />;
   }
   if (paragraphs.length === 0) {
-    return <Text variant="muted">{UNAVAILABLE}</Text>;
+    return <Text variant="muted">{MISSING}</Text>;
   }
   return (
     <View style={{ gap: space.sm + 4 }}>
       {paragraphs.map((p, i) => (
-        <Text key={i} selectable>
-          {p}
-        </Text>
+        <CommentaryParagraph key={i} text={p} />
       ))}
       <Text variant="muted" style={{ fontSize: 13.5, lineHeight: 20 }}>
         {TAFSIR_CREDIT}
@@ -60,26 +73,14 @@ function IbnKathirBody({ text }: { text: string | null }) {
 function SaadiBody({ surah, start }: { surah: number; start: number }) {
   const { status, retry } = useSaadiSurah(surah, true);
   if (status.kind === "failed") {
-    return (
-      <View style={{ alignItems: "flex-start", gap: space.xs }}>
-        <Text variant="muted">
-          The commentary isn’t available offline yet. Try again when you’re
-          connected.
-        </Text>
-        <ActionLink
-          title="Try again"
-          onPress={retry}
-          style={{ justifyContent: "center", minHeight: 44 }}
-        />
-      </View>
-    );
+    return <CommentaryOffline onRetry={retry} />;
   }
   if (status.kind !== "ready") {
     return <Opening />;
   }
   const entry = status.data[String(start)];
   if (!entry) {
-    return <Text variant="muted">{UNAVAILABLE}</Text>;
+    return <Text variant="muted">{MISSING}</Text>;
   }
   return (
     <View style={{ gap: space.md }}>
@@ -92,20 +93,25 @@ function SaadiBody({ surah, start }: { surah: number; start: number }) {
 export const VerseCommentary = memo(
   ({
     ayah,
-    group: ibnKathirGroup,
+    groups,
+    retryIndexes,
     ensureTafsir,
     tafsir,
-    indexUnavailable,
+    tafsirFailed,
     actions,
   }: {
     /** The verse on screen. */
     ayah: Ayah;
-    /** The verses Ibn Kathir explains together, this one included. */
-    group: Ayah[];
+    /** The verses each tafsir explains together, this one included; null
+     *  when that tafsir's index can't be read. Read with the surah, so the
+     *  button's label is right from the first paint. */
+    groups: { ibnKathir: Ayah[] | null; saadi: Ayah[] | null };
+    retryIndexes: () => void;
     ensureTafsir: () => void;
     /** null until the tafsir file has been read. */
     tafsir: SurahTafsir | null;
-    indexUnavailable: boolean;
+    /** Ibn Kathir's file couldn't be read. */
+    tafsirFailed: boolean;
     /** Other actions for the verse (Share), shown in the same row. */
     actions?: ReactNode;
   }) => {
@@ -113,20 +119,9 @@ export const VerseCommentary = memo(
     const [open, setOpen] = useState(false);
     const [choice, setChoice] = useTafsirChoice();
     const isSaadi = choice === "saadi";
-    const saadiIndex = useSaadiIndex(isSaadi);
-    const saadiGroup = useTafsirGroup(
-      ayah,
-      saadiIndex?.[String(ayah.surah)] ?? []
-    );
-    // Until as-Sa'di's groups are read, the verse stands alone.
-    const group = isSaadi
-      ? saadiIndex === undefined
-        ? [ayah]
-        : saadiGroup
-      : ibnKathirGroup;
-    const unavailable = isSaadi ? saadiIndex === null : indexUnavailable;
+    const group = isSaadi ? groups.saadi : groups.ibnKathir;
 
-    if (unavailable || group.length === 0) {
+    if (group === null || group.length === 0) {
       return (
         <View style={{ gap: space.sm }}>
           {actions ? (
@@ -134,15 +129,17 @@ export const VerseCommentary = memo(
               {actions}
             </View>
           ) : null}
-          <Text variant="muted">
-            {unavailable ? UNAVAILABLE : "No commentary for this verse."}
-          </Text>
+          {group === null ? (
+            <CommentaryOffline onRetry={retryIndexes} />
+          ) : (
+            <Text variant="muted">{MISSING}</Text>
+          )}
         </View>
       );
     }
 
     const text = tafsir
-      ? (tafsir[String(ibnKathirGroup[0]?.ayah)] ?? "")
+      ? (tafsir[String(groups.ibnKathir?.[0]?.ayah)] ?? "")
       : null;
 
     function toggle() {
@@ -200,7 +197,11 @@ export const VerseCommentary = memo(
             {isSaadi ? (
               <SaadiBody surah={ayah.surah} start={group[0].ayah} />
             ) : (
-              <IbnKathirBody text={text} />
+              <IbnKathirBody
+                text={text}
+                failed={tafsirFailed}
+                retry={ensureTafsir}
+              />
             )}
           </View>
         ) : null}
