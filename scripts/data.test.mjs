@@ -94,7 +94,7 @@ describe("the words are exactly the approved ones", () => {
     [
       "as-Sa'di",
       () => rows("tafsir-saadi"),
-      "96d2293acfd750200868ee4f6e2e6c1fb8889ae85f3cb04d19aa2a338a994498",
+      "7a265f53fc3daf2d7577ab9482c9526d764957bffbbce17e2ebf84382a8f3c8b",
     ],
     [
       "Al-Mukhtasar",

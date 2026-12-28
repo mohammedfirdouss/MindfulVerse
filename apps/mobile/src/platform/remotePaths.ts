@@ -8,7 +8,7 @@ const REMOTE_DIRS = ["tafsir-saadi/"] as const;
 
 /** Bumped when the fetched data changes, so phones drop their old copies.
  *  As-Sa'di's QUL version (packages/core/tafsirCredit.ts). */
-export const REMOTE_DATA_VERSION = "saadi-1697223173";
+export const REMOTE_DATA_VERSION = "saadi-20261228";
 
 /** The website's data root, the same files web reads. */
 export const DEFAULT_DATA_BASE_URL = "https://mindfulverse.app/data";

@@ -235,7 +235,7 @@ function build(dir) {
   }
 
   // ---- tafsir-saadi/{surah}.json + tafsir-saadi-index.json ----
-  // QUL resource 308, version 1697223173: tafsir-as-saadi.json from
+  // QUL resource 308, updated 28 December 2026: tafsir-as-saadi.json from
   // https://qul.tarteel.ai/resources/tafsir/tafsir-as-saadi-arabic
   const saadi = writeSaadi(
     readJSON(path.join(QUL, "Tafsirs", "tafsir-as-saadi-308.json")),

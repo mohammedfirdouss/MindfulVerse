@@ -1,6 +1,6 @@
 // Tafsir as-Sa'di (Arabic) for the "Deeper look" sheet, built by
 // build-data.mjs from QUL's "Tafsir As-Saadi (Arabic)" (resource 308,
-// version 1697223173, updated 13 October 2023) into
+// updated 28 December 2026) into
 //   tafsir-saadi/{surah}.json  { "<ayah>": { intro?, text } }
 //   tafsir-saadi-index.json    { "<surah>": [ayahs that start a group] }
 //
@@ -34,7 +34,13 @@ import path from "node:path";
 const SURAHS = 114;
 const TAG = /<(\/?)([a-z]+)\b([^>]*)>/giu;
 const QUOTE_CLASS = /\bbrown\b/u;
-const HAS_LANG = /\blang=/u;
+// QUL marks some plain opening lines with a wrong language (sd, de, ur, ps);
+// only lang="ar" marks the commentary itself.
+const AR_LANG = /\blang="ar"/u;
+// QUL now also marks the basmala and "وهي مكية" lines lang="ar"; those still
+// open the surah. Any other lang="ar" opening <p> is commentary (23:1).
+const HARAKAT = /[\u064B-\u0652\u0670]/gu;
+const INTRO_LINE = /^(بسم الله|وهي م|قيل م|تقدم الكلام على البسملة)/u;
 const SPACES = /\s+/gu;
 // A line break the source starts at the left edge: a new paragraph.
 const NEW_LINE = /\n(?=\S)/gu;
@@ -144,7 +150,7 @@ export function saadiEntry(html) {
         seenDiv = true;
       }
       const opening = !closing && tag === "p" && !seenDiv;
-      blocks.push({ opening, plain: opening && !HAS_LANG.test(attributes) });
+      blocks.push({ opening, plain: opening && !AR_LANG.test(attributes) });
       startParagraph();
     } else if (tag !== "span") {
       throw new Error(`Unknown tag <${tag}>`);
@@ -175,7 +181,12 @@ export function saadiEntry(html) {
       .join("");
   for (const p of tidy) {
     const { opening, plain } = blocks[p.block];
-    p.intro = opening && (plain || VOLUME.test(blockText(p.block)));
+    const text = blockText(p.block);
+    p.intro =
+      opening &&
+      (plain ||
+        VOLUME.test(text) ||
+        INTRO_LINE.test(text.replaceAll(HARAKAT, "")));
   }
   // Only the opening lines: once the commentary starts, a plain <p> is part
   // of it, so the order of the words never changes.
