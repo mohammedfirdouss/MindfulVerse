@@ -4,6 +4,7 @@ import { ANTS_DURATION, ANTS_FPS, AntWhoSpoke } from "./AntWhoSpoke";
 import { DAY_DURATION, DAY_FPS, DayInTheLife } from "./DayInTheLife";
 import { DEEPER_DURATION, DEEPER_FPS, DeeperLook } from "./DeeperLook";
 import { EXPLAINER_DURATION, EXPLAINER_FPS, Explainer } from "./Explainer";
+import { FOR_YOU_DURATION, FOR_YOU_FPS, ForYou } from "./ForYou";
 import { DURATION, FPS, HeartPromo } from "./HeartPromo";
 import { GROUPS_DURATION, GROUPS_FPS, InGroups } from "./InGroups";
 import {
@@ -250,6 +251,15 @@ export function Root() {
         component={TheBee}
         durationInFrames={BEE_DURATION}
         fps={BEE_FPS}
+        width={1080}
+        height={1920}
+      />
+      {/* For you: An-Nahl's gifts, the bee's mountain homes, 16:18. */}
+      <Composition
+        id="ForYou"
+        component={ForYou}
+        durationInFrames={FOR_YOU_DURATION}
+        fps={FOR_YOU_FPS}
         width={1080}
         height={1920}
       />
